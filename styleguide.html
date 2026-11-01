@@ -9,10 +9,10 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; img-src data: blob:; base-uri 'none'; form-action 'none'">
 <style>@font-face{font-family:"Albert Sans";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/albert-sans-latin-400-normal.woff2) format("woff2")}@font-face{font-family:"Albert Sans";font-style:normal;font-weight:500;font-display:swap;src:url(fonts/albert-sans-latin-500-normal.woff2) format("woff2")}@font-face{font-family:"Albert Sans";font-style:normal;font-weight:600;font-display:swap;src:url(fonts/albert-sans-latin-600-normal.woff2) format("woff2")}@font-face{font-family:"Albert Sans";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/albert-sans-latin-700-normal.woff2) format("woff2")}@font-face{font-family:"Atkinson Hyperlegible";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/atkinson-hyperlegible-latin-400-normal.woff2) format("woff2")}@font-face{font-family:"Atkinson Hyperlegible";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2) format("woff2")}@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/ibm-plex-mono-latin-400-normal.woff2) format("woff2")}@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:500;font-display:swap;src:url(fonts/ibm-plex-mono-latin-500-normal.woff2) format("woff2")}</style>
 <style>
-/* Layout: one-screen instrument. A 3D stage fills the window; a control rail on the left holds
-   three modes (Tracts, Wiring, Quiz); a detail card floats over the stage. On phones the rail
-   becomes a bottom sheet. Single dark look by choice: tract colours are read against black,
-   as in every tractography viewer. */
+/* Layout: one-screen instrument. A 3D stage fills the window. On the site (data-layout="dock") a computer 1000 px and wider gets three
+   panels round it: Tracts on the left, Details as tabs on the right, a View bar along the bottom (see "three panels" below). The older
+   looks keep a control rail on the left with three modes (Tracts, Wiring, Quiz) and a detail card floating over the stage. On phones the
+   rail becomes a bottom sheet. Single dark look by choice: tract colours are read against black, as in every tractography viewer. */
 :root {
   color-scheme: dark;
   --ink: #090d12;        /* stage */
@@ -66,8 +66,10 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
 .seg button + button { border-left: 1px solid var(--line); }
 .seg button[aria-pressed="true"] { background: var(--panel-2); color: var(--text); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.chip { border: 1px solid var(--line); background: none; border-radius: 999px; padding: 4px 10px; color: var(--muted); font-size: 12.5px; }
-.chip[aria-pressed="true"] { background: var(--panel-2); color: var(--text); border-color: var(--line-2); }
+.chip { border: 1px dashed var(--line-2); background: none; border-radius: 999px; padding: 4px 10px; color: var(--muted); font-size: 12.5px; }
+.chip::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border: 1.5px solid currentColor; border-radius: 50%; vertical-align: -0.5px; }   /* a hollow dot when off, a filled one when on */
+.chip[aria-pressed="true"] { background: var(--panel-2); color: var(--text); border: 1px solid var(--accent); }
+.chip[aria-pressed="true"]::before { background: var(--accent); border-color: var(--accent); }
 .chip b { font: 500 11px var(--mono); margin-left: 4px; color: var(--muted); }
 .hint { color: var(--muted); font-size: 12.5px; margin: 0; }
 .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
@@ -76,8 +78,9 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
 .legend.round i { border-radius: 50%; }
 .legend b { font-weight: 700; color: var(--soft); }
 .lead { margin: 0; color: var(--text); }
-#search { width: 100%; background: var(--ink); border: 1px solid var(--line); border-radius: 7px; padding: 7px 10px; }
+#search, #rg-q { width: 100%; background: var(--ink); border: 1px solid var(--line); border-radius: 7px; padding: 7px 10px; }
 #list { display: flex; flex-direction: column; margin: 0 -8px; }
+#list > .label { padding: 12px 8px 4px; }   /* "Close matches", above the names one letter off what was typed */
 .item { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 6px; }
 .item.sel { background: var(--panel-2); }
 .item.sel button { font-weight: 600; color: var(--accent); }
@@ -85,7 +88,7 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
 .item input { accent-color: var(--accent); margin: 0; flex: none; }
 .tick { display: inline-flex; align-items: center; flex: none; }
 .item .sw { width: 10px; height: 10px; border-radius: 50%; flex: none; }
-.item button { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 2px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item button { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 2px 0; line-height: 1.3; overflow-wrap: anywhere; }   /* a long name goes on to a second line, so the four cingulum rows and the three SLF branches can be told apart */
 .item .side { font: 500 10.5px var(--mono); color: var(--muted); flex: none; }
 .item .use { flex: none; font-size: 11.5px; line-height: 1.35; color: var(--soft); border: 1px solid var(--line-2); border-radius: 999px; padding: 0 7px; white-space: nowrap; }   /* the word a tract was found by, when the search matched what it does */
 .nomatch { display: flex; flex-direction: column; gap: 8px; padding: 6px 8px; }
@@ -103,6 +106,17 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
 #card h2 { font-size: 16.5px; margin: 0; font-weight: 700; text-wrap: balance; }
 #card .kind { font: 500 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
 #card p { margin: 0; color: var(--soft); }
+.connects, .tagline { margin: 0; font-size: 12.5px; color: var(--soft); }   /* a tract's two ends, and what is debated or schematic about it */
+.connects b { color: var(--text); }
+.tag { display: inline-block; font: 500 10.5px/1.6 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--accent); border: 1px solid var(--accent); border-radius: 999px; padding: 0 7px; margin-right: 4px; vertical-align: 1px; }   /* Debated, Schematic */
+.srcs { font-size: 12.5px; color: var(--soft); }   /* the Sources fold: closed at first, one line */
+.srcs > summary { display: flex; align-items: center; min-height: 24px; padding-left: 14px; position: relative; cursor: pointer; list-style: none; color: var(--muted); }
+.srcs > summary::-webkit-details-marker { display: none; }
+.srcs > summary::before { content: ""; position: absolute; left: 1px; top: 50%; width: 5px; height: 5px; margin-top: -5px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform .15s; }
+.srcs[open] > summary::before { transform: rotate(45deg); margin-top: -6px; }
+.srcs > summary:hover { color: var(--text); }
+.srcs ul { margin: 6px 0 0; padding-left: 14px; display: flex; flex-direction: column; gap: 5px; }
+.srcs a { color: var(--accent); }
 .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .stat { min-width: 0; }
 .stat b { display: block; font: 500 15px var(--mono); font-variant-numeric: tabular-nums; }
@@ -130,6 +144,7 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
 .rank button { display: flex; justify-content: space-between; gap: 10px; background: none; border: 0; padding: 5px 8px; border-radius: 6px; text-align: left; }
 .rank button:hover, .rank button.sel { background: var(--panel-2); }
 .rank em { font: normal 12px var(--mono); color: var(--muted); }
+#pane-quiz.noquiz > :not(#quiz-none) { display: none; }   /* a set with no named tracts: one line instead of the quiz */
 .quizq { font-size: 18px; font-weight: 700; margin: 0; text-wrap: balance; }
 .opts { display: flex; flex-direction: column; gap: 7px; }
 .opts button { text-align: left; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
@@ -154,6 +169,11 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
 .primary:hover { filter: brightness(1.08); }
 #note .acts { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 2px; }
 #note #mk-msg:empty, #maker #mk-scan-msg:empty { display: none; }
+#note .runs { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--line); }   /* Runs this visit: a record, newest first */
+#note .runs ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+#note .runs li { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding-top: 8px; border-top: 1px solid var(--line); }
+#note .runs li:first-child { padding-top: 0; border-top: 0; }
+#note .runs time { font: 500 11.5px var(--mono); color: var(--muted); }
 #maker { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(540px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow-y: auto; background: var(--panel); border: 1px solid var(--line-2); border-radius: 14px; padding: 18px 20px; z-index: 7; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 18px 60px rgba(0,0,0,.4); }
 #maker > * { flex: none; }
 #maker h2 { margin: 2px 0 0; font-size: 19px; font-weight: 700; letter-spacing: -.01em; text-wrap: balance; }
@@ -187,16 +207,26 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
 #maker .mv-table td { text-align: right; padding: 2px 6px; border-top: 1px solid var(--line); color: var(--soft); }
 #maker .mv-table th:first-child, #maker .mv-table td:first-child { text-align: left; }
 #maker .mk-opt .row { margin-top: 2px; }
-.rg-row { display: grid; grid-template-columns: 10px minmax(0, 1fr) 4.6em auto; gap: 4px 6px; align-items: center; margin-bottom: 10px; }   /* two lines: the job on the first, so every word of it shows; the size on the second */
+#maker .seg button .mk-sub { display: block; margin-top: 1px; font: 500 11px var(--mono); color: var(--muted); }   /* a second line in a choice: the rough wait */
+#maker .mk-opt label .fold-n { margin-left: 6px; }
+.rg-row { display: grid; grid-template-columns: 10px 2.4em minmax(0, 1fr) 4.2em auto; gap: 4px 6px; align-items: center; margin-bottom: 10px; }   /* two lines: the job on the first, so every word of it shows; the label, size slider and size on the second */
 .rg-row i { width: 10px; height: 10px; border-radius: 50%; grid-area: 1 / 1; }
-.rg-row select { grid-area: 1 / 2 / 2 / 4; }
-.rg-row button { grid-area: 1 / 4; }
-.rg-row input[type="range"] { grid-area: 2 / 2; }
-.rg-row output { grid-area: 2 / 3; }
+.rg-row select { grid-area: 1 / 2 / 2 / 5; }
+.rg-row button { grid-area: 1 / 5; }
+.rg-row label { grid-area: 2 / 2; font-size: 12.5px; color: var(--soft); }
+.rg-row input[type="range"] { grid-area: 2 / 3; }
+.rg-row output { grid-area: 2 / 4; }
 .rg-row select { background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 3px 4px; min-width: 0; font-size: 12.5px; }
 .rg-row input[type="range"] { min-width: 0; }
 .rg-row output { font: 500 11.5px var(--mono); color: var(--muted); text-align: right; }
 #rg-add[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.rg-row .rg-name { grid-area: 2 / 2 / 3 / 6; font-size: 12.5px; color: var(--soft); overflow-wrap: anywhere; }   /* a region found by name: its name where a ball has its size */
+#rg-q { scroll-margin-top: 64px; }   /* brought into view below the tract search, which stays at the top of the panel */
+#rg-opts { max-height: 260px; overflow-y: auto; margin-top: 6px; }   /* the regions that match, under the box, grouped by network or area */
+#rg-opts .label { padding: 8px 8px 3px; }
+#rg-opts .hint { padding: 0 8px; }
+.pairs .mini { align-self: flex-start; margin-top: 3px; }
+#gl.on-ball, #gl.on-ball.dragging { cursor: move; }   /* over a ball: dragging moves it, not the brain */
 #pk-on[aria-pressed="true"], #sg-pk-on[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 .pk-count { margin: 0; font-size: 12.5px; color: var(--soft); }
 .pk-count:empty { display: none; }
@@ -209,17 +239,34 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
 .sl-row input[type="range"] { min-width: 0; }
 .sl-row output { font: 500 11.5px var(--mono); color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
 .sl-show { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: center; }
+.sl-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }   /* the group's label, and 3D or 2D at its right */
+.sl-head .seg button { flex: none; padding: 2px 10px; font-size: 12.5px; }
+#sl-plane button { padding: 3px 8px; font-size: 12.5px; }   /* 2D: which slice lies flat */
 #sl-key .legend { gap: 2px 10px; }
 #sl-key .legend span { white-space: nowrap; }   /* each colour and its words stay together; the three wrap as a group needs */
-.sl-show select { background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 3px 4px; min-width: 0; font-size: 12.5px; }
+.legend.ramp { flex-wrap: nowrap; align-items: center; gap: 8px; }   /* the key to a slice in grey: its lowest value, the grey bar, its highest value in real units */
+.legend.ramp i { flex: 1 1 auto; min-width: 40px; height: 9px; margin: 0; border-radius: 2px; background: linear-gradient(to right, #000, #fff); box-shadow: 0 0 0 1px var(--line-2); }   /* the slice's own greys, darkest to brightest, so raw colours */
+.sl-show select, .sv-pic select { background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 3px 4px; min-width: 0; font-size: 12.5px; }
 .read { margin: 0; font-size: 12.5px; color: var(--soft); min-height: 1.5em; }   /* what a chart says at the point under the pointer or finger */
 .bars .bar.on { box-shadow: 0 0 0 2px var(--soft); }
 .prof .prof-at { stroke: var(--soft); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .prof, .bars, #maker .mv-plot { touch-action: pan-y; }   /* a finger dragged across a chart reads it; up and down still scrolls */
-.grip { display: flex; position: sticky; top: 0; z-index: 2; flex: none; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 100%; min-height: 40px; padding: 6px 0 2px; border: 0; background: var(--panel); color: var(--muted); font-size: 12px; touch-action: none; }   /* the handle of the phone sheet */
+.grip { display: flex; position: sticky; top: 0; z-index: 3; flex: none; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 100%; min-height: 40px; padding: 6px 0 2px; border: 0; background: var(--panel); color: var(--muted); font-size: 12px; touch-action: none; }   /* the handle of the phone sheet */
 .grip::before { content: ""; width: 38px; height: 4px; border-radius: 2px; background: var(--line-2); }
 #side > .grip { display: none; }
 .dock-nav { display: none; }
+/* the wrappers that the three-panel look places; everywhere else they are as if they were not there, and the groups keep their old order */
+.tabrow, #view-bar, #tracts-side, #details { display: contents; }
+.railbtn, .foldbtn { display: none; }   /* the fold buttons and the folded rails of the three-panel look (shown there only) */
+.railbtn { flex-direction: column; align-items: center; gap: 12px; padding: 10px 0; min-height: 0; background: var(--panel); border: 0; border-radius: 0; color: var(--muted); font-size: 20px; line-height: 1; }
+.railbtn:hover { color: var(--text); }
+.railbtn:focus-visible { outline-offset: -3px; }
+.railword { writing-mode: vertical-rl; transform: rotate(180deg); font: 500 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; }
+.foldbtn { align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; font-size: 20px; line-height: 1; }
+#g-data { order: -2; } #g-regions { order: -1; }
+.head { order: -2; } #tabs { order: -1; }   /* the tabs sit in the Details panel's markup; in the rail they come right after the head */
+#sv-msg { margin: 0; } #sv-msg:empty { display: none; }
+#g-save { gap: 6px; } #g-save .row { gap: 6px 8px; }   /* the Save group has up to eight buttons and a menu in the 250 px bar */
 #note details { font-size: 12.5px; } #note details summary { cursor: pointer; color: var(--text); } #note details span { display: block; margin-top: 4px; } #note details i { font-style: normal; color: var(--text); }
 #maker .mk-bar { height: 6px; border-radius: 3px; background: var(--panel-2); overflow: hidden; }
 #maker .mk-bar i { display: block; height: 100%; width: 0; background: var(--accent); }
@@ -250,12 +297,10 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
 .fold-g { display: flex; flex-direction: column; gap: 12px; }
 .fold-g + .fold-g { border-top: 1px solid var(--line); padding-top: 16px; }
 .fold-g h3 { margin: 0; }
-@media (prefers-reduced-motion: reduce) { .fold > summary::before { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .fold > summary::before, .srcs > summary::before { transition: none; } }
 #g-data .primary { padding: 7px 12px; font-size: 13px; }
-/* family chips, each with its one-line meaning under it */
-.chips.fams { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; gap: 8px; }
-.fam { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
-.fam .hint { padding-left: 11px; }
+/* family chips side by side; what a family means shows on one line under them, for the chip the pointer or the keyboard is on (the room is kept so the list does not jump) */
+#fam-line { min-height: 2.8em; line-height: 1.4; margin-top: 6px; }
 /* floating panels over the 3D view: the first-visit welcome and the word list */
 .pop { background: var(--panel); border: 1px solid var(--line-2); border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 18px 60px rgba(0,0,0,.4); }
 .pop > * { flex: none; }
@@ -272,43 +317,57 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
 .gloss dt { font-weight: 700; }
 .gloss dt span { font-weight: 400; color: var(--muted); }
 .gloss dd { margin: 0; color: var(--soft); font-size: 13px; }
+.gloss .gl-head dt { font: 500 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }   /* the start of a section in the word list */
 #gloss-open { margin-top: 8px; }
 #gloss-open[aria-expanded="true"] { border-color: var(--accent); color: var(--text); }
 /* the right-hand column on a computer: the tract or region card on top, the results box under it, below the view buttons and above the
    credit line (the page sets --side-top and --side-bottom); taller content scrolls inside the column. On phones the panels keep their own places. */
 #side { display: contents; }
-@media (min-width: 761px) and (min-height: 501px) {
-  #app:not([data-card="drawer"]):not([data-card="strip"]) #side { display: flex; flex-direction: column; gap: 10px; position: absolute; right: 14px; top: var(--side-top, 14px); width: min(340px, calc(100% - 28px)); max-height: calc(100% - var(--side-top, 14px) - var(--side-bottom, 14px)); overflow-y: auto; overscroll-behavior: contain; z-index: 3; border-radius: 10px; }
-  #app:not([data-card="drawer"]):not([data-card="strip"]) #side .card-acts { bottom: 0; }
-  #app:not([data-card="drawer"]):not([data-card="strip"]) #side > * { position: relative; left: auto; top: auto; right: auto; bottom: auto; width: auto; max-height: none; flex: none; overflow: visible; }
+@media (min-width: 1000px) and (min-height: 501px) {
+  #app:not([data-layout="dock"]):not([data-card="drawer"]):not([data-card="strip"]) #side { display: flex; flex-direction: column; gap: 10px; position: absolute; right: 14px; top: var(--side-top, 14px); width: min(340px, calc(100% - 28px)); max-height: calc(100% - var(--side-top, 14px) - var(--side-bottom, 14px)); overflow-y: auto; overscroll-behavior: contain; z-index: 3; border-radius: 10px; }
+  #app:not([data-layout="dock"]):not([data-card="drawer"]):not([data-card="strip"]) #side .card-acts { bottom: 0; }
+  #app:not([data-layout="dock"]):not([data-card="drawer"]):not([data-card="strip"]) #side > * { position: relative; left: auto; top: auto; right: auto; bottom: auto; width: auto; max-height: none; flex: none; overflow: visible; }
+  #app[data-layout="dock"] #side { display: none; }   /* the card and the results box live in the Details panel's tabs instead */
 }
 
-/* phones, upright or turned on their side (and very short windows): the tract card, region card and results box share one sheet at
-   the foot of the 3D view; short view buttons; every tap target at least 40 px (46 px before the compact zoom of 88%) */
-@media (max-width: 760px), (max-height: 500px) {
+/* phones and narrow windows (under 1000 px), upright or turned on their side (and very short windows): the tract card, region card and
+   results box share one sheet at the foot of the 3D view; short view buttons; every tap target at least 40 px (46 px before the compact zoom of 88%) */
+@media (max-width: 999px), (max-height: 500px) {
   #app { --tap: 40px; }
   #app[data-size="compact"] { --tap: 46px; }
   #how { display: none; }
   #views { left: 12px; right: 12px; gap: 4px; }
   #views button { min-height: var(--tap); min-width: var(--tap); padding: 0 9px; }
   .vw-long { display: none; }   /* "Left side" reads "Left", so the six buttons fit one row */
-  #side { display: flex; flex-direction: column; position: absolute; left: 0; right: 0; bottom: 0; max-height: 46%; z-index: 4; background: var(--panel); border-top: 1px solid var(--line-2); border-radius: 14px 14px 0 0; box-shadow: 0 -8px 30px rgba(0,0,0,.35); overflow-y: auto; overscroll-behavior: contain; }
+  #side { display: flex; flex-direction: column; position: absolute; left: 0; right: 0; bottom: 0; max-height: min(46%, calc(100% - 244px)); z-index: 4; background: var(--panel); border-top: 1px solid var(--line-2); border-radius: 14px 14px 0 0; box-shadow: 0 -8px 30px rgba(0,0,0,.35); overflow-y: auto; overscroll-behavior: contain; }
   #side.empty { display: none; }
-  #side.big { max-height: calc(100% - 190px); }   /* open: the view buttons (64 px) and at least 126 px for the brain stay above it; the rest scrolls inside */
+  #side.big { max-height: calc(100% - 244px); }   /* open, or folded on a short phone: the view buttons (64 px) and at least 180 px for the brain stay above it; the rest scrolls inside the sheet */
   #side > #card, #side > #note { position: relative; left: auto; right: auto; top: auto; bottom: auto; width: auto; max-height: none; overflow: visible; flex: none; border: 0; border-radius: 0; background: none; }
   #side > #card:not([hidden]) ~ #note { border-top: 1px solid var(--line); }
   #side .card-acts { bottom: 0; background: var(--panel); }
   #side > .grip { display: flex; }
   /* folded (the start): only the title, the close button and the main buttons */
-  #side:not(.big) #card > :not(.close):not(.kind):not(h2):not(.chead):not(.card-acts), #side:not(.big) #card .chead > p { display: none; }
+  #side:not(.big) #card > :not(.close):not(.kind):not(h2):not(.chead):not(.card-acts), #side:not(.big) #card .chead .rest { display: none; }   /* the first sentence of what the tract does stays; the rest opens with the sheet */
   #side:not(.big) #note > :not(.close):not(b):not(.acts):not(#mk-msg) { display: none; }
   #side:not(.big) #card:not([hidden]) ~ #note { display: none; }
+  /* a fade over the foot of the sheet, with a word, while there is more of the card or the results box below it (as the scan panel's footer has); above the card's buttons when they stay at the foot */
+  #side::after, #side .card-acts::before { content: "More below"; display: flex; align-items: flex-end; justify-content: center; box-sizing: border-box; height: 36px; padding-bottom: 4px; font: 500 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: linear-gradient(to bottom, transparent, var(--panel) 75%); pointer-events: none; opacity: 0; }
+  #side::after { position: sticky; bottom: 0; flex: none; margin-top: -36px; z-index: 3; }
+  #side .card-acts::before { position: absolute; left: 0; right: 0; bottom: 100%; }
+  #side.mk-below::after, #side.mk-acts .card-acts::before { opacity: 1; }
   #side .close { top: 2px; right: 6px; }
   .close { min-width: var(--tap); min-height: var(--tap); }
-  #rail button, #rail select, #rail input[type="search"], #rail .check, #rail .item, #rail input[type="range"], #side button, #welcome button, #maker button, #maker select, #maker input[type="number"], .fold > summary { min-height: var(--tap); }
+  #rail button, #rail select, #rail input[type="search"], #rail .check, #rail .item, #rail input[type="range"], #side button, #welcome button, #maker button, #maker select, #maker input[type="number"], .fold > summary, .srcs > summary { min-height: var(--tap); }
   #rail .tick { min-width: var(--tap); min-height: var(--tap); justify-content: center; margin: 0 -10px 0 -12px; }
+  .sl-head .seg button, #sl-plane button { min-width: var(--tap); }   /* "3D", "2D", "Top" are short words: wide enough to tap */
   #maker .mk-scan .mini { min-height: 0; }   /* the one inside a line of text; its tap area is drawn below */
   .item button { align-self: stretch; }
+  #pane-tracts #g-tracts { display: contents; }   /* the search box moves to the top of the tab and stays there; the list stays at the foot */
+  #pane-tracts { padding-top: 0; }
+  #fam-line { min-height: 1.4em; }   /* a phone's width holds a family's line on one row */
+  #pane-tracts #search { order: -3; position: sticky; top: 0; z-index: 2; margin-top: 12px; box-shadow: 0 -4px 0 18px var(--panel); }   /* the same solid band as on a computer: it hides what scrolls past above, beside and 14 px below the box */
+  #pane-tracts #g-tracts > .row:first-child { scroll-margin-top: 60px; }
+  #qfb { scroll-margin-bottom: 14px; }   /* the answer and "Next tract" come into view with a little room under them */
   #gloss-open, #sheetbtn { position: relative; }
   #gloss-open::after, #mk-words::after, #sheetbtn::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 40px; transform: translateY(-50%); }   /* a 40 px tap area without making the panel's top bar (or the scan summary's line) taller */
   #mk-words { position: relative; }
@@ -317,8 +376,8 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
   #gloss-open { min-height: 0; }
   #sheetbtn { min-height: 0; }
 }
-/* upright phones: the controls are a bottom sheet under the 3D view */
-@media (max-width: 760px) {
+/* upright phones, and windows under 1000 px that are not short: the controls are a bottom sheet under the 3D view */
+@media (max-width: 760px), ((max-width: 999px) and (min-height: 501px)) {
   #app { flex-direction: column-reverse; }
   #rail { width: 100%; height: 46%; border-right: 0; border-top: 1px solid var(--line); }
   #rail.down { height: 52px; }
@@ -359,7 +418,7 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
 #app[data-card="drawer"] #views { right: auto; left: 12px; justify-content: flex-start; }
 #app[data-card="drawer"] #note { top: 56px; }
 #app[data-card="strip"] #card { left: 14px; right: 14px; width: auto; max-height: 190px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(210px, 1fr); gap: 20px; align-items: start; overflow-x: auto; padding-right: 52px; }
-@media (min-width: 761px) and (min-height: 501px) {
+@media (min-width: 1000px) and (min-height: 501px) {
   #app[data-layout="right"] { flex-direction: row-reverse; }
   #app[data-layout="right"] #rail { border-right: 0; border-left: 1px solid var(--line); }
   #app[data-layout="float"] #rail { position: absolute; left: 14px; top: 14px; bottom: 14px; width: 312px; border: 1px solid var(--line); border-radius: 14px; background: var(--glass); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); overflow: hidden; box-shadow: 0 12px 40px rgba(0,0,0,.28); }
@@ -367,37 +426,90 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
   #app[data-layout="float"][data-card="strip"] #card { left: 340px; right: 14px; }
   #app[data-layout="float"] #note { left: 340px; }
   #app[data-layout="float"] #how { display: none; }
-  #app[data-layout="dock"] { flex-direction: column-reverse; }
-  #app[data-layout="dock"] #rail { width: 100%; height: 278px; border-right: 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  #app[data-layout="dock"] .head { border-bottom: 0; padding: 10px 18px 4px; display: flex; align-items: baseline; gap: 12px; }
-  #app[data-layout="dock"] .head h1 { margin: 0; font-size: 17px; }
-  #app[data-layout="dock"] .head .sub { display: none; }
-  #app[data-layout="dock"] #gloss-open { margin: 0; }
-  #app[data-layout="dock"] #welcome { top: calc(50% - 30px); max-height: calc(100% - 100px); }   /* the credit line sits at the foot of the 3D view here: keep clear of it */
-  #app[data-layout="dock"] #gloss { max-height: calc(100% - 96px); }
-  #app[data-layout="dock"] .tabs { padding: 4px 12px 0; width: 320px; }
-  #app[data-layout="dock"] .pane { grid-column: 1 / -1; flex-direction: row; overflow-x: auto; overflow-y: hidden; padding: 12px 18px; gap: 20px; min-width: 0; contain: inline-size; }
-  #app[data-layout="dock"] .pane > * { flex: 1 1 240px; min-width: 190px; max-width: 340px; max-height: 100%; overflow-y: auto; align-content: start; }
-  #app[data-layout="dock"] #g-tracts { flex: 1.3 1 310px; min-width: 250px; max-width: 420px; }
-  #app[data-layout="dock"] #g-data { flex: 1.2 1 290px; min-width: 230px; }
-  #app[data-layout="dock"] #g-slices { flex: 1.1 1 280px; min-width: 275px; gap: 4px; }   /* wide enough for the three colour words of its key on one line, and short enough that the key shows whole, at 1400 x 900 and 1280 x 720 */
-  #app[data-layout="dock"] #rail { position: relative; }
-  #app[data-layout="dock"] #g-tracts { position: sticky; right: 0; z-index: 1; background: var(--panel); border-left: 1px solid var(--line); padding-left: 16px; margin-left: -4px; }   /* the tract list stays in view; the other groups scroll under it */
-  #app[data-layout="dock"] .pane.wide #g-tracts { box-shadow: -18px 0 14px -12px var(--ink); }   /* a shadow where the other groups slide under it */
-  #app[data-layout="dock"] .dock-nav { display: flex; gap: 6px; position: absolute; top: 8px; right: 18px; z-index: 2; align-items: center; }   /* in the top bar, so it never covers a control */
+
+  /* ---- three panels (the site's look, data-layout="dock", on a computer 1000 px and wider) ----
+     A grid: the Tracts panel on the left (its head on top), the 3D view in the middle, the Details panel on the right (its tabs on top),
+     the View bar along the bottom. The rail and the Tracts pane are "display: contents", so their parts are placed by the grid; the card,
+     the results box and the scan panel are moved into the Details tabs by the page (arrange() in viewer_main.js). Each side panel folds to
+     a 36 px rail (#app.fold-l, .fold-r) with one button; the brain takes the room. */
+  #app[data-layout="dock"] { display: grid; grid-template-columns: minmax(260px, 22%) minmax(0, 1fr) minmax(300px, 26%); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "head stage right" "left stage right" "bar bar bar"; }
+  #app[data-layout="dock"].fold-l { grid-template-columns: 36px minmax(0, 1fr) minmax(300px, 26%); }
+  #app[data-layout="dock"].fold-r { grid-template-columns: minmax(260px, 22%) minmax(0, 1fr) 36px; }
+  #app[data-layout="dock"].fold-l.fold-r { grid-template-columns: 36px minmax(0, 1fr) 36px; }
+  #app[data-layout="dock"] #rail, #app[data-layout="dock"] #pane-tracts { display: contents; }
+  #app[data-layout="dock"] #stage { grid-area: stage; }
+  /* the text-size zoom goes on each part the grid places (the rail has no box of its own here). The card, the results box and the scan panel
+     keep their own zoom, so the panes that hold them are left alone: an element zoomed inside a zoomed one is drawn wrongly by some browsers */
+  #app[data-layout="dock"][data-size="compact"] #rail, #app[data-layout="dock"][data-size="large"] #rail { zoom: normal; }
+  #app[data-layout="dock"][data-size="compact"] :is(.head, #tabrow, #tracts-side, #pane-wiring, #pane-quiz, #tract-empty, #view-bar, .foot, .dock-nav, .railbtn) { zoom: .88; }
+  #app[data-layout="dock"][data-size="large"] :is(.head, #tabrow, #tracts-side, #pane-wiring, #pane-quiz, #tract-empty, #view-bar, .foot, .dock-nav, .railbtn) { zoom: 1.15; }
+  /* the Tracts panel: head, then one scrolling column with the search kept at the top */
+  #app[data-layout="dock"] .head { grid-area: head; border-bottom: 0; border-right: 1px solid var(--line); background: var(--panel); padding: 12px 12px 10px 18px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; }
+  #app[data-layout="dock"] .head .eyebrow { grid-column: 1; grid-row: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #app[data-layout="dock"] .head #fold-l { grid-column: 2; grid-row: 1; }
+  #app[data-layout="dock"] .head h1 { grid-column: 1 / -1; grid-row: 2; margin: 2px 0 0; font-size: 17px; }
+  #app[data-layout="dock"] .head .sub { grid-column: 1; grid-row: 3; }
+  #app[data-layout="dock"] .head #gloss-open { grid-column: 2; grid-row: 3; margin: 0; justify-self: end; }
+  #app[data-layout="dock"] #tracts-side { grid-area: left; min-height: 0; overflow-y: auto; overscroll-behavior: contain; background: var(--panel); border-right: 1px solid var(--line); padding: 0 18px 18px; display: flex; flex-direction: column; gap: 16px; }
+  #app[data-layout="dock"] #tracts-side #g-tracts { display: contents; }
+  #app[data-layout="dock"] #tracts-side #search { order: -2; position: sticky; top: 0; z-index: 2; margin-top: 12px; box-shadow: 0 -4px 0 18px var(--panel); }   /* first, and kept in view; the shadow is a solid band across the panel, 14 px deep under the box, so nothing that scrolls past shows beside or just under it */
+  #app[data-layout="dock"] #tracts-side #g-fam { order: -1; }
+  #app[data-layout="dock"] #tracts-side #g-regions { order: 0; }
+  #app[data-layout="dock"] #tracts-side #g-tracts > .row:first-child { margin-top: 2px; scroll-margin-top: 62px; }   /* a new search brings this row back under the pinned box */
+  /* the Details panel: a row of tabs, then one pane at a time */
+  #app[data-layout="dock"] #tabrow { display: flex; flex: none; align-items: center; gap: 4px; padding: 6px 10px 0 6px; min-width: 0; }
+  #app[data-layout="dock"] #tabs { flex: 1; min-width: 0; padding: 0; }
+  #app[data-layout="dock"] .tab { flex: 1 1 auto; padding: 8px 2px 9px; font-size: 13px; min-width: 0; white-space: nowrap; }   /* each tab as wide as its word, the room left shared out: five tabs ("Connectome" the longest) fit one line in a 300 px panel */
+  #app[data-layout="dock"] #fold-r { flex: none; margin-bottom: 4px; }
+  #app[data-layout="dock"] #details { grid-area: right; display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-left: 1px solid var(--line); }
+  #app[data-layout="dock"] .foldbtn { display: inline-flex; }
+  /* folded: a thin rail with a vertical label; the whole rail is the button that opens the panel again */
+  #app[data-layout="dock"].fold-l :is(.head, #tracts-side), #app[data-layout="dock"].fold-r :is(#tabrow, #details) { display: none; }
+  #app[data-layout="dock"].fold-l #unfold-l, #app[data-layout="dock"].fold-r #unfold-r { display: flex; }
+  #app[data-layout="dock"] #unfold-l { grid-column: 1; grid-row: 1 / 3; border-right: 1px solid var(--line); }
+  #app[data-layout="dock"] #unfold-r { grid-column: 3; grid-row: 1 / 3; border-left: 1px solid var(--line); }
+  /* the tract card in the Tract tab (or at the top of the Connectome tab, for a region), the results box in the Results tab, the scan panel in the Scan tab */
+  #app[data-layout="dock"] #pane-tract { padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+  #app[data-layout="dock"] #tract-empty { padding: 16px 18px; }
+  #app[data-layout="dock"] #pane-tract #card { position: relative; left: auto; bottom: auto; width: auto; max-height: none; flex: 1 1 auto; min-height: 0; overflow-y: auto; border: 0; border-radius: 0; background: none; padding: 14px 18px 16px; }
+  #app[data-layout="dock"] #pane-tract .card-acts { bottom: -16px; margin: 0 -18px -16px; padding: 8px 18px 14px; border-radius: 0; }
+  #app[data-layout="dock"] #pane-wiring #card { position: relative; left: auto; bottom: auto; width: auto; max-height: none; flex: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; padding: 0 0 14px; }
+  #app[data-layout="dock"] #pane-wiring #card .close { top: -6px; right: -8px; }
+  #app[data-layout="dock"] #pane-results { position: relative; }
+  #app[data-layout="dock"] #note { position: static; width: auto; max-height: none; border: 0; border-radius: 0; background: none; padding: 0 26px 0 0; font-size: 13px; }
+  #app[data-layout="dock"] #pane-scan { padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+  #app[data-layout="dock"] #maker { position: static; transform: none; width: auto; max-height: none; flex: 1 1 auto; min-height: 0; border: 0; border-radius: 0; box-shadow: none; padding: 14px 18px 18px; }
+  #app[data-layout="dock"] #maker .mk-foot { margin: 0 -18px -18px; padding: 12px 18px 16px; }
+  #app[data-layout="dock"] #maker .close { display: none; }   /* a tab, not a pop-up: Cancel and the other tabs are the way out */
+  #app[data-layout="dock"] #maker h2 { font-size: 17px; }
+  #app[data-layout="dock"] #qfb { flex: 1 1 auto; min-height: 0; overflow: hidden; }   /* a long answer scrolls in its own box from its first line; "Next tract" stays in view */
+  #app[data-layout="dock"] #qfbtext { min-height: 0; overflow-y: auto; }
+  #app[data-layout="dock"] #qnext { flex: none; align-self: flex-start; }
+  /* the View bar: groups side by side in two rows (Colour over Layers; the others take both rows); it scrolls sideways only when the window is too narrow */
+  #app[data-layout="dock"] #view-bar { grid-area: bar; position: relative; display: grid; grid-auto-flow: column dense; grid-template-rows: auto auto; grid-auto-columns: max-content; gap: 12px 20px; align-content: start; height: 250px; padding: 12px 18px; background: var(--panel); border-top: 1px solid var(--line); overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+  #app[data-layout="dock"] #view-bar.wide { padding-right: 230px; }   /* room for "More groups to the side" at the end */
+  #app[data-layout="dock"] #view-bar > .group { grid-row: 1 / 3; max-height: 226px; overflow-y: auto; }
+  #app[data-layout="dock"] #view-bar > #g-colour { grid-row: 1; max-height: none; }   /* Colour over Layers: Layers is missing for a scan with no outline, and Colour then stays at the top */
+  #app[data-layout="dock"] #view-bar > #g-layers { grid-row: 2; max-height: none; }
+  #app[data-layout="dock"] #g-data { width: 320px; }
+  #app[data-layout="dock"] #g-layers, #app[data-layout="dock"] #g-colour { width: 236px; }
+  #app[data-layout="dock"] #g-slices { width: 250px; gap: 4px; }
+  #app[data-layout="dock"] #sl-slab-hint { display: none; }   /* the bar is 250 px tall: in 2D the corner line of the 3D view says it instead */
+  #app[data-layout="dock"] #g-pick { width: 220px; }
+  #app[data-layout="dock"] #g-save { width: 250px; }
+  #app[data-layout="dock"] .dock-nav { display: flex; grid-area: bar; justify-self: end; align-self: start; margin: 8px 18px 0 0; z-index: 2; gap: 6px; align-items: center; padding: 2px 0 2px 8px; background: var(--panel); }
   #app[data-layout="dock"] .dock-nav[hidden] { display: none; }
   #app[data-layout="dock"] .dock-nav span { font-size: 12px; color: var(--muted); }
-  #app[data-layout="dock"] #pane-quiz .opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; flex: 2 1 440px; max-width: 660px; overflow: visible; }   /* four answers in two rows, so none hides below the panel */
-  #app[data-layout="dock"] #pane-quiz .opts button { padding: 8px 10px; }
-  #app[data-layout="dock"] #qfb { overflow: hidden; }   /* a long answer scrolls in its own box from its first line; "Next tract" stays in view */
-  #app[data-layout="dock"] #qfbtext { min-height: 0; overflow-y: auto; }
-  #app[data-layout="dock"] #qnext { flex: none; }
-  #app[data-layout="dock"] .foot { position: absolute; left: 0; bottom: 100%; max-width: min(640px, 52%); border-top: 0; padding: 0 18px 12px; line-height: 1.45; z-index: 1; }   /* the credit and "not a diagnostic image" sit at the foot of the 3D view, just above the panel */
+  /* the credit and the disclaimer sit at the foot of the 3D view, just above the bar; "Drag to turn" at its right */
+  #app[data-layout="dock"] .foot { grid-area: stage; align-self: end; justify-self: start; z-index: 2; max-width: min(640px, 56%); border-top: 0; padding: 0 18px 10px; line-height: 1.45; }
+  #app[data-layout="dock"] #how { max-width: 40%; text-align: right; }
+  #app[data-layout="dock"] #welcome { top: calc(50% - 30px); max-height: calc(100% - 100px); }   /* the credit line sits at the foot of the 3D view here: keep clear of it */
+  #app[data-layout="dock"] #gloss { max-height: calc(100% - 96px); }
 }
 
 /* phones: the first-visit welcome sits inside the 3D view, under the brain (upright) or beside it (turned), so the turning brain shows and the
    controls, tabs and credit line stay free; the brain is fitted into the rest of the view */
-@media (max-width: 760px), (max-height: 500px) {
+@media (max-width: 999px), (max-height: 500px) {
   #app[data-size] #welcome { position: absolute; zoom: 1; transform: none; z-index: 6; overflow-y: auto; padding: 12px 16px; gap: 6px; font-size: 13px; line-height: 1.4; box-shadow: 0 -8px 30px rgba(0,0,0,.35); }
   #app #welcome h2 { font-size: 15px; }
   #app #wl-text { gap: 3px; }
@@ -405,9 +517,9 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
   #app #welcome .row button { min-height: 40px; padding-block: 0; }
   #app #welcome .row { flex-wrap: nowrap; }
 }
-@media (max-width: 760px) { #app[data-size] #welcome { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 60%; border-radius: 14px 14px 0 0; border-width: 1px 0 0; } }
+@media (max-width: 760px), ((max-width: 999px) and (min-height: 501px)) { #app[data-size] #welcome { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 60%; border-radius: 14px 14px 0 0; border-width: 1px 0 0; } }
 @media (min-width: 761px) and (max-height: 500px) { #app[data-size] #welcome { left: 0; top: 0; bottom: 0; width: min(270px, 46%); max-height: none; border-radius: 0 14px 14px 0; border-width: 0 1px 0 0; } }
-body{overflow:auto;height:auto}#app.sg{height:auto;min-height:100%;display:block}.sg-main{max-width:980px;margin:0 auto;padding:28px 20px 60px;display:flex;flex-direction:column;gap:26px}.sg-head{display:flex;flex-direction:column;gap:8px}.sg-switch{gap:8px 12px;margin-top:6px}.sg-sec{display:flex;flex-direction:column;gap:12px;border-top:1px solid var(--line);padding-top:16px}.sg h2.label{margin:0}.sg #card.sg-static{position:static;width:auto;max-height:none;padding:14px 16px}.sg-tabs{max-width:420px;padding:0}.sg-list{max-width:420px;margin:0}.sg-swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}.sg-sw{display:grid;grid-template-columns:34px 1fr;gap:2px 10px;align-items:center}.sg-sw i{grid-row:span 2;width:34px;height:34px;border-radius:7px;border:1px solid var(--line-2)}.sg-sw b{font:500 12px var(--mono)}.sg-opts{max-width:420px}.sg #maker.sg-static{position:relative;left:auto;top:auto;transform:none;width:auto;max-width:540px;max-height:380px;z-index:auto;box-shadow:none}.sg-surfaces{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}.sg-surfaces div{height:70px;border-radius:10px;padding:10px;font-size:12.5px;color:var(--muted)}.sg-static-foot{border-top:0;padding:0}</style>
+body{overflow:auto;height:auto}#app.sg{height:auto;min-height:100%;display:block}.sg-main{max-width:980px;margin:0 auto;padding:28px 20px 60px;display:flex;flex-direction:column;gap:26px}.sg-head{display:flex;flex-direction:column;gap:8px}.sg-switch{gap:8px 12px;margin-top:6px}.sg-sec{display:flex;flex-direction:column;gap:12px;border-top:1px solid var(--line);padding-top:16px}.sg h2.label{margin:0}.sg #card.sg-static{position:static;width:auto;max-height:none;padding:14px 16px}.sg-tabs{max-width:420px;padding:0}.sg-list{max-width:420px;margin:0}.sg-swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}.sg-sw{display:grid;grid-template-columns:34px 1fr;gap:2px 10px;align-items:center}.sg-sw i{grid-row:span 2;width:34px;height:34px;border-radius:7px;border:1px solid var(--line-2)}.sg-sw b{font:500 12px var(--mono)}.sg-opts{max-width:420px}.sg #maker.sg-static{position:relative;left:auto;top:auto;transform:none;width:auto;max-width:540px;max-height:380px;z-index:auto;box-shadow:none}.sg .railbtn{display:flex;height:170px;width:36px;border:1px solid var(--line)}.sg .foldbtn{display:inline-flex}.sg .sg-panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden}.sg .sg-head{padding:12px 12px 10px 18px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center}.sg .sg-head h1{grid-column:1 / -1;margin:2px 0 0;font-size:17px}.sg .sg-tabrow{display:flex;align-items:center;gap:4px;padding:6px 10px 0 6px}.sg .sg-tabrow .tabs{flex:1;padding:0}.sg .sg-tabrow .tab{padding:8px 2px 9px;font-size:13px}.sg-surfaces{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}.sg-surfaces div{height:70px;border-radius:10px;padding:10px;font-size:12.5px;color:var(--muted)}.sg-static-foot{border-top:0;padding:0}</style>
 </head>
 <body>
 <div id="app" class="sg" data-layout="rail" data-theme="studio" data-accent="amber" data-size="normal" data-card="float" data-font="atkinson">
@@ -447,13 +559,16 @@ body{overflow:auto;height:auto}#app.sg{height:auto;min-height:100%;display:block
   <section class="sg-sec" aria-labelledby="sg-controls">
     <h2 id="sg-controls" class="label">Controls</h2>
     <div class="row"><button class="primary" type="button">Primary action</button><button class="mini" type="button">Small button</button><button class="mini" type="button" disabled>Disabled</button></div>
-    <div class="tabs sg-tabs" role="tablist"><button class="tab" role="tab" aria-selected="true" type="button">Tracts</button><button class="tab" role="tab" aria-selected="false" type="button">Wiring</button><button class="tab" role="tab" aria-selected="false" type="button">Quiz</button></div>
+    <div class="tabs sg-tabs" role="tablist"><button class="tab" role="tab" aria-selected="true" type="button">Tracts</button><button class="tab" role="tab" aria-selected="false" type="button">Connectome</button><button class="tab" role="tab" aria-selected="false" type="button">Quiz</button></div>
+    <p class="hint">The tabs of the sheet on a phone. On a computer the Details panel has five (see "Three panels on a computer").</p>
     <div class="seg"><button type="button" aria-pressed="true">By tract</button><button type="button" aria-pressed="false">By direction</button></div>
     <div class="chips"><button class="chip" type="button" aria-pressed="true">Association <b>34</b></button><button class="chip" type="button" aria-pressed="false">Commissural <b>2</b></button><button class="chip" type="button" aria-pressed="true">Cerebellar <b>7</b></button></div>
-    <div class="chips fams"><div class="fam"><button class="chip" type="button" aria-pressed="true" aria-describedby="sg-fam1">Association <b>34</b></button><span class="hint" id="sg-fam1">Join areas on the same side of the brain.</span></div><div class="fam"><button class="chip" type="button" aria-pressed="false" aria-describedby="sg-fam2">Commissural <b>2</b></button><span class="hint" id="sg-fam2">Cross between the left and right halves of the brain.</span></div></div>
-    <p class="hint">Family chips in the panel carry their one-line meaning under them (hint text, indented to the chip's words).</p>
+    <div class="chips fams"><button class="chip" type="button" aria-pressed="true" aria-describedby="sg-fam1">Association <b>34</b></button><button class="chip" type="button" aria-pressed="false" aria-describedby="sg-fam2">Commissural <b>2</b></button><button class="chip" type="button" aria-pressed="true">Cerebellar <b>7</b></button><span id="sg-fam1" hidden>Join areas on the same side of the brain.</span><span id="sg-fam2" hidden>Cross between the left and right halves of the brain.</span></div>
+    <p class="hint" id="fam-line">Cross between the left and right halves of the brain.</p>
+    <p class="hint">Family chips sit side by side, wrapping to the next row. What a family means shows on one line under all the chips (<code>#fam-line</code>, hint text, with room for two lines kept so the list does not jump), only for the chip the mouse is over or the keyboard has reached; a touch shows the line for the chip tapped. Screen readers get each chip's meaning from the chip itself. A chip that is on has an accent edge and a filled dot; off, a dashed edge and a hollow dot.</p>
     <label class="check"><input type="checkbox" checked> Outline (estimated from the tracts)</label>
-    <div class="row"><span class="label">Opacity</span><input type="range" min="0" max="100" value="40" aria-label="Opacity"></div>
+    <div class="sl-show" style="max-width:280px"><label for="sg-outline">Outline strength</label><input id="sg-outline" type="range" min="0" max="100" value="40"></div>
+    <p class="hint">A slider always has its words beside it, in the style of the slice sliders (<code>.sl-show</code>: the label, then the slider across the rest of the row). The outline slider says "Outline strength".</p>
     <input id="search" type="search" placeholder="Search by name or what it does" aria-label="Search tracts by name or by what they do">
     <p class="hint">Focus ring: press Tab to move through the controls above. Every control shows a 2 px accent outline when focused from the keyboard.</p>
   </section>
@@ -465,12 +580,22 @@ body{overflow:auto;height:auto}#app.sg{height:auto;min-height:100%;display:block
       <div class="item"><input type="checkbox" checked aria-label="Show"><span class="sw" style="background:#4c78a8"></span><button type="button">Corpus callosum</button><span class="side"></span></div>
       <div class="item part"><input type="checkbox" aria-label="Show"><span class="sw" style="background:#72b7b2"></span><button type="button">Superior longitudinal fasciculus, branch 1</button><span class="side">R</span></div>
       <div class="item"><input type="checkbox" checked aria-label="Show"><span class="sw" style="background:#f58518"></span><button type="button" aria-describedby="sg-use1">Fornix</button><span class="use" id="sg-use1">memory</span><span class="side">L</span></div>
+      <div class="label">Close matches</div>
+      <div class="item"><input type="checkbox" checked aria-label="Show"><span class="sw" style="background:#72b7b2"></span><button type="button">Uncinate fasciculus</button><span class="side">R</span></div>
     </div>
     <p class="hint">A tract found by what it does carries the word it was found by, in a small rounded tag after its name.</p>
+    <p class="hint">Names with a word one letter off what was typed (a wrong, missing or extra letter, in words of five letters or more) come under the exact matches, below a "Close matches" label (<code>.label</code>, the section label used everywhere).</p>
     <div class="sg-list"><div class="nomatch"><p class="hint">No tracts match “xyz”. Try a word for what a tract does:</p><div class="row sugg"><button class="mini" type="button">language</button><button class="mini" type="button">memory</button><button class="mini" type="button">vision</button><button class="mini" type="button">movement</button><button class="mini" type="button">hearing</button></div></div></div>
     <p class="hint">When a search finds nothing, the list suggests words that do find tracts. On phones these buttons are at least 40 px tall.</p>
     <div class="stats"><div class="stat"><b>19.0</b><span>volume (mL)</span></div><div class="stat"><b>1,204</b><span>traced fibre lines</span></div><div class="stat"><b>96</b><span>mean length (mm)</span></div><div class="stat"><b>0.48</b><span>mean FA</span></div></div>
-    <div class="bars"><span>Left</span><div class="bar"><i style="width:70%"></i></div><span class="num">19.0 mL</span><span>Right</span><div class="bar"><i style="width:31%"></i></div><span class="num">8.3 mL</span></div>
+    <div style="max-width:370px;display:flex;flex-direction:column;gap:10px;background:var(--glass);border:1px solid var(--line);border-radius:10px;padding:14px 16px" role="group" aria-label="Example of a tract card's text">
+      <p class="connects"><b>Connects:</b> Temporal lobe ↔ lower frontal lobe and the motor areas in front of the central groove</p>
+      <p class="tagline"><span class="tag">Debated</span> The old model of one wire from an area for understanding words to an area for speaking is too simple.</p>
+      <p class="tagline"><span class="tag">Schematic</span> A small bundle the atlas draws, hard to trace reliably.</p>
+      <details class="srcs"><summary>Sources (2)</summary><ul><li><a href="https://doi.org/10.1002/ana.20319" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Catani et al., 2005</a>: Perisylvian language networks of the human brain</li><li><a href="https://doi.org/10.1093/brain/awp206" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Bernal and Ardila, 2009</a>: The role of the arcuate fasciculus in conduction aphasia</li></ul></details>
+      <details class="srcs" open><summary>Sources (1), open</summary><ul><li><a href="https://doi.org/10.1093/brain/awt094" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Von Der Heide et al., 2013</a>: Dissecting the uncinate fasciculus</li></ul></details>
+    </div>
+    <p class="hint">Under a tract's text: the "Connects" line (<code>.connects</code>, 12.5 px, its label in the main text colour) names the tract's two ends with a two-way arrow; a tag (<code>.tag</code>: mono, upper case, accent edge, round) says "Debated" with one sentence on what is debated, or "Schematic" for a small bundle that is hard to trace; the Sources fold (<code>.srcs</code>, a <code>&lt;details&gt;</code>) is closed at first, one muted line with a turning arrow, and lists each study as author and year, a link that opens the publisher's page in a new tab only when chosen, then its title. On phones its line is 40 px tall, and all three stay hidden while the sheet is folded.</p>
     <svg class="prof" viewBox="0 0 198 60" preserveAspectRatio="none" role="img" aria-label="Example FA profile"><polyline points="0,40 22,30 44,22 66,18 88,20 110,16 132,24 154,30 176,38 198,46"/></svg>
     <div class="axis"><span>one end</span><span>0.3 to 0.7</span><span>other end</span></div>
     <p class="hint">A tract profile: one line in the accent colour, no fill or grid, with its ends and range named underneath.</p>
@@ -479,15 +604,20 @@ body{overflow:auto;height:auto}#app.sg{height:auto;min-height:100%;display:block
     <div class="legend stack round"><span><i style="background:#6fb7e9"></i><b>Left side</b>: cortex, cerebellum</span><span><i style="background:#d9c36a"></i><b>Deep regions</b>: thalamus, hippocampus, others</span></div>
     <div class="legend stack"><span><i style="background:#9ec7eb"></i><b>Line, within one side</b></span><span><i style="background:#f0b55c"></i><b>Line, between the two sides</b></span></div>
     <p class="hint">The key to the Connectome tab's dots and lines: the legend stacked one entry to a line (<code>.stack</code>), round swatches for dots (<code>.round</code>), square for lines. It is made from the same table that colours the dots, and lists only the colours in the set on screen.</p>
-    <div class="pairs stack" style="max-width:340px"><div><span>Visual: 8 (L)<small>Left, back of the brain (occipital lobe)</small></span><em><b class="num">220</b> traced lines, <b class="num">111</b> mm long on average</em></div><div><span>Control: parietal 1 (R)<small>Right, top and back of the brain (parietal lobe)</small></span><em><b class="num">98</b> traced lines, <b class="num">74</b> mm long on average</em></div></div>
-    <p class="hint">A partner row (<code>.pairs.stack</code>): the region's name, then in small type its side and where it is (the side alone when the place is not clear), then each number with its words, the numbers in mono with tabular figures.</p>
-    <div style="max-width:240px"><div class="rg-row"><i style="background:#f0b45c"></i><select aria-label="What this region does"><option>Must pass through</option><option>Must avoid</option><option>Start here</option><option>Must end here</option><option>Stop here</option></select><input type="range" min="3" max="30" value="10" aria-label="Size of this region"><output>10 mm</output><button class="mini" type="button" aria-label="Remove this region">×</button></div></div>
-    <p class="hint">A region row (<code>.rg-row</code>): two lines so the whole name of the job shows, even in a narrow box. The job and the remove button on the first, the size on the second. The dot is the colour of the ball drawn on the model. The ball is see-through, drawn on top of the tracts and the outline, with a thin wire edge, and starts at 10 mm.</p>
-    <div style="max-width:300px" class="group"><div class="label">Slices of the scan</div><div class="sl-row"><label class="check"><input type="checkbox" checked> Top</label><input type="range" min="0" max="49" value="24" aria-label="Move the top slice, from low to high"><output>25/50</output></div><div class="sl-row"><label class="check"><input type="checkbox"> Front</label><input type="range" min="0" max="95" value="48" disabled aria-label="Move the front slice, from back to front"><output>49/96</output></div><div class="sl-show"><label for="sg-sl-show">Show</label><select id="sg-sl-show"><option>Fibre direction (colour)</option><option>Fibre score (grey)</option><option>Plain image</option><option>T1 scan</option></select></div><div class="legend"><span><i style="background:rgb(255,0,0)"></i>left to right</span><span><i style="background:rgb(0,255,0)"></i>front to back</span><span><i style="background:rgb(0,0,255)"></i>up and down</span></div><p class="hint">Colour: the main fibre direction. Brighter: a higher fibre score.</p></div>
+    <div class="pairs stack" style="max-width:340px"><div><span>Visual: 8 (L)<small>Left, back of the brain (occipital lobe)</small></span><em><b class="num">220</b> traced lines, <b class="num">111</b> mm long on average</em></div><div><span>Control: parietal 1 (R)<small>Right, top and back of the brain (parietal lobe)</small></span><em><b class="num">98</b> traced lines, <b class="num">74</b> mm long on average</em><button class="mini" type="button">Show only these lines</button></div></div>
+    <p class="hint">A partner row (<code>.pairs.stack</code>): the region's name, then in small type its side and where it is (the side alone when the place is not clear), then each number with its words, the numbers in mono with tabular figures. After a whole-brain run each row ends with "Show only these lines", and the region card has "Show lines through this region" above its partners: both fill the Regions box and filter the set.</p>
+    <div style="max-width:240px"><div class="rg-row"><i style="background:#f0b45c"></i><select aria-label="What this region does"><option>Must pass through</option><option>Must avoid</option><option>Start here</option><option>Must end here</option><option>Stop here</option></select><label for="sg-ball">Size</label><input id="sg-ball" type="range" min="3" max="30" value="10" aria-label="Size of this region"><output>10 mm</output><button class="mini" type="button" aria-label="Remove this region">×</button></div></div>
+    <p class="hint">A region row (<code>.rg-row</code>): two lines so the whole name of the job shows, even in a narrow box. The job and the remove button on the first; on the second the word "Size", the slider and the size. The dot is the colour of the ball drawn on the model. The ball is see-through, drawn on top of the tracts and the outline, with a thin wire edge, and starts at 10 mm.</p>
+    <div style="max-width:240px"><div class="rg-row"><i style="background:#5fb0f0"></i><select aria-label="What this named region does"><option>Must end here</option><option>Must pass through</option><option>Must avoid</option><option>Start here</option><option>Stop here</option></select><span class="rg-name">Back of the thalamus (L)</span><button class="mini" type="button" aria-label="Remove this named region">×</button></div><p class="pk-count">1,050 traced fibre lines of 20,000 fit the regions.</p></div>
+    <p class="hint">A region found by name: the same row, with the region's name where a ball has its size (<code>.rg-name</code>). It is drawn on the model as see-through dots, one for each 2 mm cube of the atlas region, in the colour of its job. Under the rows, a count line (<code>.pk-count</code>) says how many traced fibre lines of the whole-brain set fit the regions; it follows a ball while it is dragged.</p>
+    <div style="max-width:280px"><input id="rg-q" type="search" placeholder="Add a region by name, such as thalamus" aria-label="Example: find a brain region by name" value="thalamus"><div class="rank" id="rg-opts"><div role="group" aria-labelledby="sg-rg-g1"><div class="label" id="sg-rg-g1">Deep regions</div><button type="button"><span>Back of the thalamus (L)<small>Left, deep inside the brain</small></span></button><button type="button"><span>Front of the thalamus (L)<small>Left, deep inside the brain</small></span></button><button type="button"><span>Back of the thalamus (R)<small>Right, deep inside the brain</small></span></button></div></div></div>
+    <p class="hint">The region finder (<code>#rg-q</code>, <code>#rg-opts</code>): the search box, and under it, as you type, the Connectome's regions that match every word typed (name, network, side or place), grouped by network or area with a label, left before right. It is the list of most connected regions (<code>.rank</code>) with group labels; it scrolls after about 260 px. Enter adds the first; the arrow keys move along the list. On phones each row is at least 40 px tall.</p>
+    <div style="max-width:300px" class="group"><div class="sl-head"><div class="label">Slices of the scan</div><div class="seg" role="group" aria-label="Example: slices in 3D, or one slice flat in 2D"><button type="button" aria-pressed="true">3D</button><button type="button" aria-pressed="false">2D</button></div></div><div class="sl-row"><label class="check"><input type="checkbox" checked> Top</label><input type="range" min="0" max="49" value="24" aria-label="Move the top slice, from low to high"><output>25/50</output></div><div class="sl-row"><label class="check"><input type="checkbox"> Front</label><input type="range" min="0" max="95" value="48" disabled aria-label="Move the front slice, from back to front"><output>49/96</output></div><div class="sl-show"><label for="sg-sl-show">Show</label><select id="sg-sl-show"><option>Fibre direction (colour)</option><option>FA (grey)</option><option>Mean diffusivity (MD)</option><option>Axial diffusivity (AD)</option><option>Radial diffusivity (RD)</option><option>Plain image</option><option>T1 scan</option></select></div><div class="legend"><span><i style="background:rgb(255,0,0)"></i>left to right</span><span><i style="background:rgb(0,255,0)"></i>front to back</span><span><i style="background:rgb(0,0,255)"></i>up and down</span></div><p class="hint">Colour: the main fibre direction. Brighter: higher FA.</p></div>
+    <div style="max-width:300px" class="group"><div class="sl-head"><div class="label">Slices of the scan</div><div class="seg" role="group" aria-label="Example: one slice flat in 2D"><button type="button" aria-pressed="false">3D</button><button type="button" aria-pressed="true">2D</button></div></div><div class="sl-row"><label class="check"><input type="radio" name="sg-plane" checked> Top</label><input type="range" min="0" max="49" value="24" aria-label="Move the top slice, from low to high"><output>25/50</output></div><div class="sl-row"><label class="check"><input type="radio" name="sg-plane"> Front</label><input type="range" min="0" max="95" value="48" disabled aria-label="Move the front slice, from back to front"><output>49/96</output></div><div class="sl-row"><label for="sg-slab">Layer</label><input type="range" id="sg-slab" min="0" max="20" value="4"><output>4 mm</output></div><p class="hint">Only traced lines within this layer round the slice show.</p><div class="sl-show"><label for="sg-sl-show2">Show</label><select id="sg-sl-show2"><option>Mean diffusivity (MD)</option></select></div><div class="legend ramp" role="img" aria-label="Black is 0, white is 3.12 ×10⁻³ mm²/s"><span class="num">0</span><i></i><span class="num">3.12 ×10⁻³ mm²/s</span></div><p class="hint">How fast water moves on average, in every direction. Fluid is brightest, near 3; white matter is near 0.7.</p></div>
     <div style="max-width:300px" class="group"><div class="label">Pick lines</div><div class="row"><button class="mini" id="sg-pk-on" type="button" aria-pressed="true">Pick lines</button><button class="mini" type="button">Delete picked</button><button class="mini" type="button">Keep only picked</button><button class="mini" type="button">Clear pick</button><button class="mini" type="button">Undo</button></div><p class="pk-count">1,204 traced fibre lines picked. 482 of them are drawn in the model. The rest are left out of the drawing so it turns smoothly, but they pass through the loop too.</p><p class="hint">Drag a loop round lines on the model to pick them. Each loop adds to the pick. Dragging does not turn the brain while this is on.</p></div>
     <div style="position:relative;max-width:300px;height:120px;background:var(--ink);border:1px solid var(--line);border-radius:10px"><svg class="lasso" style="position:absolute;inset:0;width:100%;height:100%" aria-hidden="true"><polygon class="edge" points="40,30 160,18 250,50 230,100 90,104 30,70"/><polygon points="40,30 160,18 250,50 230,100 90,104 30,70"/></svg></div>
     <p class="hint">The pick group (<code>#g-pick</code>, <code>.pk-count</code>) and the loop drawn on the model (<code>#lasso</code>, <code>.lasso</code>). "Pick lines" shows the accent edge while picking is on; the other buttons appear only when they can do something. The count line says how many traced fibre lines are picked and, for a thinned drawing, how many of them are drawn. The loop is a dashed accent line over a dark edge so it shows over bright lines. On phones each button is at least 40 px tall.</p>
-    <p class="hint">The slice group (<code>.sl-row</code>, <code>.sl-show</code>): one row a slice, its tick box, a slider that moves it (off while the slice is off) and which slice of how many, in mono. Then the menu of what the slices show, and the key: the legend with the three direction colours, made by the same rule that colours the slices, or one line saying what brightness means. Shown only for tracts made from a scan. On phones each control is at least 40 px tall.</p>
+    <p class="hint">The slice group (<code>.sl-head</code>, <code>.sl-row</code>, <code>.sl-show</code>): the label with 3D or 2D at its right (a <code>.seg</code>); one row a slice, its tick box, a slider that moves it (off while the slice is off) and which slice of how many, in mono. In 2D the tick boxes become a choice of one slice (round buttons), only its slider moves, and a "Layer" row (0 to 20 mm, 4 at first) with one hint line says how thick a layer of traced lines shows round it. Then the menu of what the slices show, and the key: the legend with the three direction colours, made by the same rule that colours the slices, or, for a map in grey, the grey bar (<code>.legend.ramp</code>: 0, the bar from black to white, the value white stands for in real units, in mono) and one line saying what brightness means. Shown only for tracts made from a scan. On phones each control is at least 40 px tall and wide.</p>
   </section>
 
   <section class="sg-sec" aria-labelledby="sg-quiz">
@@ -496,11 +626,11 @@ body{overflow:auto;height:auto}#app.sg{height:auto;min-height:100%;display:block
   </section>
 
   <section class="sg-sec" aria-labelledby="sg-pops">
-    <h2 id="sg-pops" class="label">Floating panels: welcome, word list and the right-hand column</h2>
+    <h2 id="sg-pops" class="label">Floating panels: welcome, word list, the card and the results box</h2>
     <p class="hint">Panel colour with the stronger hairline, 12 px corners and a soft shadow. Over the 3D view they never cover the credit line. On phones their buttons are at least 40 px tall.</p>
     <div class="pop" style="max-width:440px">
       <h2>Welcome to Tract Explorer</h2>
-      <div style="display:flex;flex-direction:column;gap:6px"><p>A brain tract is a bundle of nerve fibres that carries signals between parts of the brain.</p><p>This site is a learning tool for seeing them in 3D, not for diagnosis.</p></div>
+      <div style="display:flex;flex-direction:column;gap:6px"><p>A brain tract is a bundle of nerve fibres that carries signals between parts of the brain.</p><p>This site is a learning tool for seeing them in 3D. It is not for diagnosis, treatment or surgical planning, or any decision about a person's care.</p></div>
       <div class="row"><button class="primary" type="button">Start exploring</button><button class="mini" type="button">Words explained</button></div>
     </div>
     <div class="pop" style="max-width:480px;position:relative">
@@ -509,9 +639,11 @@ body{overflow:auto;height:auto}#app.sg{height:auto;min-height:100%;display:block
       <dl class="gloss">
         <div><dt>Streamline <span>· traced fibre line</span></dt><dd>A line traced along the fibres, worked out from a diffusion scan.</dd></div>
         <div><dt>Voxel <span>· 3D pixel</span></dt><dd>A tiny cube of the scan, often about 2 mm across.</dd></div>
+        <div class="gl-head"><dt>Keyboard shortcuts</dt><dd>These keys work anywhere on the page.</dd></div>
+        <div><dt>Esc</dt><dd>Closes the word list or the welcome box. If neither is open, it stops picking lines, or clears the region or the tract you chose.</dd></div>
       </dl>
     </div>
-    <p class="hint">On a computer the tract card (or the region card, on the Wiring tab) and the results box share one column on the right of the 3D view, card on top. The column starts under the view buttons and ends above the credit line, so it never covers either; the brain moves left to make room. When the two are taller than the space, the column scrolls and the card's buttons stay at the foot of the card (scroll this example). Both use the glass surface with a thin line and 10 px corners. On phones the card and the results box keep their own places.</p>
+    <p class="hint">On the site on a computer the tract card is the Tract tab and the results box the Results tab of the Details panel (see "Three panels on a computer"). In the older looks they share one floating column on the right of the 3D view, card on top: the column starts under the view buttons and ends above the credit line, so it never covers either; the brain moves left to make room. When the two are taller than the space, the column scrolls and the card's buttons stay at the foot of the card (scroll this example). Both use the glass surface with a thin line and 10 px corners. On phones the card and the results box keep their own places.</p>
     <div role="group" aria-label="Example of the right-hand column" style="display:flex;flex-direction:column;gap:10px;width:340px;max-width:100%;max-height:300px;overflow-y:auto;border-radius:10px">
       <div style="position:relative;flex:none;background:var(--glass);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:10px">
         <div style="font:500 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--accent)">Association · left</div>
@@ -523,14 +655,14 @@ body{overflow:auto;height:auto}#app.sg{height:auto;min-height:100%;display:block
       </div>
       <div style="flex:none;background:var(--glass);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:5px;font-size:12.5px;color:var(--soft)"><b style="color:var(--text);font-size:13.5px">Found 83 of 87 atlas tracts in this scan</b><span>4,099 traced fibre lines in 7.3 s, several directions in each tiny cube of the scan.</span></div>
     </div>
-    <p class="hint">On a phone the same card and results box are one sheet at the foot of the 3D view (<code>#side</code> with its grip, <code>.grip</code>). Folded, it shows the title and the main buttons, so the brain stays in view above it; the grip, or a drag on it, opens it and folds it back; open, it stops short of the brain, which keeps at least 126 px under the view buttons, and the rest scrolls inside; the panel's own close button closes it.</p>
+    <p class="hint">On a phone the same card and results box are one sheet at the foot of the 3D view (<code>#side</code> with its grip, <code>.grip</code>). Folded, it shows the title and the main buttons, so the brain stays in view above it; the grip, or a drag on it, opens it and folds it back; open, it stops short of the brain, which keeps at least 180 px under the view buttons (a folded sheet too, on a short phone), and the rest scrolls inside; the panel's own close button closes it. When there is more of the card or the results box below the edge, a fade with the words "More below" lies over the sheet's foot, as in the scan panel; if the card's buttons stay at the foot, the fade sits just above them.</p>
     <div role="group" aria-label="Example of the sheet on a phone, folded" style="width:340px;max-width:100%;background:var(--panel);border:1px solid var(--line-2);border-radius:14px 14px 0 0;overflow:hidden">
       <button class="grip" type="button" aria-expanded="false">Show more</button>
       <div style="padding:0 16px 12px;display:flex;flex-direction:column;gap:8px"><div style="font:500 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--accent)">Association · left</div><b style="font-size:16.5px">Arcuate fasciculus</b><div class="row"><button class="mini" type="button">Light up both sides</button><button class="mini" type="button">Show only this</button></div></div>
     </div>
-    <p class="hint">A chart's read-out line (<code>.read</code>, soft 12.5 px) under the left and right bars and the FA chart on a card: pointing at a bar, or touching or dragging a finger across it, writes its numbers there.</p>
-    <div style="max-width:300px" class="group"><div class="bars"><span>Left</span><div class="bar on"><i style="width:100%"></i></div><span class="num">19.0 mL</span><span>Right</span><div class="bar"><i style="width:82%"></i></div><span class="num">15.6 mL</span></div><p class="read">Left: 19.0 mL, 55% of both sides together.</p></div>
-    <p class="hint">On a computer, when the bottom bar's groups are wider than the window, the bar scrolls sideways with the tract list kept in view at its right, and its top row shows the hint with two buttons (<code>.dock-nav</code>).</p>
+    <p class="hint">A chart's read-out line (<code>.read</code>, soft 12.5 px) under the FA chart on a card: pointing at the line, or touching or dragging a finger across it, writes the value there. (No card shows a left-against-right chart since 1 November 2026: a size depends on the settings and the method.)</p>
+    <div style="max-width:300px" class="group"><p class="read">Point 37 of 100 from one end: FA 0.52.</p></div>
+    <p class="hint">On a computer, when the View bar's groups are wider than the window, the bar scrolls sideways and its top right corner shows the hint with two buttons (<code>.dock-nav</code>).</p>
     <div class="row" style="align-items:center;gap:6px"><span style="font-size:12px;color:var(--muted)">More groups to the side</span><button class="mini" type="button" disabled>← Back</button><button class="mini" type="button">More →</button></div>
   </section>
 
@@ -547,6 +679,20 @@ body{overflow:auto;height:auto}#app.sg{height:auto;min-height:100%;display:block
       <div class="mk-run err"><p class="mk-stage">A diffusion scan needs three files. Missing: the .bvec file. Choose all three files together.</p></div>
       <div class="mk-foot"><div class="mk-run"><div class="mk-bar"><i style="width:40%"></i></div><p class="mk-stage">Working out the fibre directions: 40% of the brain</p></div><div class="row"><button class="primary" type="button" disabled>Choose the files</button><button class="mini" type="button">Stop</button></div></div>
     </div>
+    <h3 class="label">Presets, and a choice with a rough wait (.mk-sub)</h3>
+    <p class="hint">At the top of the settings: Quick, Standard or Careful. Each button has a second line, .mk-sub (mono, muted), with a rough wait for the scan; "What to make" uses the same. When a setting no longer matches any preset, the label carries a "Custom" tag (the .fold-n.on look) and no button is pressed. "Settings from your last visit" is a hint line with an inline mini button.</p>
+    <div id="maker" class="sg-static" role="group" aria-label="Example of the presets">
+      <div class="mk-opt"><label>Preset</label><div class="seg" role="group" aria-label="Example"><button type="button" aria-pressed="false">Quick<span class="mk-sub">about 15 s</span></button><button type="button" aria-pressed="true">Standard<span class="mk-sub">about 30 s</span></button><button type="button" aria-pressed="false">Careful<span class="mk-sub">about 4 min</span></button></div><small>The usual choice: every setting at its starting value.</small></div>
+      <div class="mk-opt"><label>Preset<span class="fold-n on">Custom</span></label><div class="seg" role="group" aria-label="Example"><button type="button" aria-pressed="false">Quick<span class="mk-sub">about 15 s</span></button><button type="button" aria-pressed="false">Standard<span class="mk-sub">about 30 s</span></button><button type="button" aria-pressed="false">Careful<span class="mk-sub">about 4 min</span></button></div></div>
+      <p class="hint">Settings from your last visit. <button class="mini" type="button">Use defaults instead</button></p>
+    </div>
+    <h3 class="label">Runs this visit (.runs, in the results box)</h3>
+    <p class="hint">Under the results, newest first: the time (mono), what was made, the line count and the settings that differ from the starting values, and a button for that run's methods text. A record only: the tracts of an older run do not come back.</p>
+    <div id="note" class="sg-static" role="group" aria-label="Example of the run log" style="position:static;width:340px;max-width:100%">
+      <div class="runs"><div class="label">Runs this visit</div><p class="hint">A record of the last 10 runs, newest first. A run's button copies its methods text. It does not bring that run's tracts back: to see them again, make them again with the same settings.</p>
+        <ol><li><time>10:42 AM</time><b>Whole brain</b><span>50,000 traced fibre lines. Changed from the starting values: How many traced fibre lines: 50,000.</span><button class="mini" type="button">Copy methods text</button></li>
+        <li><time>10:31 AM</time><b>Named tracts: 71 of 87 found</b><span>9,800 traced fibre lines. Every setting at its starting value.</span><button class="mini" type="button">Copy methods text</button></li></ol></div>
+    </div>
     <h3 class="label">Fold (.fold): more settings in named groups</h3>
     <p class="hint">Everything that is not needed to start sits in one fold, closed at first. Its label says how many settings it holds and how many were changed from where they started, and names them, so a change is not forgotten when the fold is closed. Inside, each group (.fold-g) has a heading and one line saying what it is for. When the panel has more below its footer, a fade marked "More below" sits over the footer's top edge (#maker.mk-below).</p>
     <div id="maker" class="sg-static mk-below" role="group" aria-label="Example of the fold in the scan panel">
@@ -559,10 +705,24 @@ body{overflow:auto;height:auto}#app.sg{height:auto;min-height:100%;display:block
     </div>
   </section>
 
+  <section class="sg-sec" aria-labelledby="sg-panels">
+    <h2 id="sg-panels" class="label">Three panels on a computer</h2>
+    <p class="hint">On the site, in a window 1000 px or wider, the page is three panels round the 3D view (the layout chosen on 26 October 2026). Left, "Tracts": the search at the top, then the family chips, the hemisphere, the regions (after a scan) and the tract list, in one column that scrolls. Right, "Details": a row of tabs (Tract, Results, Connectome, Scan, Quiz) over one pane; a tab with nothing to show is hidden. Along the bottom, "View": the Data box, then only what changes how the brain is drawn, and Save. Each side panel folds to a 36 px rail with one click, remembered on this browser.</p>
+    <div class="row" style="align-items:flex-start;gap:14px">
+      <div class="sg-panel sg-head" style="width:280px" role="group" aria-label="Example of the Tracts panel's head"><div class="eyebrow">SAMPLE · HCP-1065 ATLAS</div><button class="mini foldbtn" type="button" aria-expanded="true" aria-label="Fold the Tracts panel away">‹</button><h1>Tract Explorer</h1><div class="sub">87 tracts from an open atlas of 1,065 people</div><button class="mini" type="button" style="justify-self:end">Words explained</button></div>
+      <button class="railbtn" type="button" aria-expanded="false" aria-label="Show the Tracts panel"><span aria-hidden="true">›</span><span class="railword" aria-hidden="true">Tracts</span></button>
+      <div class="sg-panel" style="width:340px" role="group" aria-label="Example of the Details panel's tabs"><div class="sg-tabrow"><div class="tabs" role="tablist"><button class="tab" role="tab" aria-selected="true" type="button">Tract</button><button class="tab" role="tab" aria-selected="false" type="button">Results</button><button class="tab" role="tab" aria-selected="false" type="button">Connectome</button><button class="tab" role="tab" aria-selected="false" type="button">Scan</button><button class="tab" role="tab" aria-selected="false" type="button">Quiz</button></div><button class="mini foldbtn" type="button" aria-expanded="true" aria-label="Fold the Details panel away">›</button></div><p class="hint" style="padding:16px 18px;border-top:1px solid var(--line)">Choose a tract on the brain, in the list or with the search. What it does, its numbers and its chart appear here.</p></div>
+    </div>
+    <p class="hint">The panel head (eyebrow, title, one line about the data, "Words explained") with the fold button (<code>.foldbtn</code>) at its top right; the folded rail (<code>.railbtn</code>, <code>.railword</code>): one button the height of the panel, with a glyph and the panel's name written upwards; the tab row (<code>.tabrow</code>): the tabs share the width, the chosen one is marked by the accent line, and the fold button sits at the end. The tabs are a real tab list: the arrow keys move along them. The Tract tab shows this hint until a tract is chosen.</p>
+    <div style="max-width:300px" class="group"><div class="label">Save</div><div class="row"><button class="mini" type="button">Save tracts (.tck)</button><button class="mini" type="button">Save measures</button><button class="mini" type="button">Save connections</button><button class="mini" type="button">Save maps</button></div><div class="row"><button class="mini" type="button">Copy link</button><button class="mini" type="button">Save scene</button></div><div class="row sv-pic"><button class="mini" type="button">Save picture</button><select aria-label="Example: picture size"><option>As on screen</option><option>Twice as sharp</option><option>1920 × 1080</option></select></div><p class="hint">Made on this device and sent to your downloads folder. Change the tract file type in the Results tab.</p></div>
+    <div style="max-width:300px" class="group"><div class="sl-head"><div class="label">Layers</div><div class="seg" role="group" aria-label="Example: draw the tracts as thin lines or as tubes"><button type="button" aria-pressed="false">Lines</button><button type="button" aria-pressed="true">Tubes</button></div></div><p class="hint">Too many lines for tubes: hide some.</p><div class="row"><label class="check"><input type="checkbox" checked> Glass brain</label><input type="range" min="2" max="60" value="14" aria-label="Example: outline opacity"></div></div>
+    <p class="hint">The Save group of the View bar (<code>#g-save</code>): every file the page can make, in one place, each button doing the same as the one next to its subject (the tract card, the Results tab, the Connectome tab, the scan panel). Only the files there are to save are offered. Under them are three that every view has: "Copy link" (the view in the address, never a scan or files), "Save scene" (one small .json with the view, the settings, the regions and the names of the files that were open) and "Save picture" (a PNG of the 3D view in the size beside it: as on screen, twice as sharp, or 1920 × 1080, with the credit line, the learning-tool note and, for colour by direction, the colour key drawn in). A line replaces the hint to say where a file went and stays one or two short lines, so the group fits the 250 px bar. The size is a <code>select</code> in <code>.sv-pic</code>, dressed as in <code>.sl-show</code>. The Layers group above it has "Lines" or "Tubes" at its right (the same <code>.sl-head</code> and <code>.seg</code> as the slices): tubes are shaded ribbons that always face the viewer; above 300,000 line pieces drawn the hint line asks for some to be hidden and thin lines are drawn instead. "Save maps" (after tracts are made from a scan) gives FA, MD, AD, RD and the brain mask as .nii.gz files in one .zip.</p>
+  </section>
+
   <section class="sg-sec" aria-labelledby="sg-surfaces">
     <h2 id="sg-surfaces" class="label">Surfaces</h2>
     <div class="sg-surfaces"><div style="background:var(--ink)">stage (ink)</div><div style="background:var(--panel)">panel</div><div style="background:var(--panel-2)">raised</div><div style="background:var(--glass);border:1px solid var(--line)">glass, over the 3D view</div></div>
-    <p class="foot sg-static-foot">Sample tracts: HCP-1065 tract atlas (Yeh, 2022), CC BY-SA 4.0. A learning tool, not a diagnostic image.</p>
+    <p class="foot sg-static-foot">Sample tracts: HCP-1065 tract atlas (Yeh, 2022), CC BY-SA 4.0. A learning tool. Not for diagnosis, treatment or surgical planning, or any decision about a person's care.</p>
   </section>
 </main>
 </div>
