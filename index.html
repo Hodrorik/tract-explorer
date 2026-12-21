@@ -66,6 +66,7 @@ h1 { font-size: 21px; font-weight: 700; margin: 6px 0 2px; letter-spacing: -.01e
 .sub { color: var(--muted); font-size: 12.5px; }
 .tabs { display: flex; gap: 2px; padding: 10px 12px 0; }
 .tab { flex: 1; background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 4px 9px; color: var(--muted); font-weight: 600; }
+a.tab { flex: none; text-align: center; text-decoration: none; }   /* the Head layers link: outside the tab list (it opens a page, not a panel), next to it */
 .tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
 .pane { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 18px 18px; display: flex; flex-direction: column; gap: 16px; border-top: 1px solid var(--line); }
 .group { display: flex; flex-direction: column; gap: 8px; }
@@ -320,7 +321,7 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
 .railword { writing-mode: vertical-rl; transform: rotate(180deg); font: 500 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; }
 .foldbtn { align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; font-size: 20px; line-height: 1; }
 #g-data { order: -2; } #g-regions { order: -1; }
-.head { order: -2; } #tabs { order: -1; }   /* the tabs sit in the Details panel's markup; in the rail they come right after the head */
+.head { order: -2; } #tabs, #tab-head { order: -1; }   /* the tabs sit in the Details panel's markup; in the rail they come right after the head */
 #sv-msg { margin: 0; } #sv-msg:empty { display: none; }
 #g-save { gap: 6px; --gap: 6px; } #g-save .row { gap: 6px 8px; }   /* the Save group has up to eight buttons and a menu in the 250 px bar */
 #note details { font-size: 12.5px; } #note details summary { cursor: pointer; color: var(--text); } #note details span { display: block; margin-top: 4px; } #note details i { font-style: normal; color: var(--text); }
@@ -446,6 +447,7 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
   #how { display: none; }
   #views { left: 12px; right: 12px; gap: 4px; }
   #views button { min-height: var(--tap); min-width: var(--tap); padding: 0 9px; }
+  #tab-head { display: none; }   /* phones: no room in the sheet for the Head layers link, and the layered head is not yet built for touch (parked by the owner, 20 Dec 2026) */
   .vw-long { display: none; }   /* "Left side" reads "Left", so the six buttons fit one row */
   #side { display: flex; flex-direction: column; position: absolute; left: 0; right: 0; bottom: 0; max-height: min(46%, calc(100% - 244px)); z-index: 4; background: var(--panel); border-top: 1px solid var(--line-2); border-radius: 14px 14px 0 0; box-shadow: 0 -8px 30px rgba(0,0,0,.35); overflow-y: auto; overscroll-behavior: contain; }
   #side.empty { display: none; }
@@ -565,7 +567,9 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
   #app[data-layout="dock"] #tracts-side #g-regions { order: 0; }
   #app[data-layout="dock"] #tracts-side #g-tracts > .row:first-child { margin-top: 2px; scroll-margin-top: 62px; }   /* a new search brings this row back under the pinned box */
   /* the Details panel: a row of tabs, then one pane at a time */
-  #app[data-layout="dock"] #tabrow { display: flex; flex: none; align-items: center; gap: 4px; padding: 6px 10px 0 6px; min-width: 0; }
+  #app[data-layout="dock"] #tabrow { display: flex; flex: none; align-items: center; gap: 4px; padding: 6px 10px 0 6px; min-width: 0; flex-wrap: wrap; }
+  #app[data-layout="dock"] #tab-head { order: 3; flex: 1 0 100%; text-align: left; padding: 4px 6px 6px; font-weight: 600; font-size: 13px; color: var(--accent); }
+  #app[data-layout="dock"] #tab-head::after { content: " →"; }   /* its own line under the tabs: a link to another page, not one of the tabs */
   #app[data-layout="dock"] #tabs { flex: 1; min-width: 0; padding: 0; flex-wrap: wrap; column-gap: 4px; }
   #app[data-layout="dock"] .tab { flex: 1 1 auto; padding: 8px 6px 9px; font-size: 13px; min-width: max-content; white-space: nowrap; }   /* each tab at least as wide as its word, with room either side, the space left shared out; when the words do not fit one row the tabs wrap to a second row rather than squeeze into each other */
   #app[data-layout="dock"] #fold-r { flex: none; margin-bottom: 4px; }
@@ -736,6 +740,7 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
         <button class="tab" role="tab" id="tab-scan" aria-selected="false" aria-controls="pane-scan" type="button" hidden>Scan</button>
         <button class="tab" role="tab" id="tab-quiz" aria-selected="false" aria-controls="pane-quiz" type="button">Quiz</button>
       </div>
+      <a class="tab" id="tab-head" href="head.html" title="The layered head: scalp, skull, meninges, cerebrospinal fluid, vessels and cortical layers (opens its own page)" hidden>Head layers</a>
       <button class="mini foldbtn" id="fold-r" type="button" aria-expanded="true" aria-controls="details" aria-label="Collapse the Details panel" title="Collapse the Details panel">›</button>
     </div>
     <div class="pane" id="pane-tract" role="tabpanel" aria-labelledby="tab-tract" hidden>
@@ -810,14 +815,14 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
     <div class="in-body">
       <h2 id="in-title">Tract Explorer</h2>
       <p class="in-lead" id="in-lead">Three-dimensional white matter tractography in the web browser. Select a section to begin.</p>
-      <div class="in-picks"><button class="in-pick" id="in-tg" type="button"><b>Tractographer</b><span id="in-tg-text">Open tractography files, or reconstruct tracts from a diffusion MRI scan. All processing takes place on this device.</span></button><a class="in-pick" id="in-ll" href="learn.html"><b>Learning Lab</b><span id="in-ll-text">Study the 87 tracts of the HCP-1065 atlas: their anatomy, cortical terminations, the effects of lesions, and a self-assessment quiz.</span></a></div>
+      <div class="in-picks"><button class="in-pick" id="in-tg" type="button"><b>Tractographer</b><span id="in-tg-text">Open tractography files, or reconstruct tracts from a diffusion MRI scan. All processing takes place on this device.</span></button><a class="in-pick" id="in-ll" href="learn.html"><b>Learning Lab</b><span id="in-ll-text">Study the 87 tracts of the HCP-1065 atlas: their anatomy, cortical terminations, the effects of lesions, the layers of the head, and a self-assessment quiz.</span></a></div>
       <p class="in-foot" id="in-foot">A learning tool. Not for diagnosis, treatment or surgical planning, or any decision about a person's care. Tracts shown: HCP-1065 tract atlas (Yeh, 2022), CC BY-SA 4.0.</p>
     </div>
   </section>
   <main id="stage">
     <canvas id="gl"></canvas>
     <div id="views">
-      <button type="button" data-view="left">Left</button><button type="button" data-view="right">Right</button><button type="button" data-view="front">Anterior</button><button type="button" data-view="back">Posterior</button><button type="button" data-view="top">Superior</button><button type="button" id="spin" aria-pressed="true">Spin</button>
+      <button type="button" data-view="left">Left</button><button type="button" data-view="right">Right</button><button type="button" data-view="front">Anterior</button><button type="button" data-view="back">Posterior</button><button type="button" data-view="top">Superior</button><button type="button" data-view="bottom">Inferior</button><button type="button" id="spin" aria-pressed="true">Spin</button>
     </div>
     <div class="orient" id="ax-l">Left</div><div class="orient" id="ax-r">Right</div><div class="orient" id="ax-a">Front</div><div class="orient" id="ax-p">Back</div><div class="orient" id="ax-s">Top</div><div class="orient" id="ax-i">Bottom</div>
     <div id="how">Drag to rotate · scroll or pinch to zoom · right-drag to pan · click a tract</div>
@@ -10594,9 +10599,9 @@ var THEME = {
   paper: { clear: 0xf1f3f6, shell: 0x4f6378, shellK: 1.5, sat: 0.8, L: [0.4, 0.52], dirK: 0.78, light: true }
 };
 var WORDS = {
-  standard: { fam: null, axes: ['Left', 'Right', 'Front', 'Back', 'Top', 'Bottom'], views: ['Left', 'Right', 'Anterior', 'Posterior', 'Superior'], tabs: ['Tracts', 'Wiring', 'Quiz'], shell: 'Glass brain', wm: 'White matter surface', deep: 'Subcortical structures', stats: ['volume (mL)', 'mean length (mm)', 'FA', 'streamlines'] },
-  plain: { fam: { Association: 'Within one side', Commissure: 'Interhemispheric', ProjectionBasalGanglia: 'To the basal ganglia', ProjectionBrainstem: 'To the brainstem', Cerebellum: 'Cerebellum', CranialNerve: 'Nerves', Other: 'Other' }, axes: ['Left', 'Right', 'Front', 'Back', 'Top', 'Bottom'], views: ['Left', 'Right', 'Anterior', 'Posterior', 'Superior'], tabs: ['Pathways', 'Connections', 'Quiz'], shell: 'Brain outline', wm: 'White matter', deep: 'Subcortical structures', stats: ['volume (mL)', 'mm long', 'FA, 0 to 1', 'streamlines'] },
-  anatomy: { fam: { Association: 'Association', Commissure: 'Commissural', ProjectionBasalGanglia: 'Projection, subcortical', ProjectionBrainstem: 'Projection, brainstem', Cerebellum: 'Cerebellar', CranialNerve: 'Cranial nerves', Other: 'Other' }, axes: ['Left', 'Right', 'Anterior', 'Posterior', 'Superior', 'Inferior'], views: ['Left', 'Right', 'Anterior', 'Posterior', 'Superior'], tabs: ['Tracts', 'Connectome', 'Quiz'], shell: 'Brain surface', wm: 'White matter surface (FA > 0.2)', deep: 'Subcortical structures', stats: ['volume (mL)', 'mean length (mm)', 'FA', 'streamlines'] }
+  standard: { fam: null, axes: ['Left', 'Right', 'Front', 'Back', 'Top', 'Bottom'], views: ['Left', 'Right', 'Anterior', 'Posterior', 'Superior', 'Inferior'], tabs: ['Tracts', 'Wiring', 'Quiz'], shell: 'Glass brain', wm: 'White matter surface', deep: 'Subcortical structures', stats: ['volume (mL)', 'mean length (mm)', 'FA', 'streamlines'] },
+  plain: { fam: { Association: 'Within one side', Commissure: 'Interhemispheric', ProjectionBasalGanglia: 'To the basal ganglia', ProjectionBrainstem: 'To the brainstem', Cerebellum: 'Cerebellum', CranialNerve: 'Nerves', Other: 'Other' }, axes: ['Left', 'Right', 'Front', 'Back', 'Top', 'Bottom'], views: ['Left', 'Right', 'Anterior', 'Posterior', 'Superior', 'Inferior'], tabs: ['Pathways', 'Connections', 'Quiz'], shell: 'Brain outline', wm: 'White matter', deep: 'Subcortical structures', stats: ['volume (mL)', 'mm long', 'FA, 0 to 1', 'streamlines'] },
+  anatomy: { fam: { Association: 'Association', Commissure: 'Commissural', ProjectionBasalGanglia: 'Projection, subcortical', ProjectionBrainstem: 'Projection, brainstem', Cerebellum: 'Cerebellar', CranialNerve: 'Cranial nerves', Other: 'Other' }, axes: ['Left', 'Right', 'Anterior', 'Posterior', 'Superior', 'Inferior'], views: ['Left', 'Right', 'Anterior', 'Posterior', 'Superior', 'Inferior'], tabs: ['Tracts', 'Connectome', 'Quiz'], shell: 'Brain surface', wm: 'White matter surface (FA > 0.2)', deep: 'Subcortical structures', stats: ['volume (mL)', 'mean length (mm)', 'FA', 'streamlines'] }
 };
 /* what each tract is for, in two or three words (shown with everyday wording) */
 var ROLE = { ArcuateFasciculus: 'speech', PosteriorArcuate: 'reading', Cingulum: 'emotion and memory', ExtremeCapsule: 'language', FrontalAslantTract: 'speech initiation', HippocampusAlveus: 'memory', InferiorFrontoOccipitalFasciculus: 'reading and semantics', InferiorLongitudinalFasciculus: 'visual recognition', MiddleLongitudinalFasciculus: 'hearing and language', ParietalAslantTract: 'temporoparietal', SuperiorLongitudinalFasciculus: 'attention', UncinateFasciculus: 'emotion and memory', VerticalOccipitalFasciculus: 'reading', Cerebellum: 'coordination', InferiorCerebellarPeduncle: 'spinal and vestibular input', MiddleCerebellarPeduncle: 'corticopontocerebellar', SuperiorCerebellarPeduncle: 'cerebellar output', Vermis: 'posture', CorpusCallosum: 'interhemispheric', AnteriorCommissure: 'temporal commissure', CNII: 'sight', CNIII: 'oculomotor', CNV: 'facial sensation', CNVII: 'facial movement', CNVIII: 'hearing and vestibular function', AcousticRadiation: 'hearing', AnsaLenticularis: 'motor control', AnsaSubthalamica: 'motor control', FasciculusSubthalamicus: 'motor control', FasciculusLenticularis: 'motor control', CorticostriatalTract: 'action selection and habits', Fornix: 'memory', OpticRadiation: 'vision', ThalamicRadiation: 'thalamocortical', CorticopontineTract: 'corticopontocerebellar', CorticospinalTract: 'movement', CorticobulbarTract: 'facial and lingual movement', DentatorubrothalamicTract: 'coordination', NonDecussatingDentatorubrothalamicTract: 'coordination', MedialForebrainBundle: 'reward', MedialLemniscus: 'touch', ReticularTract: 'alertness', ReticulospinalTract: 'posture' };
@@ -11042,6 +11047,7 @@ function build(data) {
 var S = { mode: 'tracts', colour: 'tract', hemi: 'B', fam: {}, sel: null, node: null, sys: null, edgeN: 160, quiz: null, qlevel: 'main', qright: 0, qtotal: 0, spin: !window.matchMedia('(prefers-reduced-motion: reduce)').matches };
 
 /* Text and controls that depend on what is loaded */
+var VIEW_ABBR = { Anterior: 'Ant', Posterior: 'Post', Superior: 'Sup', Inferior: 'Inf' };   /* on phones the six views and Spin fit one row as Ant, Post, Sup and Inf (the full word stays the button's name) */
 function chrome() {
   var files = D && D.meta && D.meta.kind === 'files', ui = (D && D.meta && D.meta.ui) || {}, srcs = {};
   if (files) D.bundles.forEach(function (b) { srcs[b.src] = 1; });
@@ -11060,7 +11066,7 @@ function chrome() {
   tabWords();
   if (D && D.ends) $('tab-wiring').title = CONN_WORDS.endsTitle; else $('tab-wiring').removeAttribute('title');
   ['ax-l', 'ax-r', 'ax-a', 'ax-p', 'ax-s', 'ax-i'].forEach(function (id, i) { $(id).textContent = w.axes[i]; });
-  Array.prototype.forEach.call(document.querySelectorAll('#views [data-view]'), function (b, i) { var t = w.views[i], m = / side$/.exec(t); b.innerHTML = m ? esc(t.slice(0, m.index)) + '<span class="vw-long"> side</span>' : esc(t); b.setAttribute('aria-label', t); });
+  Array.prototype.forEach.call(document.querySelectorAll('#views [data-view]'), function (b, i) { var t = w.views[i], m = / side$/.exec(t), ab = VIEW_ABBR[t]; b.innerHTML = m ? esc(t.slice(0, m.index)) + '<span class="vw-long"> side</span>' : ab ? esc(ab) + '<span class="vw-long">' + esc(t.slice(ab.length)) + '</span>' : esc(t); b.setAttribute('aria-label', t); });
   $('row-wm').hidden = !wm; $('row-deep').hidden = !deep.children.length;
   $('g-layers').hidden = !D;
   $('g-hemi').hidden = !bundles.some(function (B) { return B.meta.side; });
@@ -11479,9 +11485,9 @@ function brainData() { if (!BR.json) BR.json = JSON.parse($('brainref').textCont
 function brainMesh() {
   var J = brainData(), m = meshFrom({ v: J.v, f: J.f, pk: J.pk }, new THREE.MeshPhongMaterial({ color: 0xffffff, vertexColors: true, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide, shininess: 12 }));
   m.userData.brain = true; m.userData.region = bytes(J.r); BR.named = false; m.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(3 * J.n), 3)); BR.sig = '';
-  BR.over = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshPhongMaterial({ vertexColors: true, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.FrontSide, shininess: 12, polygonOffset: true, polygonOffsetFactor: -1 }));
+  BR.over = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshPhongMaterial({ vertexColors: true, transparent: true, opacity: 0.65, depthWrite: false, side: THREE.DoubleSide, shininess: 12 }));
   BR.over.geometry.setAttribute('position', m.geometry.attributes.position); BR.over.geometry.setAttribute('normal', m.geometry.attributes.normal); BR.over.geometry.setAttribute('color', m.geometry.attributes.color);
-  BR.over.renderOrder = -1; m.add(BR.over);   /* the tinted regions again, more solid, so they read through the glass */
+  BR.over.renderOrder = -1; m.add(BR.over);   /* the tinted regions again, more solid, so they read through the glass: both faces, so a region shows whole from every angle, not only where its surface faces the viewer (the glass writes no depth, so nothing of the brain hides it); depth-tested, so solid tracts stay in front of it */
   return m;
 }
 /* The deep structures get their own look, so they never read as glass brain or tract: fine diagonal hatching fixed to the structure (it turns with it)
@@ -11520,7 +11526,7 @@ function brainTint() {   /* region id -> share 0..1 of the tint, and which tint;
   var idx = shell.geometry.index.array, keep = [];
   for (var i = 0; i < reg.length; i++) { var k = tint[reg[i]] || 0; c.copy(base).lerp(hot, k ? 0.45 + 0.55 * k : 0); col.array[3 * i] = c.r; col.array[3 * i + 1] = c.g; col.array[3 * i + 2] = c.b; }
   for (i = 0; i < idx.length; i += 3) if (tint[reg[idx[i]]] && tint[reg[idx[i + 1]]] && tint[reg[idx[i + 2]]]) keep.push(idx[i], idx[i + 1], idx[i + 2]);
-  col.needsUpdate = true; shell.userData.tint = tint; BR.over.geometry.setIndex(keep); BR.over.visible = keep.length > 0;
+  col.needsUpdate = true; shell.userData.tint = tint; BR.over.material.emissive.set(hue || 0).multiplyScalar(0.3);   /* lit from within, so a region seen through the glass or from behind reads as brightly as one facing the light */ BR.over.geometry.setIndex(keep); BR.over.visible = keep.length > 0;
   deep.children.forEach(function (m) {   /* a deep region tied to the words or the damage stands out, solid and lit, over the tracts; the others step back */
     if (m.userData.region === undefined) return; var k = tint[m.userData.region] || 0;
     m.visible = !!k || !BR.focus;   /* while a process is shown, only the deep regions it uses */
@@ -11990,6 +11996,7 @@ function panes() {
     t.hidden = !on; t.setAttribute('aria-selected', k === cur); t.tabIndex = k === cur ? 0 : -1;
     p.hidden = three && k === 'tracts' ? false : k !== cur;
   });
+  $('tab-head').hidden = ROOM !== 'learn';   /* the layered head (head.html): a subsection of the Learning Lab, on its own page */
   $('tabs').hidden = three ? false : !any;
   var none = !QUIZ_OK; $('pane-quiz').classList.toggle('noquiz', none); $('quiz-none').hidden = !none; $('quiz-none').textContent = QUIZ_WORDS.none(EMBED && EMBED.bundles ? EMBED.bundles.length : 87, three);
   $('tract-empty').hidden = $('card').hidden === false && S.mode === 'tracts';
@@ -13959,7 +13966,7 @@ function place() {
   camera.position.set(cam.tx + x, cam.ty + y, cam.tz + z); camera.lookAt(cam.tx, cam.ty, cam.tz);
 }
 function zoomTo(r) { cam.r = Math.min(R0 * 3.3, Math.max(R0 * 0.14, r)); }
-var VIEWS = { left: [-Math.PI / 2, Math.PI / 2], right: [Math.PI / 2, Math.PI / 2], front: [Math.PI, Math.PI / 2], back: [0, Math.PI / 2], top: [0, 0.001] };
+var VIEWS = { left: [-Math.PI / 2, Math.PI / 2], right: [Math.PI / 2, Math.PI / 2], front: [Math.PI, Math.PI / 2], back: [0, Math.PI / 2], top: [0, 0.001], bottom: [Math.PI, Math.PI - 0.001] };
 function goView(k) { if (V2.on) { view2D(false); sliceControls(); } lasso(null); cam.theta = VIEWS[k][0]; cam.phi = VIEWS[k][1]; cam.tx = cam.ty = cam.tz = 0; cam.r = R0; stopSpin(); need = true; }
 function stopSpin() { S.spin = false; $('spin').setAttribute('aria-pressed', false); }
 var ptrs = {}, last = null, moved = 0;
@@ -14114,7 +14121,7 @@ function orient() {
     if (len < 0.3 * Math.max(x1 - x0, y1 - y0) / 2 || (a[1] === 1 && !V2.on)) { el.style.visibility = 'hidden'; return; }   /* this direction points (nearly) at the viewer; top and bottom only in 2D */
     var ux = dx / len, uy = dy / len, tx = ux > 0 ? (x1 + m + hw - o[0]) / ux : ux < 0 ? (x0 - m - hw - o[0]) / ux : Infinity, ty = uy > 0 ? (y1 + m + hh - o[1]) / uy : uy < 0 ? (y0 - m - hh - o[1]) / uy : Infinity, t = Math.min(tx, ty);
     var x = Math.min(fr[2] - hw, Math.max(fr[0] + hw, o[0] + ux * t)), y = Math.min(fr[3] - hh, Math.max(fr[1] + hh, o[1] + uy * t));
-    if (vb && x + hw > vb[0] && x - hw < vb[2] && y - hh < vb[3]) y = vb[3] + hh;   /* below the view buttons */
+    if (vb && x + hw > vb[0] && x - hw < vb[2] && y - hh < vb[3]) { if (vb[0] - hw - 2 >= fr[0] + hw && x - (vb[0] - hw - 2) < 3 * hw) x = vb[0] - hw - 2; else y = vb[3] + hh; }   /* beside the view buttons when a short step left clears them, otherwise below them */
     var clear = x - hw >= x1 + m - 1 || x + hw <= x0 - m + 1 || y - hh >= y1 + m - 1 || y + hh <= y0 - m + 1, fits = x - hw >= fr[0] - 1 && x + hw <= fr[2] + 1 && y - hh >= fr[1] - 1 && y + hh <= fr[3] + 1;
     el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.visibility = clear && fits ? 'visible' : 'hidden';
   });
@@ -14528,7 +14535,7 @@ function introSize() {
   IN.cam.position.setLength(Math.max(fit, fit / Math.min(1, IN.cam.aspect * 1.15)));
   IN.cam.updateProjectionMatrix();
 }
-var INTRO_GROW = 15;   /* seconds for the tracts to reach the cortex */
+var INTRO_GROW = 10;   /* seconds for the tracts to reach the cortex */
 function introFrame(now) {
   if (!IN.on) return;
   var dt = IN.last ? Math.min(0.1, (now - IN.last) / 1000) : 0; IN.last = now;
