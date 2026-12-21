@@ -3710,6 +3710,23 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractNetwo
   /* ---------- .bval / .bvec ---------- */
   function numbers(text) { return String(text).split(/[\s,;]+/).filter(function (s) { return s.length; }).map(Number); }
 
+  /* Which .bval and .bvec belong to a scan of nt images, when several were chosen together (the scan's own, and those of an extra image
+     recorded the opposite way). bvals and bvecs: [{ name, text }]. The .bval named like the scan whose count fits wins, then any whose count
+     fits; its .bvec is the one named like it, then like the scan, then any of the right size. skip: a .bval index already taken (the scan's,
+     when picking the extra image's). Returns { bval, bvec } (indices; -1 when none fits; with nothing that fits, the first of each). */
+  function pickGradients(bvals, bvecs, stem, nt, skip) {
+    var base = function (n) { return String(n).replace(/\.(bvals?|bvecs?)$/i, '').toLowerCase(); }, s = String(stem || '').toLowerCase(), i, bi = -1, vi = -1;
+    var fit = function (i) { return i !== skip && numbers(bvals[i].text).length === nt; };
+    for (i = 0; i < bvals.length && bi < 0; i++) if (fit(i) && s && base(bvals[i].name) === s) bi = i;
+    for (i = 0; i < bvals.length && bi < 0; i++) if (fit(i)) bi = i;
+    if (bi < 0) return skip === undefined ? { bval: bvals.length ? 0 : -1, bvec: bvecs.length ? 0 : -1 } : { bval: -1, bvec: -1 };
+    var bs = base(bvals[bi].name), vfit = function (i) { return numbers(bvecs[i].text).length === 3 * nt; };
+    for (i = 0; i < bvecs.length && vi < 0; i++) if (vfit(i) && base(bvecs[i].name) === bs) vi = i;
+    for (i = 0; i < bvecs.length && vi < 0; i++) if (vfit(i) && s && base(bvecs[i].name) === s) vi = i;
+    for (i = 0; i < bvecs.length && vi < 0; i++) if (vfit(i)) vi = i;
+    return { bval: bi, bvec: vi < 0 && skip === undefined && bvecs.length ? 0 : vi };
+  }
+
   function parseGradients(bvalText, bvecText, nt) {
     var bv = numbers(bvalText), g = numbers(bvecText);
     if (bv.some(isNaN) || g.some(isNaN)) throw new Error('The .bval or .bvec file contains something that is not a number.');
@@ -5286,7 +5303,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractNetwo
       st.kept + ' streamlines were kept' + (st.selectedFrom ? ' out of ' + st.selectedFrom + ' made' : ' from ' + st.tried + ' seeds') + ' (random seed ' + s.seed + '; mean length ' + st.meanLength.toFixed(1) + ' mm). ' + closingText(s, model);
   }
 
-  return { VERSION: VERSION, PURPOSE: PURPOSE, GQI_TRUST: GQI_TRUST, gunzip: gunzip, readNifti: readNifti, writeNifti: writeNifti, trFromJson: trFromJson, parseGradients: parseGradients, writeGradients: writeGradients, shellGroups: shellGroups, fitJob: fitJob, fit: fit, csdJob: csdJob, trackJob: trackJob, track: track, flipCheck: flipCheck, flipText: flipText, fixGradients: fixGradients, fixName: fixName, UNPACK_LIMIT: UNPACK_LIMIT,
+  return { VERSION: VERSION, PURPOSE: PURPOSE, GQI_TRUST: GQI_TRUST, gunzip: gunzip, readNifti: readNifti, writeNifti: writeNifti, trFromJson: trFromJson, parseGradients: parseGradients, pickGradients: pickGradients, writeGradients: writeGradients, shellGroups: shellGroups, fitJob: fitJob, fit: fit, csdJob: csdJob, trackJob: trackJob, track: track, flipCheck: flipCheck, flipText: flipText, fixGradients: fixGradients, fixName: fixName, UNPACK_LIMIT: UNPACK_LIMIT,
     select: select, subset: subset, prepareRegions: prepareRegions, sphere: sphere, decColour: decColour, sliceAxes: sliceAxes, sliceMaps: sliceMaps, sliceImage: sliceImage, slicesText: slicesText, measureMaps: measureMaps, microMaps: microMaps, mapVolumes: mapVolumes, mapsText: mapsText, densityVolumes: densityVolumes, densityText: densityText, coneMap: coneMap,
     toTractogram: toTractogram, writeTck: writeTck, zip: zip, methodsText: methodsText, modelText: modelText, trackingText: trackingText, actText: actText, pruneText: pruneText, closingText: closingText, FIT_DEFAULTS: FIT_DEFAULTS, TRACK_DEFAULTS: TRACK_DEFAULTS,
     _: { peaksOf: peaksOf, gainOf: gainOf, brainMask: brainMask, eig3: eig3, otsu: otsu, invert: invert, cholSolve: cholSolve, shBasis: shBasis, ldpNnls: ldpNnls, ldpWork: ldpWork, qpSolver: qpSolver, largestComponent: largestComponent, erode: erode, rng: rng, flipDecision: flipDecision } };
@@ -10199,14 +10216,19 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractNetwo
       'Each volume was resampled once, combining its motion and eddy-current transform with the displacement field, and its intensity multiplied by the Jacobian of the displacement. The field was assumed to move with the head.';
   }
   /* The mean of the plain (b=0) images in the extra file. It may hold several b=0 images, and some files recorded the opposite way also hold a
-     few diffusion-weighted ones (MASiVar's: three at b = 1000 and one b=0), which are much darker (about a third as bright at b = 1000): an
-     image less than 0.75 times as bright overall as the brightest is left out. out.used and out.of: how many were averaged, of how many. */
-  function meanImage(vol) {
-    var n = vol.dims[0] * vol.dims[1] * vol.dims[2], nt = vol.dims[3] || 1, out = new Float32Array(n), sl = vol.slope || 1, ic = vol.inter || 0, m = [], t, v, top = 0, use = [];
-    for (t = 0; t < nt; t++) { var s = 0; for (v = 0; v < n; v++) s += vol.data[t * n + v] * sl + ic; m.push(s / n); top = Math.max(top, s / n); }
-    for (t = 0; t < nt; t++) if (m[t] >= 0.75 * top) use.push(t);
+     few diffusion-weighted ones (MASiVar's: three at b = 1000 and one b=0), which are much darker (about a third as bright at b = 1000).
+     bvals (optional): the file's own b-values, one per image; when they fit, the images at b <= 50 are averaged. Without them, an image
+     less than 0.75 times as bright overall as the brightest is left out. out.used and out.of: how many were averaged, of how many;
+     out.by: 'bval' or 'brightness', which rule chose them. */
+  function meanImage(vol, bvals) {
+    var n = vol.dims[0] * vol.dims[1] * vol.dims[2], nt = vol.dims[3] || 1, out = new Float32Array(n), sl = vol.slope || 1, ic = vol.inter || 0, m = [], t, v, top = 0, use = [], by = 'brightness';
+    if (bvals && bvals.length === nt) { for (t = 0; t < nt; t++) if (bvals[t] <= 50) use.push(t); if (use.length) by = 'bval'; }
+    if (!use.length) {
+      for (t = 0; t < nt; t++) { var s = 0; for (v = 0; v < n; v++) s += vol.data[t * n + v] * sl + ic; m.push(s / n); top = Math.max(top, s / n); }
+      for (t = 0; t < nt; t++) if (m[t] >= 0.75 * top) use.push(t);
+    }
     for (var i = 0; i < use.length; i++) for (t = use[i], v = 0; v < n; v++) out[v] += (vol.data[t * n + v] * sl + ic) / use.length;
-    out.used = use.length; out.of = nt;
+    out.used = use.length; out.of = nt; out.by = by;
     return out;
   }
   /* Is the extra image on the scan's grid (same size, voxels and place)? */
@@ -12302,15 +12324,18 @@ async function openScan(files) {
     }
     if (vol.dims[3] < 2) throw new Error('None of the selected .nii files contains the multiple volumes of a diffusion scan.');
     vols = null;
-    var grad = TractEngine.parseGradients(await by.bval[0].text(), await by.bvec[0].text(), vol.dims[3]);
-    var pe = null, stem = f.name.replace(/\.nii(\.gz)?$/i, '');   /* which way the scan was recorded: from its sidecar (the one named like it, else any that says), else front-back */
+    var stem = f.name.replace(/\.nii(\.gz)?$/i, ''), gtext = async function (l) { var r = []; for (var i = 0; i < l.length; i++) r.push({ name: l[i].name, text: await l[i].text() }); return r; };
+    var bvt = await gtext(by.bval), bct = await gtext(by.bvec), gp = TractEngine.pickGradients(bvt, bct, stem, vol.dims[3]);   /* with an extra image, two .bval files may be chosen: the scan's is the one that fits it */
+    var grad = TractEngine.parseGradients(bvt[gp.bval].text, bct[gp.bvec].text, vol.dims[3]), gfiles = [by.bval[gp.bval].name, by.bvec[gp.bvec].name];
+    var pe = null;   /* which way the scan was recorded: from its sidecar (the one named like it, else any that says), else front-back */
     for (var jf = by.json.slice().sort(function (a, b) { return (b.name.indexOf(stem) === 0) - (a.name.indexOf(stem) === 0); }), ji = 0; ji < jf.length && !pe; ji++) pe = typeof TractUnwarp === 'undefined' ? null : TractUnwarp.peFromJson(await jf[ji].text());
     for (ji = 0; ji < jf.length && !vol.tr; ji++) vol.tr = TractEngine.trFromJson(await jf[ji].text());   /* the repetition time, when the header has none, from the sidecar (RepetitionTime), for the saved scan */
     MK.c.pe = pe ? pe.axis : vol.phaseDim >= 0 ? vol.phaseDim : typeof TractUnwarp === 'undefined' ? 1 : TractUnwarp.frontBack(vol.affine); MK.peFrom = pe ? pe.source : vol.phaseDim >= 0 ? 'the scan file\'s own header (dim_info)' : '';
     if (rev) {                                           /* its sidecar, when there is one, must say it was recorded the opposite way; the readout times give their ratio */
       var rstem = revf.name.replace(/\.nii(\.gz)?$/i, ''), rj = by.json.filter(function (x) { return x.name.indexOf(rstem) === 0; })[0], sj = by.json.filter(function (x) { return x.name.indexOf(stem) === 0; })[0], pr = rj && sj ? TractUnwarp.pairFromJson(await sj.text(), await rj.text()) : null;
-      var rm = pr && pr.error ? null : TractUnwarp.meanImage(rev);   /* only its plain images: darker ones (a higher b-value) are left out */
-      rev = rm ? { name: revf.name, mean: rm, images: rm.used, of: rm.of, k: pr ? pr.k : 1, checked: !!pr } : { name: revf.name, error: pr.error };
+      var rg = TractEngine.pickGradients(bvt, [], rstem, rev.dims[3] || 1, gp.bval), rb = rg.bval >= 0 ? bvt[rg.bval].text.trim().split(/[\s,;]+/).map(Number) : null;
+      var rm = pr && pr.error ? null : TractUnwarp.meanImage(rev, rb);   /* only its plain images: by its own .bval when chosen, else darker ones (a higher b-value) are left out */
+      rev = rm ? { name: revf.name, mean: rm, images: rm.used, of: rm.of, by: rm.by, k: pr ? pr.k : 1, checked: !!pr } : { name: revf.name, error: pr.error };
     }
     if (MK.readStop) throw STOP;
     var kind = { dims: vol.dims.slice(), voxel: vol.voxel.slice(), nB0: grad.nB0, shells: grad.shells, n: grad.n }, again = !!prev && sameKind(prev.info, kind), sceneSet = pendSettings(kind), visit = sceneSet || (again ? null : lastVisit(kind));   /* the same kind of scan as the one open, as the scene's, or as the last visit's */
@@ -12326,7 +12351,7 @@ async function openScan(files) {
     forgetScan();
     if (t1) t1.file = t1f;                               /* kept as a file, not in memory: read again only if distortion is corrected */
     S.qc = scanChecks(S.raw.vol, grad, model);
-    SCAN = Object.assign(S, { name: f.name, files: [by.bval[0].name, by.bvec[0].name], model: model, check: check, t1: t1, t1Plain: t1, rev: rev, flip: check.use.slice(), axes: check.useAxes.slice(), base: null, result: null, named: null, shown: '', correction: null, madeModel: null, info: { dims: vol.dims.slice(), voxel: vol.voxel.slice(), nB0: grad.nB0, shells: grad.shells, n: grad.n, unique: model.fit.uniqueDirections } });
+    SCAN = Object.assign(S, { name: f.name, files: gfiles, model: model, check: check, t1: t1, t1Plain: t1, rev: rev, flip: check.use.slice(), axes: check.useAxes.slice(), base: null, result: null, named: null, shown: '', correction: null, madeModel: null, info: { dims: vol.dims.slice(), voxel: vol.voxel.slice(), nB0: grad.nB0, shells: grad.shells, n: grad.n, unique: model.fit.uniqueDirections } });
     /* several directions per voxel only pays off with enough diffusion directions; below about 30 start with one */
     MK.o = Object.assign({}, TractEngine.TRACK_DEFAULTS, { maxAngle: 60, probAngle: 45, stepSize: +(0.5 * Math.min(vol.voxel[0], vol.voxel[1], vol.voxel[2])).toFixed(2), per: 300, prune: false, filter: false, commit: false, bend: false, act: true, actNamed: false, msmt: false, boot: false, dki: microSupport(grad).dki.ok, fw: false, seedGmwmi: false, pft: false, follow: gqiOk(model) && model.fit.uniqueDirections >= 30 ? 'gqi' : 'tensor' });
     MK.o0 = Object.assign({}, MK.o); MK.pe0 = MK.c.pe; MK.sdc = pairOk();   /* with an image recorded the opposite way, the stretching near the sinuses is corrected at first */     /* the starting values, so the fold can say how many settings were changed */
@@ -12376,7 +12401,7 @@ function t1File() {                                       /* the T1 in the files
 function revFile() {                                      /* the image recorded the opposite way, when one was chosen */
   var R = SCAN.rev; if (!R) return '';
   if (R.error) return '<p class="mk-warn" id="mk-rev-file">The reverse phase-encoded image (' + esc(R.name) + ') is not used. ' + esc(R.error) + '</p>';
-  return '<p class="mk-scan" id="mk-rev-file"><b>Reverse phase-encoded image: ' + esc(R.name) + '</b><br>' + plural(R.images, 'b = 0 volume') + ' on the same grid as the scan' + (R.checked ? ', reverse phase encoding confirmed by its .json file' : '') + '.' + (R.of > R.images ? ' ' + plural(R.of - R.images, 'diffusion-weighted volume') + ' in the file ' + (R.of - R.images > 1 ? 'are' : 'is') + ' left out.' : '') + ' Used for susceptibility distortion correction together with head motion correction.</p>';
+  return '<p class="mk-scan" id="mk-rev-file"><b>Reverse phase-encoded image: ' + esc(R.name) + '</b><br>' + plural(R.images, 'b = 0 volume') + ' on the same grid as the scan' + (R.checked ? ', reverse phase encoding confirmed by its .json file' : '') + '.' + (R.of > R.images ? ' ' + plural(R.of - R.images, 'diffusion-weighted volume') + ' in the file ' + (R.of - R.images > 1 ? 'are' : 'is') + ' left out' + (R.by === 'bval' ? ', as its .bval file shows.' : '.') : '') + ' Used for susceptibility distortion correction together with head motion correction.</p>';
 }
 function t1Line() {
   var T = SCAN.t1; if (!T || T.error) return '';

@@ -5343,15 +5343,18 @@ async function openScan(files) {
     }
     if (vol.dims[3] < 2) throw new Error('None of the selected .nii files contains the multiple volumes of a diffusion scan.');
     vols = null;
-    var grad = TractEngine.parseGradients(await by.bval[0].text(), await by.bvec[0].text(), vol.dims[3]);
-    var pe = null, stem = f.name.replace(/\.nii(\.gz)?$/i, '');   /* which way the scan was recorded: from its sidecar (the one named like it, else any that says), else front-back */
+    var stem = f.name.replace(/\.nii(\.gz)?$/i, ''), gtext = async function (l) { var r = []; for (var i = 0; i < l.length; i++) r.push({ name: l[i].name, text: await l[i].text() }); return r; };
+    var bvt = await gtext(by.bval), bct = await gtext(by.bvec), gp = TractEngine.pickGradients(bvt, bct, stem, vol.dims[3]);   /* with an extra image, two .bval files may be chosen: the scan's is the one that fits it */
+    var grad = TractEngine.parseGradients(bvt[gp.bval].text, bct[gp.bvec].text, vol.dims[3]), gfiles = [by.bval[gp.bval].name, by.bvec[gp.bvec].name];
+    var pe = null;   /* which way the scan was recorded: from its sidecar (the one named like it, else any that says), else front-back */
     for (var jf = by.json.slice().sort(function (a, b) { return (b.name.indexOf(stem) === 0) - (a.name.indexOf(stem) === 0); }), ji = 0; ji < jf.length && !pe; ji++) pe = typeof TractUnwarp === 'undefined' ? null : TractUnwarp.peFromJson(await jf[ji].text());
     for (ji = 0; ji < jf.length && !vol.tr; ji++) vol.tr = TractEngine.trFromJson(await jf[ji].text());   /* the repetition time, when the header has none, from the sidecar (RepetitionTime), for the saved scan */
     MK.c.pe = pe ? pe.axis : vol.phaseDim >= 0 ? vol.phaseDim : typeof TractUnwarp === 'undefined' ? 1 : TractUnwarp.frontBack(vol.affine); MK.peFrom = pe ? pe.source : vol.phaseDim >= 0 ? 'the scan file\'s own header (dim_info)' : '';
     if (rev) {                                           /* its sidecar, when there is one, must say it was recorded the opposite way; the readout times give their ratio */
       var rstem = revf.name.replace(/\.nii(\.gz)?$/i, ''), rj = by.json.filter(function (x) { return x.name.indexOf(rstem) === 0; })[0], sj = by.json.filter(function (x) { return x.name.indexOf(stem) === 0; })[0], pr = rj && sj ? TractUnwarp.pairFromJson(await sj.text(), await rj.text()) : null;
-      var rm = pr && pr.error ? null : TractUnwarp.meanImage(rev);   /* only its plain images: darker ones (a higher b-value) are left out */
-      rev = rm ? { name: revf.name, mean: rm, images: rm.used, of: rm.of, k: pr ? pr.k : 1, checked: !!pr } : { name: revf.name, error: pr.error };
+      var rg = TractEngine.pickGradients(bvt, [], rstem, rev.dims[3] || 1, gp.bval), rb = rg.bval >= 0 ? bvt[rg.bval].text.trim().split(/[\s,;]+/).map(Number) : null;
+      var rm = pr && pr.error ? null : TractUnwarp.meanImage(rev, rb);   /* only its plain images: by its own .bval when chosen, else darker ones (a higher b-value) are left out */
+      rev = rm ? { name: revf.name, mean: rm, images: rm.used, of: rm.of, by: rm.by, k: pr ? pr.k : 1, checked: !!pr } : { name: revf.name, error: pr.error };
     }
     if (MK.readStop) throw STOP;
     var kind = { dims: vol.dims.slice(), voxel: vol.voxel.slice(), nB0: grad.nB0, shells: grad.shells, n: grad.n }, again = !!prev && sameKind(prev.info, kind), sceneSet = pendSettings(kind), visit = sceneSet || (again ? null : lastVisit(kind));   /* the same kind of scan as the one open, as the scene's, or as the last visit's */
@@ -5367,7 +5370,7 @@ async function openScan(files) {
     forgetScan();
     if (t1) t1.file = t1f;                               /* kept as a file, not in memory: read again only if distortion is corrected */
     S.qc = scanChecks(S.raw.vol, grad, model);
-    SCAN = Object.assign(S, { name: f.name, files: [by.bval[0].name, by.bvec[0].name], model: model, check: check, t1: t1, t1Plain: t1, rev: rev, flip: check.use.slice(), axes: check.useAxes.slice(), base: null, result: null, named: null, shown: '', correction: null, madeModel: null, info: { dims: vol.dims.slice(), voxel: vol.voxel.slice(), nB0: grad.nB0, shells: grad.shells, n: grad.n, unique: model.fit.uniqueDirections } });
+    SCAN = Object.assign(S, { name: f.name, files: gfiles, model: model, check: check, t1: t1, t1Plain: t1, rev: rev, flip: check.use.slice(), axes: check.useAxes.slice(), base: null, result: null, named: null, shown: '', correction: null, madeModel: null, info: { dims: vol.dims.slice(), voxel: vol.voxel.slice(), nB0: grad.nB0, shells: grad.shells, n: grad.n, unique: model.fit.uniqueDirections } });
     /* several directions per voxel only pays off with enough diffusion directions; below about 30 start with one */
     MK.o = Object.assign({}, TractEngine.TRACK_DEFAULTS, { maxAngle: 60, probAngle: 45, stepSize: +(0.5 * Math.min(vol.voxel[0], vol.voxel[1], vol.voxel[2])).toFixed(2), per: 300, prune: false, filter: false, commit: false, bend: false, act: true, actNamed: false, msmt: false, boot: false, dki: microSupport(grad).dki.ok, fw: false, seedGmwmi: false, pft: false, follow: gqiOk(model) && model.fit.uniqueDirections >= 30 ? 'gqi' : 'tensor' });
     MK.o0 = Object.assign({}, MK.o); MK.pe0 = MK.c.pe; MK.sdc = pairOk();   /* with an image recorded the opposite way, the stretching near the sinuses is corrected at first */     /* the starting values, so the fold can say how many settings were changed */
@@ -5417,7 +5420,7 @@ function t1File() {                                       /* the T1 in the files
 function revFile() {                                      /* the image recorded the opposite way, when one was chosen */
   var R = SCAN.rev; if (!R) return '';
   if (R.error) return '<p class="mk-warn" id="mk-rev-file">The reverse phase-encoded image (' + esc(R.name) + ') is not used. ' + esc(R.error) + '</p>';
-  return '<p class="mk-scan" id="mk-rev-file"><b>Reverse phase-encoded image: ' + esc(R.name) + '</b><br>' + plural(R.images, 'b = 0 volume') + ' on the same grid as the scan' + (R.checked ? ', reverse phase encoding confirmed by its .json file' : '') + '.' + (R.of > R.images ? ' ' + plural(R.of - R.images, 'diffusion-weighted volume') + ' in the file ' + (R.of - R.images > 1 ? 'are' : 'is') + ' left out.' : '') + ' Used for susceptibility distortion correction together with head motion correction.</p>';
+  return '<p class="mk-scan" id="mk-rev-file"><b>Reverse phase-encoded image: ' + esc(R.name) + '</b><br>' + plural(R.images, 'b = 0 volume') + ' on the same grid as the scan' + (R.checked ? ', reverse phase encoding confirmed by its .json file' : '') + '.' + (R.of > R.images ? ' ' + plural(R.of - R.images, 'diffusion-weighted volume') + ' in the file ' + (R.of - R.images > 1 ? 'are' : 'is') + ' left out' + (R.by === 'bval' ? ', as its .bval file shows.' : '.') : '') + ' Used for susceptibility distortion correction together with head motion correction.</p>';
 }
 function t1Line() {
   var T = SCAN.t1; if (!T || T.error) return '';
