@@ -320,7 +320,9 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
 .railword { writing-mode: vertical-rl; transform: rotate(180deg); font: 500 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; }
 .foldbtn { align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; font-size: 20px; line-height: 1; }
 #g-data { order: -2; } #g-regions { order: -1; }
-.head { order: -2; } #tabs, #tab-head { order: -1; }   /* the tabs sit in the Details panel's markup; in the rail they come right after the head */
+.head { order: -2; } #tabs, #tab-head { order: -1; }
+#tab-head { flex: none; padding: 2px 12px 6px; font-weight: 600; font-size: 12.5px; color: var(--accent); text-align: left; }   /* the Head layers link: one short line under the tabs, a link to another page, not a tab */
+#tab-head::after { content: " →"; }   /* the tabs sit in the Details panel's markup; in the rail they come right after the head */
 #sv-msg { margin: 0; } #sv-msg:empty { display: none; }
 #g-save { gap: 6px; --gap: 6px; } #g-save .row { gap: 6px 8px; }   /* the Save group has up to eight buttons and a menu in the 250 px bar */
 #note details { font-size: 12.5px; } #note details summary { cursor: pointer; color: var(--text); } #note details span { display: block; margin-top: 4px; } #note details i { font-style: normal; color: var(--text); }
@@ -446,7 +448,6 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
   #how { display: none; }
   #views { left: 12px; right: 12px; gap: 4px; }
   #views button { min-height: var(--tap); min-width: var(--tap); padding: 0 9px; }
-  #tab-head { display: none; }   /* phones: no room in the sheet for the Head layers link, and the layered head is not yet built for touch (parked by the owner, 20 Dec 2026) */
   .vw-long { display: none; }   /* "Left side" reads "Left", so the six buttons fit one row */
   #side { display: flex; flex-direction: column; position: absolute; left: 0; right: 0; bottom: 0; max-height: min(46%, calc(100% - 244px)); z-index: 4; background: var(--panel); border-top: 1px solid var(--line-2); border-radius: 14px 14px 0 0; box-shadow: 0 -8px 30px rgba(0,0,0,.35); overflow-y: auto; overscroll-behavior: contain; }
   #side.empty { display: none; }
@@ -568,7 +569,6 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
   /* the Details panel: a row of tabs, then one pane at a time */
   #app[data-layout="dock"] #tabrow { display: flex; flex: none; align-items: center; gap: 4px; padding: 6px 10px 0 6px; min-width: 0; flex-wrap: wrap; }
   #app[data-layout="dock"] #tab-head { order: 3; flex: 1 0 100%; text-align: left; padding: 4px 6px 6px; font-weight: 600; font-size: 13px; color: var(--accent); }
-  #app[data-layout="dock"] #tab-head::after { content: " →"; }   /* its own line under the tabs: a link to another page, not one of the tabs */
   #app[data-layout="dock"] #tabs { flex: 1; min-width: 0; padding: 0; flex-wrap: wrap; column-gap: 4px; }
   #app[data-layout="dock"] .tab { flex: 1 1 auto; padding: 8px 6px 9px; font-size: 13px; min-width: max-content; white-space: nowrap; }   /* each tab at least as wide as its word, with room either side, the space left shared out; when the words do not fit one row the tabs wrap to a second row rather than squeeze into each other */
   #app[data-layout="dock"] #fold-r { flex: none; margin-bottom: 4px; }
