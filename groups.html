@@ -1,0 +1,831 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tractographer: group comparison</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Compares tract measures between two groups of people, adjusted for age, sex and head motion. Everything runs on your own device.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; img-src data: blob:; base-uri 'none'; form-action 'none'">
+<style>@font-face{font-family:"Albert Sans";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/albert-sans-latin-400-normal.woff2) format("woff2")}@font-face{font-family:"Albert Sans";font-style:normal;font-weight:500;font-display:swap;src:url(fonts/albert-sans-latin-500-normal.woff2) format("woff2")}@font-face{font-family:"Albert Sans";font-style:normal;font-weight:600;font-display:swap;src:url(fonts/albert-sans-latin-600-normal.woff2) format("woff2")}@font-face{font-family:"Albert Sans";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/albert-sans-latin-700-normal.woff2) format("woff2")}@font-face{font-family:"Atkinson Hyperlegible";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/atkinson-hyperlegible-latin-400-normal.woff2) format("woff2")}@font-face{font-family:"Atkinson Hyperlegible";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2) format("woff2")}@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/ibm-plex-mono-latin-400-normal.woff2) format("woff2")}@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:500;font-display:swap;src:url(fonts/ibm-plex-mono-latin-500-normal.woff2) format("woff2")}</style>
+<script>try { if (window.localStorage.getItem('tract-explorer.theme') === 'light') document.documentElement.setAttribute('data-theme', 'light'); } catch (e) {}   /* light or dark mode as last chosen on this site, before the first paint */</script>
+<style>
+/* Group comparison (groups.js, groupstats.js): one column of numbered steps. The tokens are the site's (template.html, head_template.html); --g-a and
+   --g-b are the two groups' colours, checked for colour-blind separation and for contrast on each panel colour. */
+:root {
+  color-scheme: dark;
+  --ink: #090d12; --panel: #101720; --panel-2: #172029; --line: #26323f; --line-2: #3a4a5c;
+  --text: #e7edf3; --soft: #c9d3dd; --muted: #8d9cac; --accent: #f0b45c; --on-accent: #1b1407; --bad: #ef6b6b; --accent-ink: #f0b45c;
+  --g-a: #3987e5; --g-b: #d95926;
+  --ui: "Atkinson Hyperlegible", "Albert Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --ink: #f1f3f6; --panel: #ffffff; --panel-2: #edf0f4; --line: #d3d9e0; --line-2: #aeb9c5;
+  --text: #16202a; --soft: #2c3844; --muted: #5b6978; --accent: #a86400; --on-accent: #ffffff; --bad: #c5352f; --accent-ink: #955800;
+  --g-a: #2a78d6; --g-b: #c9540f;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--ink); color: var(--text); font: 14px/1.45 var(--ui); }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: .5; }
+a { color: var(--accent-ink); }   /* the accent, a step darker in light mode: links here sit on the page colour, not on a panel */
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[hidden] { display: none !important; }
+#app { max-width: 1120px; margin: 0 auto; padding: 20px 20px 24px; display: flex; flex-direction: column; gap: 14px; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.eyebrow, .label { font: 500 11px/1.2 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+.eyebrow { color: var(--accent-ink); text-decoration: none; }
+.label { color: var(--muted); }
+.htools, .row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+h1 { font-size: 21px; margin: 6px 0 4px; letter-spacing: -.01em; }
+h2 { font-size: 16.5px; margin: 0; }
+h3 { font-size: 14px; margin: 0; }
+p { margin: 0; }
+.lead { color: var(--soft); max-width: 72ch; }
+.hint { font-size: 12.5px; color: var(--muted); max-width: 90ch; }
+.step { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.step.over { border-color: var(--accent); }
+.mini, .primary { border-radius: 7px; padding: 6px 12px; border: 1px solid var(--line-2); background: none; color: var(--text); text-decoration: none; }
+.mini:hover:not(:disabled) { border-color: var(--accent); }
+.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; }
+.ibtn { min-width: 30px; height: 30px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; border-color: var(--line); color: var(--muted); }
+select, input[type="text"] { background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 6px; padding: 5px 8px; min-width: 0; }
+.fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px 14px; }
+.fields label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--muted); }
+.fields select { width: 100%; color: var(--text); font-size: 14px; }
+.scroll { overflow: auto; max-height: 340px; border: 1px solid var(--line); border-radius: 7px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+thead th { position: sticky; top: 0; background: var(--panel-2); color: var(--muted); font-weight: 400; font-size: 12.5px; z-index: 1; }
+tbody th { font-weight: 400; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.n { font-family: var(--mono); font-size: 12px; }
+#people input { width: 100%; min-width: 76px; padding: 3px 6px; background: transparent; border-color: var(--line); }
+#people input:hover, #people input:focus { border-color: var(--line-2); }
+.box { border: 1px solid var(--line-2); border-left: 3px solid var(--accent); border-radius: 7px; padding: 9px 12px; color: var(--text); }
+.box ul { margin: 4px 0 0; padding-left: 18px; }
+.box li { margin: 3px 0; }
+.err { color: var(--bad); }
+progress { width: 220px; height: 8px; accent-color: var(--accent); }
+#tracts { max-height: 460px; }
+#tracts tr.on > * { background: var(--panel-2); box-shadow: inset 0 1px 0 var(--accent), inset 0 -1px 0 var(--accent); }
+#tracts button { background: none; border: 0; padding: 2px 0; text-align: left; color: var(--text); text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
+#tracts button:hover { text-decoration-color: var(--accent); }
+#tracts svg { display: block; }
+.yes { font-weight: 700; color: var(--text); }
+.sig::before { content: '● '; color: var(--accent); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--soft); }
+.legend i { display: inline-block; width: 16px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+#chart { position: relative; }
+#chart svg { display: block; width: 100%; height: auto; }
+#tip { position: absolute; pointer-events: none; background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 6px; padding: 6px 9px; font-size: 12.5px; white-space: nowrap; z-index: 2; }
+#tip b { font-weight: 700; }
+details summary { cursor: pointer; color: var(--soft); }
+.picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 2px 12px; max-height: 220px; overflow: auto; margin-top: 8px; }
+.picks label { display: flex; align-items: center; gap: 7px; min-height: 26px; }
+#foot { border-top: 1px solid var(--line); padding-top: 10px; font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 3px; }
+#disclaimer { color: var(--soft); }
+@media (pointer: coarse), (max-width: 700px) {
+  .mini, .primary, .ibtn, select, #people input, #tracts button, .picks label, details summary { min-height: 44px; }
+  .ibtn { min-width: 44px; }
+  details summary { line-height: 44px; }
+  .eyebrow { padding: 16px 0; }
+}
+@media (max-width: 700px) { #app { padding: 14px 16px 20px; } .step { padding: 14px 12px; } }
+</style>
+</head>
+<body>
+<main id="app">
+  <header>
+    <div class="top"><a class="eyebrow" href="./?tractographer">Tractographer</a><span class="htools"><a class="mini ibtn" href="./" aria-label="Home: the opening page" title="Home">⌂</a><button type="button" class="mini ibtn" id="theme" aria-pressed="false" aria-label="Light mode" title="Light mode">☀</button></span></div>
+    <h1>Group comparison</h1>
+    <p class="lead">Tests whether tract measures differ between two groups of people, adjusted for covariates such as age, sex and head motion. Files are read on this device and are not uploaded.</p>
+  </header>
+
+  <section class="step" id="s-files" aria-labelledby="h-files">
+    <h2 id="h-files">1. Measures</h2>
+    <p class="hint">Open the files written by "Save measures", one per person (.zip or .csv), or the measures.csv and batch_history.json of a batch run. Files may also be dropped on this page.</p>
+    <div class="row"><button type="button" class="primary" id="open">Open files</button><button type="button" class="mini" id="example">Load a simulated study</button><button type="button" class="mini" id="clear" hidden>Clear</button></div>
+    <input type="file" id="pick" multiple hidden aria-label="Choose tables of measures" accept=".zip,.csv,.json,.tsv,.txt">
+    <p id="files-say" role="status"></p>
+    <p id="files-err" class="err" role="alert" hidden></p>
+  </section>
+
+  <section class="step" id="s-people" aria-labelledby="h-people" hidden>
+    <h2 id="h-people">2. People</h2>
+    <p class="hint">Enter the group and the covariates of each person, or open a table with one row per person. Its first column, or a column named "id" or "participant_id", has to match the names below. A BIDS participants.tsv file is accepted.</p>
+    <div class="row"><button type="button" class="mini" id="open-people">Open people table</button><button type="button" class="mini" id="save-people">Save this table</button></div>
+    <input type="file" id="pick-people" hidden aria-label="Choose a table of people" accept=".csv,.tsv,.txt">
+    <p id="people-say" role="status" class="hint"></p>
+    <div class="scroll" id="people" tabindex="0" role="region" aria-label="People"></div>
+  </section>
+
+  <section class="step" id="s-test" aria-labelledby="h-test" hidden>
+    <h2 id="h-test">3. Comparison</h2>
+    <div class="fields" id="fields"></div>
+    <div class="label" id="cov-label">Covariates</div>
+    <div class="fields" id="covs" role="group" aria-labelledby="cov-label"></div>
+    <details id="which"><summary id="which-sum">Tracts tested: all</summary><p class="hint">Restrict the comparison only to tracts chosen before the data were seen. Selecting tracts after a first result makes the corrected p values too small.</p><div class="row"><button type="button" class="mini" id="all-on">Select all</button><button type="button" class="mini" id="all-off">Clear all</button></div><div class="picks" id="picks"></div></details>
+    <div class="row"><button type="button" class="primary" id="run">Compare groups</button><button type="button" class="mini" id="stop" hidden>Stop</button><progress id="bar" max="1" value="0" aria-label="Progress of the comparison" hidden></progress><span id="run-say" role="status" class="hint"></span></div>
+    <p id="run-err" class="err" role="alert" hidden></p>
+  </section>
+
+  <section class="step" id="s-result" aria-labelledby="h-result" hidden>
+    <h2 id="h-result" tabindex="-1">4. Result</h2>
+    <p id="stale" class="box" hidden>The settings or the data have changed since this result was computed. Run the comparison again to update it.</p>
+    <p id="answer" class="lead"></p>
+    <div id="checks" class="box" hidden></div>
+    <p class="hint" id="reach"></p>
+    <h3>Tract means</h3>
+    <div class="scroll" id="tracts" tabindex="0" role="region" aria-label="Result for each tract"></div>
+    <p class="hint" id="table-note"></p>
+    <h3 id="chart-title"></h3>
+    <div class="legend" id="legend"></div>
+    <div id="chart"></div>
+    <p class="hint" id="chart-say"></p>
+    <div class="row"><button type="button" class="mini" id="save">Save results</button><button type="button" class="mini" id="save-fig">Save figure</button><button type="button" class="mini" id="copy">Copy methods text</button><span id="save-say" role="status" class="hint"></span></div>
+    <details><summary>Methods text</summary><p class="hint" id="methods"></p></details>
+  </section>
+
+  <section class="step" aria-labelledby="h-limits">
+    <h2 id="h-limits">Limits of this comparison</h2>
+    <ul class="hint" style="margin:0;padding-left:18px">
+      <li>Two groups of different people. Repeated scans of one person, and paired designs, need another model.</li>
+      <li>Covariates are assumed to act linearly and equally in both groups. A covariate that differs strongly between the groups cannot be fully adjusted for.</li>
+      <li>A tract measure reflects the scanner, the protocol and the processing as well as the tissue. All scans need the same ones.</li>
+      <li>FA falls where fibres cross, so a difference in FA does not identify its cause.</li>
+      <li>A difference between groups does not describe any one person, and the absence of a detected difference does not show that the groups are equal.</li>
+    </ul>
+  </section>
+
+  <footer id="foot">
+    <span id="disclaimer">A learning tool. Not for diagnosis, treatment or surgical planning, or any decision about a person's care.</span>
+    <span>Tract names: HCP-1065 tract atlas (Yeh, 2022), CC BY-SA 4.0. <a href="LICENSE-notices.txt">Notices</a></span>
+  </footer>
+</main>
+<script>/* TractGroups: compares two groups of people, tract by tract and point by point along each tract, from the tables "Save measures" and batch.js
+   write (ingest.js, measuresCsv). It never sees a scan.
+   The model is one linear regression per tract measure: a constant, the group (0 or 1) and the chosen covariates. The p values that decide come
+   from permutations: the residuals of the model without the group are shuffled between people and the full model is fitted again (Freedman and
+   Lane, 1983; Winkler et al., 2014), and each value is compared with the largest one of its whole family in every shuffle, which controls the
+   chance of any false positive in the family (family-wise error; Westfall and Young, 1993; Nichols and Holmes, 2002). A tract not traced in some
+   people is fitted in the others only; t values with different degrees of freedom are put on one scale first (Wallace, 1959). Written from the
+   papers. check_groupstats.js compares it with R and with FSL randomise. Works in a page (window.TractGroups) and in Node. */
+var TractGroups = (function () {
+  'use strict';
+  var VERSION = '1.0', NODES = 100, SHAPES = { length_mean_mm: 'Streamline length', span_mean_mm: 'Span', curl_mean: 'Curl' };
+
+  /* ---------- tables ---------- */
+  /* Comma, semicolon or tab separated text, with quotes: { head, rows }. The separator is the one the first line has most of. */
+  function parseTable(text) {
+    text = String(text).replace(/^\uFEFF/, '');
+    var first = text.split(/\r?\n/, 1)[0].replace(/"[^"]*"/g, ''), n = function (c) { return first.split(c).length; }, sep = n('\t') > n(',') && n('\t') >= n(';') ? '\t' : n(';') > n(',') ? ';' : ',';
+    var rows = [], row = [], cell = '', q = false, i, c;
+    for (i = 0; i < text.length; i++) {
+      c = text[i];
+      if (q) { if (c !== '"') cell += c; else if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+      else if (c === '"' && cell === '') q = true;
+      else if (c === sep) { row.push(cell); cell = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); cell = ''; rows.push(row); row = []; }
+      else cell += c;
+    }
+    if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+    rows = rows.map(function (r) { return r.map(function (x) { return x.trim(); }); }).filter(function (r) { return r.some(function (x) { return x !== ''; }); });
+    return { head: rows.shift() || [], rows: rows, separator: sep };
+  }
+  function number(x, comma) {                             /* a number, or NaN; with comma, "0,45" is 0.45 (tables separated by semicolons) */
+    x = String(x == null ? '' : x).trim(); if (comma) x = x.replace(',', '.');
+    return /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(x) ? +x : NaN;
+  }
+  /* A measures table: [{ id, tracts: { code: { name, mean: { FA_mean: .. }, prof: { FA: Float64Array(100) }, from, to } } }]. One table can hold one person
+     (the page's) or many (batch.js's, with a "scan" column); id is used for a table of one person. */
+  function readMeasures(text, id) {
+    var t = parseTable(text), at = {}, who = {}, list = [], maps = [];
+    t.head.forEach(function (h, i) { at[h] = i; });
+    if (at.tract == null || at.length_mean_mm == null) throw new Error('This is not a table of tract measures: the columns "tract" and "length_mean_mm" are needed.');
+    t.head.forEach(function (h) { var m = /^(.+)_1$/.exec(h); if (m && at[m[1] + '_' + NODES] != null) maps.push(m[1]); });
+    var means = t.head.filter(function (h) { return SHAPES[h] || (/_mean$/.test(h) && !SHAPES[h]); }), dec = t.separator === ';';
+    t.rows.forEach(function (r) {
+      var k = at.scan != null ? r[at.scan] : id, p = who[' ' + k], code = r[at.tract], x = { name: at.name != null && r[at.name] ? r[at.name] : code, mean: {}, prof: {}, from: r[at.profile_from] || '', to: r[at.profile_to] || '' };
+      if (!k || !code) return;
+      if (!p) { p = who[' ' + k] = { id: k, tracts: {} }; list.push(p); }
+      if (p.tracts[code]) throw new Error('Tract ' + code + ' appears twice for ' + k + '.');
+      means.forEach(function (h) { var v = number(r[at[h]], dec); if (isFinite(v)) x.mean[h] = v; });
+      maps.forEach(function (m) { var a = new Float64Array(NODES), any = 0, i0 = at[m + '_1']; for (var i = 0; i < NODES; i++) { a[i] = number(r[i0 + i], dec); if (isFinite(a[i])) any++; } if (any) x.prof[m] = a; });
+      p.tracts[code] = x;
+    });
+    if (!list.length) throw new Error('The table has no rows with measures.');
+    return list;
+  }
+  /* What measures_history.json (one person) or batch_history.json (many) says of each scan: { id: { motion, settings } }. motion: mean displacement
+     of the brain from one volume to the next, mm (TractCorrect's meanStep). settings: what has to be the same in every scan. */
+  function readHistory(text, id) {
+    var h = JSON.parse(text), out = {}, list = Array.isArray(h.scans) ? h.scans : [h];
+    list.forEach(function (s) {
+      if (s.status && s.status !== 'done') return;
+      var mv = s.movementCorrection, mvs = mv && (mv.summary || mv), tr = s.tracking || {}, fit = s.fit || {};
+      out[Array.isArray(h.scans) ? s.scan : id] = { motion: mvs && isFinite(mvs.meanStep) && mvs.meanStep != null ? +(+mvs.meanStep).toFixed(4) : null, settings: {
+        'software version': s.software || h.software || '', 'set of tracts': s.set || '', 'fibre model': tr.follow || '', 'tracking': tr.tracking || '', 'step (mm)': tr.stepSize == null ? '' : tr.stepSize, 'largest angle (degrees)': tr.maxAngle == null ? '' : tr.maxAngle,
+        'FA limit': tr.faThreshold == null ? '' : tr.faThreshold, 'diffusion directions': fit.directions == null ? '' : fit.directions, 'highest b-value': fit.bHighest == null ? '' : 100 * Math.round(fit.bHighest / 100), 'noise reduction': s.noiseReduction ? 'on' : 'off', 'Gibbs ringing removal': s.ringingRemoval ? 'on' : 'off', 'motion correction': mvs ? 'on' : 'off', 'streamlines removed by hand': s.removedByHand ? 'yes' : 'no', 'region filter': s.regionFilter ? 'yes' : 'no' } };
+    });
+    return out;
+  }
+  /* settings that differ between the people compared: [{ name, values: [[value, count], ...] }], most common first */
+  function settingsDiffer(list) {
+    var names = {}, out = [];
+    list.forEach(function (s) { if (s) Object.keys(s).forEach(function (k) { names[k] = names[k] || {}; names[k][s[k]] = (names[k][s[k]] || 0) + 1; }); });
+    Object.keys(names).forEach(function (k) { var v = Object.keys(names[k]); if (v.length > 1) out.push({ name: k, values: v.map(function (x) { return [x === '' ? 'not recorded' : x, names[k][x]]; }).sort(function (a, b) { return b[1] - a[1]; }) }); });
+    return out;
+  }
+  /* the row of a people table for a scan: the same id, whatever the case, with or without "sub-" */
+  function idKey(s) { return String(s).trim().toLowerCase().replace(/^sub-/, ''); }
+
+  /* ---------- distributions ---------- */
+  var LG = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+  function lgamma(x) { var y = x, t = x + 5.5, s = 1.000000000190015; t -= (x + 0.5) * Math.log(t); for (var j = 0; j < 6; j++) s += LG[j] / ++y; return -t + Math.log(2.5066282746310005 * s / x); }
+  function betaInc(a, b, x) {                             /* the regularised incomplete beta function, by its continued fraction (Lentz) */
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    if (x > (a + 1) / (a + b + 2)) return 1 - betaInc(b, a, 1 - x);
+    var f = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log1p(-x)), T = 1e-300, c = 1, d = 1 - (a + b) * x / (a + 1), h, m, n, e;
+    if (Math.abs(d) < T) d = T; d = 1 / d; h = d;
+    for (m = 1; m <= 500; m++) {
+      n = m * (b - m) * x / ((a + 2 * m - 1) * (a + 2 * m)); d = 1 + n * d; if (Math.abs(d) < T) d = T; c = 1 + n / c; if (Math.abs(c) < T) c = T; d = 1 / d; h *= d * c;
+      n = -(a + m) * (a + b + m) * x / ((a + 2 * m) * (a + 2 * m + 1)); d = 1 + n * d; if (Math.abs(d) < T) d = T; c = 1 + n / c; if (Math.abs(c) < T) c = T; d = 1 / d; e = d * c; h *= e;
+      if (Math.abs(e - 1) < 1e-15) break;
+    }
+    return f * h / a;
+  }
+  function tTwoSided(t, df) { return isFinite(t) ? betaInc(df / 2, 0.5, df / (df + t * t)) : 0; }
+  function tQuantile(p, df) {                             /* t with P(|T| > t) = p */
+    var lo = 0, hi = 1, i; while (tTwoSided(hi, df) > p && hi < 1e12) hi *= 2;
+    for (i = 0; i < 200 && hi - lo > 1e-13 * hi; i++) { var m = (lo + hi) / 2; if (tTwoSided(m, df) > p) lo = m; else hi = m; }
+    return (lo + hi) / 2;
+  }
+  function phi(x) { var a = Math.abs(x), p = 0.5 * betaIncGammaHalf(a * a / 2); return x > 0 ? 1 - p : p; }
+  function betaIncGammaHalf(x) {                          /* Q(1/2, x), the upper incomplete gamma function: erfc(sqrt(x)) */
+    if (x <= 0) return 1; var g = Math.log(Math.PI) / 2, i;
+    if (x < 1.5) { var ap = 0.5, s = 2, d = 2; for (i = 0; i < 200; i++) { ap++; d *= x / ap; s += d; if (d < s * 1e-16) break; } return 1 - s * Math.exp(-x + 0.5 * Math.log(x) - g); }
+    var b = x + 0.5, c = 1e300, e = 1 / b, h = e, an, del; for (i = 1; i < 500; i++) { an = -i * (i - 0.5); b += 2; e = 1 / (an * e + b); c = b + an / c; del = e * c; h *= del; if (Math.abs(del - 1) < 1e-15) break; }
+    return Math.exp(-x + 0.5 * Math.log(x) - g) * h;
+  }
+  /* the chance that a two-sided t test at level alpha detects a true difference of d standard deviations between n1 and n2 people */
+  function power(d, n1, n2, df, alpha) {
+    var crit = tQuantile(alpha, df), nc = d * Math.sqrt(n1 * n2 / (n1 + n2)), sd = 1 / Math.sqrt(2 * df), a = Math.max(1e-9, 1 - 9 * sd), b = 1 + 9 * sd, N = 400, h = (b - a) / N, top = 0, all = 0, i, s, w, f;
+    for (i = 0; i <= N; i++) { s = a + i * h; f = Math.exp((df - 1) * Math.log(s) - df * (s * s - 1) / 2); w = i === 0 || i === N ? 1 : i % 2 ? 4 : 2; all += w * f; top += w * f * (phi(crit * s - nc) - phi(-crit * s - nc)); }
+    return 1 - top / all;
+  }
+  function detectable(n1, n2, df, alpha, want) {          /* the smallest d with that power */
+    if (df < 1 || n1 < 1 || n2 < 1) return Infinity;
+    var lo = 0, hi = 1, i; while (power(hi, n1, n2, df, alpha) < want && hi < 1e4) hi *= 2;
+    for (i = 0; i < 60; i++) { var m = (lo + hi) / 2; if (power(m, n1, n2, df, alpha) < want) lo = m; else hi = m; }
+    return hi;
+  }
+  /* Fisher's exact test, two-sided, of the table [[a, b], [c, d]] */
+  function fisher(a, b, c, d) {
+    var n = a + b + c + d, r = a + b, k = a + c, lf = function (x) { return lgamma(x + 1); }, P = function (x) { return Math.exp(lf(r) + lf(n - r) + lf(k) + lf(n - k) - lf(n) - lf(x) - lf(r - x) - lf(k - x) - lf(n - r - k + x)); };
+    var p0 = P(a), s = 0, x; for (x = Math.max(0, r + k - n); x <= Math.min(r, k); x++) { var p = P(x); if (p <= p0 * (1 + 1e-7)) s += p; }
+    return Math.min(1, s);
+  }
+  /* Benjamini and Hochberg (1995): the smallest false discovery rate at which each p value would be reported */
+  function fdr(p) {
+    var ix = p.map(function (v, i) { return i; }).filter(function (i) { return isFinite(p[i]); }).sort(function (a, b) { return p[b] - p[a]; }), out = p.map(function () { return NaN; }), low = 1;
+    ix.forEach(function (i, r) { low = Math.min(low, p[i] * ix.length / (ix.length - r)); out[i] = low; });
+    return out;
+  }
+  function tToZ(t, df) { return (8 * df + 1) / (8 * df + 3) * Math.sqrt(df * Math.log1p(t * t / df)); }   /* Wallace (1959): |t| on the scale of a normal value */
+
+  /* ---------- the design ---------- */
+  /* rows: one object per person; group: its column, a and b the two values compared (b minus a); covariates: [{ name, kind: 'number' | 'category' }].
+     Returns the people used, g (0 for a, 1 for b), Z (the constant, then each covariate with its mean taken out) and who was left out, and why. */
+  function design(rows, group, a, b, covariates) {
+    var used = [], out = [], g = [], Z, names = [], constant = [], i;
+    rows.forEach(function (r, k) {
+      var v = String(r[group] == null ? '' : r[group]).trim(), lack;
+      if (v !== a && v !== b) return out.push({ index: k, why: v === '' ? 'no group given' : 'in another group (' + v + ')' });
+      lack = covariates.filter(function (c) { var x = r[c.name]; return c.kind === 'number' ? !isFinite(typeof x === 'number' ? x : number(x)) : x == null || String(x).trim() === ''; });
+      if (lack.length) return out.push({ index: k, why: 'no usable value for ' + lack.map(function (c) { return c.name; }).join(', ') });
+      used.push(k); g.push(v === b ? 1 : 0);
+    });
+    Z = [used.map(function () { return 1; })];
+    covariates.forEach(function (c) {
+      var add = function (col, name) { var m = col.reduce(function (s, x) { return s + x; }, 0) / col.length; if (col.every(function (x) { return x === col[0]; })) { constant.push(name); return; } Z.push(col.map(function (x) { return x - m; })); names.push(name); };
+      if (c.kind === 'number') return add(used.map(function (k) { return typeof rows[k][c.name] === 'number' ? rows[k][c.name] : number(rows[k][c.name]); }), c.name);
+      var val = used.map(function (k) { return String(rows[k][c.name]).trim(); }), lev = val.filter(function (x, j) { return val.indexOf(x) === j; }).sort();
+      if (lev.length < 2) return constant.push(c.name);
+      for (i = 1; i < lev.length; i++) add(val.map(function (x) { return x === lev[i] ? 1 : 0; }), c.name + ' = ' + lev[i]);
+    });
+    return { used: used, left: out, g: g, Z: Z, names: names, constant: constant };
+  }
+  /* The design for some of the people (idx): an orthonormal base Q of the columns of Z, and u, the group with everything Z explains taken out.
+     null when the group cannot be told apart from the covariates, or too few people are left. */
+  function split(d, idx) {
+    var n = idx.length, Q = [], k, i, j, pass, v, s, s0, cols = d.Z.concat([d.g]);
+    for (k = 0; k < cols.length; k++) {
+      v = new Float64Array(n); s0 = 0; for (i = 0; i < n; i++) { v[i] = cols[k][idx[i]]; }
+      if (k) { s = 0; for (i = 0; i < n; i++) s += v[i]; s /= n; for (i = 0; i < n; i++) { v[i] -= s; s0 += v[i] * v[i]; } } else s0 = n;
+      if (s0 === 0) { if (k === cols.length - 1) return null; continue; }
+      for (pass = 0; pass < 2; pass++) for (j = 0; j < Q.length; j++) { s = 0; for (i = 0; i < n; i++) s += Q[j][i] * v[i]; for (i = 0; i < n; i++) v[i] -= s * Q[j][i]; }
+      s = 0; for (i = 0; i < n; i++) s += v[i] * v[i];
+      if (s < 1e-9 * s0) { if (k === cols.length - 1) return null; continue; }   /* explained by the columns before it: a covariate is dropped, a group cannot be tested */
+      s = Math.sqrt(s); for (i = 0; i < n; i++) v[i] /= s;
+      if (k === cols.length - 1) return n - Q.length - 1 < 1 ? null : { idx: idx, Q: Q, u: v, norm: s, vif: s0 / (s * s), df: n - Q.length - 1 };
+      Q.push(v);
+    }
+  }
+  function xorshift(seed) {                                /* the same numbers for the same seed, on every device (xorshift128, Marsaglia, 2003; seeded by splitmix32) */
+    var s = seed >>> 0, w = [0, 0, 0, 0].map(function () { s = (s + 0x9e3779b9) >>> 0; var z = s; z = Math.imul(z ^ (z >>> 16), 0x21f0aaad); z = Math.imul(z ^ (z >>> 15), 0x735a2d97); return (z ^ (z >>> 15)) >>> 0; });
+    return function (n) { var lim = 4294967296 - 4294967296 % n, r; do { var t = w[3]; t ^= t << 11; t ^= t >>> 8; w[3] = w[2]; w[2] = w[1]; w[1] = w[0]; t ^= w[0]; t ^= w[0] >>> 19; w[0] = t; r = t >>> 0; } while (r >= lim); return r % n; };
+  }
+  function choose(n, k) { var c = 1; k = Math.min(k, n - k); for (var i = 1; i <= k; i++) c = c * (n - k + i) / i; return Math.round(c); }
+
+  /* ---------- the tests ---------- */
+  /* d: from design(). columns: [{ values: one per person of d.used (NaN: not measured), family: 'means' | 'profiles' }]. options: permutations, seed.
+     Returns a job: step(ms) works for about that long and gives the share done; result() when it is 1. */
+  function job(d, columns, options) {
+    var o = Object.assign({ permutations: 5000, seed: 1, alpha: 0.05 }, options || {}), n = d.g.length, pats = {}, list = [], fams = [], out = columns.map(function () { return null; }), i, c;
+    columns.forEach(function (col, c0) {
+      var idx = [], key = ''; for (i = 0; i < n; i++) { var ok = isFinite(col.values[i]); key += ok ? '1' : '0'; if (ok) idx.push(i); }
+      if (fams.indexOf(col.family) < 0) fams.push(col.family);
+      var p = pats[key]; if (!p) { p = pats[key] = { s: split(d, idx), cols: [] }; list.push(p); }
+      if (p.s) p.cols.push(c0);
+    });
+    list = list.filter(function (p) { return p.s && p.cols.length; });
+    /* the fit itself */
+    list.forEach(function (p) {
+      var s = p.s, m = s.idx.length, tq = tQuantile(o.alpha, s.df), keep = [], res = [], gbar = 0; for (i = 0; i < m; i++) gbar += d.g[s.idx[i]] / m;
+      p.cols.forEach(function (c0) {
+        var y = new Float64Array(m), mean = 0, tot = 0, rr = 0, b = 0, j, q; for (i = 0; i < m; i++) { y[i] = columns[c0].values[s.idx[i]]; mean += y[i] / m; }
+        for (i = 0; i < m; i++) { y[i] -= mean; tot += y[i] * y[i]; }
+        for (var pass = 0; pass < 2; pass++) for (j = 0; j < s.Q.length; j++) { q = 0; for (i = 0; i < m; i++) q += s.Q[j][i] * y[i]; for (i = 0; i < m; i++) y[i] -= q * s.Q[j][i]; }
+        for (i = 0; i < m; i++) { rr += y[i] * y[i]; b += s.u[i] * y[i]; }
+        if (!(rr > 1e-22 * (tot + m * mean * mean))) return;   /* the same value in everyone: nothing to test */
+        var rss = Math.max(0, rr - b * b), sd = Math.sqrt(rss / s.df), diff = b / s.norm, se = sd / s.norm, t = sd > 0 ? b / sd : (b > 0 ? Infinity : -Infinity), sc = 1 / Math.sqrt(rr);
+        out[c0] = { n: m, df: s.df, diff: diff, se: se, low: diff - tq * se, high: diff + tq * se, sd: sd, d: sd > 0 ? diff / sd : diff > 0 ? Infinity : -Infinity, t: t, p: tTwoSided(t, s.df), z: tToZ(t, s.df), meanA: mean - diff * gbar, meanB: mean + diff * (1 - gbar) };
+        var e = new Float64Array(m); for (i = 0; i < m; i++) e[i] = (y[i] - b * s.u[i]) / (sd || 1); out[c0].studentised = e;
+        for (i = 0; i < m; i++) y[i] *= sc; keep.push(c0); res.push(y);
+      });
+      p.cols = keep; p.fam = keep.map(function (c0) { return fams.indexOf(columns[c0].family); }); p.count = new Float64Array(keep.length); p.tq = tq;
+      p.R = new Float64Array(m * keep.length); res.forEach(function (y, k) { for (i = 0; i < m; i++) p.R[i * keep.length + k] = y[i]; });
+      /* the base vectors that matter: the constant is left out, because residuals sum to zero in any order */
+      p.V = s.Q.filter(function (q) { return !q.every(function (x) { return Math.abs(x - q[0]) < 1e-12; }); }).concat([s.u]);
+      p.ratio = new Float64Array(keep.length); keep.forEach(function (c0, k) { var t = out[c0].t; p.ratio[k] = isFinite(t) ? t * t / (t * t + s.df) : 1; });   /* the share of the residual variation the group explains */
+      p.acc = p.V.map(function () { return new Float64Array(keep.length); });
+    });
+    list = list.filter(function (p) { return p.cols.length; });
+    /* every possible regrouping when there are few enough (no covariates, nobody missing), else random ones; the real grouping is always the first */
+    var whole = list.every(function (p) { return p.s.idx.length === n; }), n1 = d.g.reduce(function (s, x) { return s + x; }, 0), plain = d.Z.length === 1, combos = whole && plain ? choose(n, n1) : Infinity, all = combos <= o.permutations;
+    var total = all ? combos : o.permutations, rand = xorshift(o.seed), maxZ = fams.map(function () { return new Float64Array(total); }), done = 0, perm = new Int32Array(n), rank = new Int32Array(n), posB = [], posA = [], comb = null;
+    for (i = 0; i < n; i++) { perm[i] = i; (d.g[i] ? posB : posA).push(i); }
+    function next() {                                      /* the next order of the people into perm */
+      if (all) {
+        if (!comb) comb = posB.map(function (x, k) { return k; });
+        else { var k = n1 - 1; while (k >= 0 && comb[k] === n - n1 + k) k--; comb[k]++; for (k++; k < n1; k++) comb[k] = comb[k - 1] + 1; }
+        var inB = new Uint8Array(n), x = 0, y = 0; comb.forEach(function (v) { inB[v] = 1; });
+        for (i = 0; i < n; i++) if (inB[i]) perm[posB[x++]] = i; else perm[posA[y++]] = i;
+      } else if (done) for (i = n - 1; i > 0; i--) { var j = rand(i + 1), t = perm[i]; perm[i] = perm[j]; perm[j] = t; }
+    }
+    function one() {
+      next(); for (i = 0; i < n; i++) rank[perm[i]] = i;
+      list.forEach(function (p) {
+        var s = p.s, m = s.idx.length, M = p.cols.length, V = p.V, last = V.length - 1, a = p.acc, k, v, j, f, row, w, ord;
+        if (m === n) ord = perm;
+        else {                                             /* the same shuffle for the people this tract was traced in: their order in the whole one */
+          ord = p.ord || (p.ord = new Int32Array(m)); if (!p.local) p.local = s.idx.map(function (x, k2) { return k2; });
+          p.local.slice().sort(function (x, y) { return rank[s.idx[x]] - rank[s.idx[y]]; }).forEach(function (x, k2) { ord[k2] = x; });
+        }
+        for (v = 0; v <= last; v++) { a[v].fill(0); var av = a[v], q = V[v]; for (k = 0; k < m; k++) { w = q[k]; row = ord[k] * M; for (j = 0; j < M; j++) av[j] += w * p.R[row + j]; } }
+        var top = fams.map(function () { return 0; }), au = a[last];
+        for (j = 0; j < M; j++) {
+          var left = 1; for (v = 0; v < last; v++) left -= a[v][j] * a[v][j];
+          var r = left > 1e-12 ? Math.min(1, au[j] * au[j] / left) : 0; if (r >= p.ratio[j] * (1 - 1e-9)) p.count[j]++;
+          f = p.fam[j]; if (r > top[f]) top[f] = r;
+        }
+        for (f = 0; f < fams.length; f++) if (top[f] > 0) { var z = top[f] >= 1 ? Infinity : tToZ(Math.sqrt(s.df * top[f] / (1 - top[f])), s.df); if (z > maxZ[f][done]) maxZ[f][done] = z; }
+      });
+      done++;
+    }
+    function result() {
+      while (done < total) one();
+      var limits = {}; maxZ = maxZ.map(function (z, f) { var s = Float64Array.from(z).sort(), k = Math.ceil((1 - o.alpha) * total) - 1; limits[fams[f]] = s[Math.max(0, k)]; return s; });
+      list.forEach(function (p) { p.cols.forEach(function (c0, k) {
+        var r = out[c0], s = maxZ[p.fam[k]], z = r.z * (1 - 1e-9), lo = 0, hi = total; while (lo < hi) { var m = (lo + hi) >> 1; if (s[m] < z) lo = m + 1; else hi = m; }
+        r.pPerm = p.count[k] / total; r.pFwe = (total - lo) / total;
+      }); });
+      return { columns: out, permutations: total, every: all, seed: all ? null : o.seed, alpha: o.alpha, limits: limits, families: fams };
+    }
+    return { total: total, step: function (ms) { var t0 = Date.now(); while (done < total && Date.now() - t0 < ms) one(); return done / total; }, result: result };
+  }
+
+  /* ---------- a whole comparison ---------- */
+  /* people: [{ id, tracts, row }] (row: that person's line of the people table). o: { group, a, b, covariates, measure, tracts (codes, or null for all),
+     permutations, seed }. measure: a map ("FA") or a shape column ("length_mean_mm"). Returns a job like job()'s, whose result() is everything the page
+     shows and saves. */
+  var LEAST = 4, SHARE = 0.5;                              /* a tract is tested when it was traced in at least 4 people, and half the people, of each group. Three against three have 20 regroupings, so p could never be below 0.1 */
+  function compare(people, o) {
+    var d = design(people.map(function (p) { return p.row || {}; }), o.group, o.a, o.b, o.covariates || []), n = d.used.length, nB = d.g.reduce(function (s, x) { return s + x; }, 0), nA = n - nB;
+    if (nA < LEAST || nB < LEAST) throw new Error('Each group needs at least ' + LEAST + ' people with a table of measures and a value for every covariate: ' + o.a + ' has ' + nA + ', ' + o.b + ' has ' + nB + '.');
+    var whole = split(d, d.g.map(function (x, i) { return i; })); if (!whole) throw new Error('The group cannot be separated from the covariates, or too few people remain for this many covariates. Remove a covariate.');
+    var who = d.used.map(function (k) { return people[k]; }), col = SHAPES[o.measure] ? o.measure : o.measure + '_mean', names = {}, order = [], tracts, columns = [];
+    who.forEach(function (p) { Object.keys(p.tracts).forEach(function (t) { if (!names[t]) { names[t] = p.tracts[t].name; order.push(t); } }); });
+    if (o.tracts) order = order.filter(function (t) { return o.tracts.indexOf(t) >= 0; });
+    tracts = order.map(function (t) {
+      var val = who.map(function (p) { var x = p.tracts[t]; return x && x.mean[col] != null ? x.mean[col] : NaN; }), a = 0, b = 0, r = { code: t, name: names[t], values: val, tested: false, why: '', profile: null };
+      val.forEach(function (v, i) { if (isFinite(v)) { if (d.g[i]) b++; else a++; } }); r.nA = a; r.nB = b; r.pTraced = a === nA && b === nB ? 1 : fisher(a, nA - a, b, nB - b);
+      if (a < Math.max(LEAST, SHARE * nA) || b < Math.max(LEAST, SHARE * nB)) { r.why = 'traced in too few people'; return r; }
+      var some = val.filter(isFinite); if (some.every(function (v) { return v === some[0]; })) { r.why = 'the same value in everyone'; return r; }
+      if (!split(d, val.map(function (v, i) { return isFinite(v) ? i : -1; }).filter(function (i) { return i >= 0; }))) { r.why = 'too few people for this many covariates'; return r; }
+      r.tested = true; r.at = columns.length; columns.push({ values: val, family: 'means' }); return r;
+    });
+    if (!SHAPES[o.measure] && o.profiles !== false) tracts.forEach(function (r) {
+      if (!r.tested) return;
+      var prof = who.map(function (p) { var x = p.tracts[r.code]; return x && x.prof[o.measure] ? x : null; }), have = prof.filter(Boolean), ends = {}, i;
+      if (!have.length) return;
+      if (have.some(function (x) { return !x.from || !x.to; })) { r.profileWhy = 'the direction of the profile is not defined in every person'; return; }
+      have.forEach(function (x) { var k = x.from + '|' + x.to; ends[k] = (ends[k] || 0) + 1; }); var best = Object.keys(ends).sort(function (x, y) { return ends[y] - ends[x]; })[0].split('|');
+      var a = 0, b = 0; prof.forEach(function (x, k) { if (x) { if (d.g[k]) b++; else a++; } });
+      if (a < Math.max(LEAST, SHARE * nA) || b < Math.max(LEAST, SHARE * nB)) { r.profileWhy = 'profiles from too few people'; return; }
+      r.profile = { from: best[0], to: best[1], at: columns.length, values: prof.map(function (x) { return x ? x.prof[o.measure] : null; }) };
+      for (i = 0; i < NODES; i++) columns.push({ values: r.profile.values.map(function (p) { return p ? p[i] : NaN; }), family: 'profiles' });
+    });
+    if (!tracts.some(function (r) { return r.tested; })) throw new Error('No tract can be tested for this measure: ' + tracts.map(function (r) { return r.why; }).filter(function (x, i, l) { return l.indexOf(x) === i; }).join('; ') + '.');
+    var j = job(d, columns, o);
+    return { total: j.total, step: j.step, result: function () { return finish(j.result(), d, whole, who, people, tracts, o, nA, nB); } };
+  }
+  function finish(res, d, whole, who, people, tracts, o, nA, nB) {
+    var tested = tracts.filter(function (r) { return r.tested; }), q, points = 0, odd = who.map(function () { return 0; }), seen = who.map(function () { return 0; });
+    tested.forEach(function (r) {
+      r.mean = res.columns[r.at]; if (!r.mean) { r.tested = false; r.why = 'the same value in everyone'; return; }
+      var k = 0; r.values.forEach(function (v, i) { if (!isFinite(v)) return; seen[i]++; if (Math.abs(r.mean.studentised[k++]) > 3) odd[i]++; });
+      if (r.profile) { r.profile.points = res.columns.slice(r.profile.at, r.profile.at + NODES); points += r.profile.points.filter(Boolean).length; r.profile.runs = runs(r.profile.points, res.alpha); }
+    });
+    tested = tested.filter(function (r) { return r.tested; }); q = fdr(tested.map(function (r) { return r.mean.p; })); tested.forEach(function (r, i) { r.mean.q = q[i]; });
+    var df = whole.df;
+    return { version: VERSION, measure: o.measure, group: o.group, a: o.a, b: o.b, nA: nA, nB: nB, df: df, covariates: d.names, covariatesChosen: o.covariates || [], constant: d.constant, vif: whole.vif,
+      used: who.map(function (p) { return p.id; }), g: d.g, left: d.left.map(function (x) { return { id: people[x.index].id, why: x.why }; }), tracts: tracts, tested: tested.length, points: points,
+      permutations: res.permutations, every: res.every, seed: res.seed, alpha: res.alpha, limits: res.limits,
+      detect: { one: detectable(nA, nB, df, res.alpha, 0.8) * Math.sqrt(whole.vif), all: detectable(nA, nB, df, res.alpha / Math.max(1, tested.length), 0.8) * Math.sqrt(whole.vif) },   /* what the covariates share with the group is lost to the comparison */
+      unknownSettings: who.filter(function (p) { return !p.settings; }).length, twins: twins(who),
+      balance: balance(d, who, o), settings: settingsDiffer(who.map(function (p) { return p.settings; })), unusual: who.map(function (p, i) { return { id: p.id, tracts: odd[i], of: seen[i] }; }).filter(function (x) { return x.tracts >= 3 && x.tracts >= 0.1 * x.of; }) };
+  }
+  function twins(who) {                                    /* people whose tables are the same, number for number: most often one table opened twice */
+    var seen = {}, out = []; who.forEach(function (p) { var k = Object.keys(p.tracts).sort().map(function (t) { return t + JSON.stringify(p.tracts[t].mean); }).join(); if (seen[k]) out.push([seen[k], p.id]); else seen[k] = p.id; }); return out;
+  }
+  function runs(points, alpha) {                           /* stretches of neighbouring points below alpha, corrected: [{ from, to (1 to 100), peak, p, sign }] */
+    var out = [], cur = null; points.forEach(function (r, i) {
+      var on = r && r.pFwe < alpha, s = r ? (r.diff > 0 ? 1 : -1) : 0;
+      if (!on) { cur = null; return; }
+      if (!cur || cur.sign !== s) { cur = { from: i + 1, to: i + 1, peak: i + 1, p: r.pFwe, sign: s, z: r.z }; out.push(cur); return; }
+      cur.to = i + 1; if (r.z > cur.z) { cur.z = r.z; cur.peak = i + 1; cur.p = r.pFwe; }
+    }); return out;
+  }
+  /* how the groups differ in every covariate chosen: numbers by the difference in standard deviations, categories by the share of each value */
+  function balance(d, who, o) {
+    return (o.covariates || []).map(function (c) {
+      var A = [], B = []; who.forEach(function (p, i) { (d.g[i] ? B : A).push(p.row[c.name]); });
+      if (c.kind === 'number') { var x = moments(A.map(toNum)), y = moments(B.map(toNum)), s = Math.sqrt((x.sd * x.sd + y.sd * y.sd) / 2); return { name: c.name, kind: 'number', a: x, b: y, smd: s > 0 ? (y.mean - x.mean) / s : y.mean === x.mean ? 0 : Infinity }; }
+      var lev = {}, big = 0; A.forEach(function (v) { v = String(v).trim(); (lev[v] = lev[v] || [0, 0])[0] += 1 / A.length; }); B.forEach(function (v) { v = String(v).trim(); (lev[v] = lev[v] || [0, 0])[1] += 1 / B.length; });
+      Object.keys(lev).forEach(function (v) { var p = lev[v][0], r = lev[v][1], s = Math.sqrt((p * (1 - p) + r * (1 - r)) / 2), e = s > 0 ? (r - p) / s : r === p ? 0 : Infinity; if (Math.abs(e) > Math.abs(big)) big = e; });
+      return { name: c.name, kind: 'category', levels: lev, smd: big };
+    });
+  }
+  function toNum(x) { return typeof x === 'number' ? x : number(x); }
+  function moments(v) { var n = v.length, m = v.reduce(function (s, x) { return s + x; }, 0) / n, s = v.reduce(function (t, x) { return t + (x - m) * (x - m); }, 0); return { n: n, mean: m, sd: n > 1 ? Math.sqrt(s / (n - 1)) : 0 }; }
+
+  return { VERSION: VERSION, NODES: NODES, SHAPES: SHAPES, LEAST: LEAST, SHARE: SHARE, parseTable: parseTable, number: number, readMeasures: readMeasures, readHistory: readHistory, settingsDiffer: settingsDiffer, idKey: idKey, tTwoSided: tTwoSided, tQuantile: tQuantile, normal: phi, power: power, detectable: detectable, fisher: fisher, fdr: fdr, tToZ: tToZ, design: design, split: split, job: job, compare: compare, moments: moments, xorshift: xorshift };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = TractGroups;
+if (typeof window !== 'undefined') window.TractGroups = TractGroups;
+</script>
+<script>/* A made-up study with known answers, for the checks of TractGroups (groupstats.js) and for other software: people in two groups with age, sex and
+   head motion, and a measures table each, as "Save measures" writes it. Every number is drawn here from a formula and a seed; none comes from a scan.
+   What is true: age lowers FA everywhere, head motion lowers it too, and group B moves more. Only two tracts really differ between the groups:
+   AF_L (lower FA in B along its whole length) and CST_R (lower FA in B at points 40 to 60 only). One tract (UF_R) is not traced in some people.
+   node make_group_case.js <folder> [people per group] [seed] writes the tables; require() gives the same as objects. */
+var TractGroupCase = (function () {
+'use strict';
+var K = typeof require === 'function' && typeof module !== 'undefined' ? require('./groupstats.js') : window.TractGroups;   /* in the page: the simulated study of groups.html */
+var TRACTS = [['AF_L', 'Arcuate fasciculus left', 0.48], ['AF_R', 'Arcuate fasciculus right', 0.46], ['CST_L', 'Corticospinal tract left', 0.56], ['CST_R', 'Corticospinal tract right', 0.56], ['CB_L', 'Cingulum left', 0.45], ['CB_R', 'Cingulum right', 0.44],
+  ['IFOF_L', 'Inferior fronto-occipital fasciculus left', 0.47], ['IFOF_R', 'Inferior fronto-occipital fasciculus right', 0.47], ['ILF_L', 'Inferior longitudinal fasciculus left', 0.43], ['ILF_R', 'Inferior longitudinal fasciculus right', 0.43], ['UF_L', 'Uncinate fasciculus left', 0.4], ['UF_R', 'Uncinate fasciculus right', 0.4]];
+function make(o) {
+  o = Object.assign({ perGroup: 20, seed: 7, effect: 0.03, local: 0.05, motionGap: 0.12, tracts: TRACTS, missing: true, noise: 0.02 }, o || {});
+  var r = K.xorshift(o.seed), U = function () { return (r(1000000) + 0.5) / 1000000; }, N = function () { return Math.sqrt(-2 * Math.log(U())) * Math.cos(2 * Math.PI * U()); }, people = [], i;
+  for (i = 0; i < 2 * o.perGroup; i++) {
+    var b = i >= o.perGroup, age = Math.round(20 + 50 * U()), sex = U() < 0.5 ? 'F' : 'M', motion = Math.max(0.05, 0.3 + (b ? o.motionGap : 0) + 0.08 * N()), own = 0.012 * N(), t = {};
+    o.tracts.forEach(function (T, k) {
+      var trait = own + o.noise * 0.6 * N(), wave = [N(), N(), N(), N()], prof = new Float64Array(100), md = new Float64Array(100), sum = 0, j;
+      for (j = 0; j < 100; j++) {
+        var x = (j + 0.5) / 100, w = 0; for (var h = 0; h < 4; h++) w += wave[h] * Math.sin(Math.PI * (h + 1) * x + k) * o.noise / (1 + h);   /* people differ smoothly along the tract, as real profiles do */
+        var v = T[2] + 0.06 * Math.sin(Math.PI * x) - 0.0008 * (age - 45) - 0.08 * (motion - 0.3) + trait + w;
+        if (b && T[0] === 'AF_L') v -= o.effect; if (b && T[0] === 'CST_R' && j >= 39 && j < 60) v -= o.local;
+        prof[j] = Math.max(0.05, Math.min(0.95, v)); md[j] = 0.0007 + 0.0004 * (0.5 - prof[j]) + 0.00001 * N(); sum += prof[j];
+      }
+      if (o.missing && T[0] === 'UF_R' && i % 7 === 3) return;
+      t[T[0]] = { name: T[1], n: 200 + r(800), length: 90 + 6 * N() + (sex === 'M' ? 5 : 0), fa: sum / 100, md: md.reduce(function (a, y) { return a + y; }, 0) / 100, prof: prof, mdProf: md };
+    });
+    people.push({ id: 'sub-' + String(i + 1).padStart(3, '0'), group: b ? 'B' : 'A', age: age, sex: sex, motion: +motion.toFixed(4), tracts: t });
+  }
+  return people;
+}
+function csv(p, scan) {                                    /* one person's table, as ingest.js's measuresCsv writes it */
+  var f = function (v) { return String(+v.toPrecision(6)); }, head = ['tract', 'name', 'streamlines_measured', 'length_mean_mm', 'length_sd_mm', 'span_mean_mm', 'span_sd_mm', 'curl_mean', 'curl_sd', 'FA_mean', 'MD_mean', 'profile_from', 'profile_to'], k;
+  ['FA', 'MD'].forEach(function (m) { for (k = 1; k <= 100; k++) head.push(m + '_' + k); });
+  var lines = Object.keys(p.tracts).map(function (c) { var t = p.tracts[c]; return (scan ? ['"' + p.id + '"'] : []).concat(['"' + c + '"', '"' + t.name + '"', t.n, f(t.length), f(8), f(t.length * 0.7), f(6), f(1 / 0.7), f(0.1), f(t.fa), f(t.md), '"frontal end"', '"temporal end"'], Array.from(t.prof, f), Array.from(t.mdProf, f)).join(','); });
+  return { head: (scan ? ['scan'] : []).concat(head).join(','), lines: lines };
+}
+function files(people) {
+  var out = {}, all = null;
+  people.forEach(function (p) { var c = csv(p), s = csv(p, true); out[p.id + '_named_measures.csv'] = c.head + '\n' + c.lines.join('\n') + '\n'; if (!all) all = [s.head]; all = all.concat(s.lines); });
+  return { single: out, batch: '\uFEFF' + all.join('\n') + '\n', history: JSON.stringify({ software: 'Tract Explorer (made-up study)', scans: people.map(function (p) { return { scan: p.id, status: 'done', software: 'Tract Explorer (made-up study)', set: 'named', movementCorrection: { meanStep: p.motion, meanShift: p.motion * 2 } }; }) }, null, 1),
+    people: 'participant_id,group,age,sex\n' + people.map(function (p) { return [p.id, p.group, p.age, p.sex].join(','); }).join('\n') + '\n' };
+}
+return { make: make, files: files, TRACTS: TRACTS };
+})();
+if (typeof window !== 'undefined') window.TractGroupCase = TractGroupCase;
+if (typeof module !== 'undefined' && module.exports) module.exports = TractGroupCase;
+if (typeof require === 'function' && typeof module !== 'undefined' && require.main === module) {
+  var fs = require('fs'), path = require('path'), dir = process.argv[2]; if (!dir) { console.error('usage: node make_group_case.js <folder> [people per group] [seed]'); process.exit(2); }
+  var F = TractGroupCase.files(TractGroupCase.make({ perGroup: +(process.argv[3] || 20), seed: +(process.argv[4] || 7) })); fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'measures.csv'), F.batch); fs.writeFileSync(path.join(dir, 'batch_history.json'), F.history); fs.writeFileSync(path.join(dir, 'participants.csv'), F.people);
+  Object.keys(F.single).forEach(function (n) { fs.writeFileSync(path.join(dir, n), F.single[n]); });
+  console.log('Wrote ' + Object.keys(F.single).length + ' people to ' + dir);
+}
+</script>
+<script>/* The Group comparison page (site/groups.html): opens tables of measures, asks who is in which group, runs TractGroups (groupstats.js) in small steps
+   so the page stays responsive, and shows and saves the result. Nothing is stored in the browser: closing the page forgets the people. */
+(function () {
+  'use strict';
+  var G = window.TractGroups, $ = function (id) { return document.getElementById(id); }, MOTION = 'head_motion_mm', DISCLAIMER = $('disclaimer').textContent;
+  var P = [], HIST = {}, COLS = ['group', 'age', 'sex'], SIM = false, RES = null, SEL = null, RUN = null, TRIED = {}, OFF = {}, KIND = {}, F = {};
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var plural = function (n, w) { return n.toLocaleString('en') + ' ' + (n === 1 ? w : w === 'person' ? 'people' : w + 's'); };
+  var UNIT = { MD: 1, AD: 1, RD: 1, MDt: 1 }, NAMES = { FA: 'FA (fractional anisotropy)', MD: 'MD (mean diffusivity)', AD: 'AD (axial diffusivity)', RD: 'RD (radial diffusivity)', QA: 'QA (quantitative anisotropy)', QAraw: 'QA, not normalised', MK: 'MK (mean kurtosis)', AK: 'AK (axial kurtosis)', RK: 'RK (radial kurtosis)', KFA: 'KFA (kurtosis anisotropy)', FW: 'FW (free-water fraction)', FAt: 'Tissue FA', MDt: 'Tissue MD' };
+  var label = function (m) { return NAMES[m] || G.SHAPES[m] || m; }, short = function (m) { return G.SHAPES[m] ? G.SHAPES[m].toLowerCase() : m === 'QAraw' ? 'QA' : m; };
+  var unit = function (m) { return UNIT[m] ? '10⁻³ mm²/s' : /_mm$/.test(m) ? 'mm' : ''; }, scale = function (m) { return UNIT[m] ? 1000 : 1; };
+  var num = function (v, m, sign) { var s = (Math.abs(v) * scale(m)).toFixed(/_mm$/.test(m) ? 1 : 3); return (v < 0 && +s !== 0 ? '−' : sign && +s !== 0 ? '+' : '') + s; };
+  var pv = function (p) { return p < 0.001 ? (p < 0.0001 ? '<0.0001' : p.toFixed(4)) : p.toFixed(3); }, dz = function (d) { return (d < 0 ? '−' : '+') + Math.abs(d).toFixed(2); };
+
+  /* ---------- zip files: read (stored or deflated) and write (stored) ---------- */
+  async function unzip(buf) {
+    var v = new DataView(buf), u = new Uint8Array(buf), e = u.length - 22, out = [], i, at; while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
+    if (e < 0) throw new Error('The .zip file is damaged.');
+    for (i = 0, at = v.getUint32(e + 16, true); i < v.getUint16(e + 10, true); i++) {
+      if (v.getUint32(at, true) !== 0x02014b50) throw new Error('The .zip file is damaged.');
+      var how = v.getUint16(at + 10, true), size = v.getUint32(at + 20, true), nl = v.getUint16(at + 28, true), lo = v.getUint32(at + 42, true), name = new TextDecoder().decode(u.subarray(at + 46, at + 46 + nl));
+      if (/(measures\.csv|_history\.json)$/i.test(name) && !/(^|\/)(\.|__MACOSX)/.test(name)) {
+        var st = lo + 30 + v.getUint16(lo + 26, true) + v.getUint16(lo + 28, true), raw = u.subarray(st, st + size);
+        if (how === 8) raw = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()); else if (how) throw new Error('The .zip file uses a compression that cannot be read here.');
+        out.push({ name: name.replace(/^.*\//, ''), text: new TextDecoder().decode(raw) });
+      }
+      at += 46 + nl + v.getUint16(at + 30, true) + v.getUint16(at + 32, true);
+    }
+    return out;
+  }
+  function crc32(u) { var c = ~0, i, k; for (i = 0; i < u.length; i++) { c ^= u[i]; for (k = 0; k < 8; k++) c = c >>> 1 ^ (c & 1 ? 0xedb88320 : 0); } return ~c >>> 0; }
+  function zip(files) {
+    var parts = [], dir = [], at = 0, d = new Date(), date = (d.getFullYear() - 1980) << 9 | (d.getMonth() + 1) << 5 | d.getDate(), time = d.getHours() << 11 | d.getMinutes() << 5 | d.getSeconds() >> 1;
+    files.forEach(function (f) {
+      var n = new TextEncoder().encode(f.name), u = new TextEncoder().encode(f.data), c = crc32(u), h = new DataView(new ArrayBuffer(30)), g = new DataView(new ArrayBuffer(46));
+      [[h, 0], [g, 2]].forEach(function (x) { var v = x[0], o = x[1]; v.setUint32(0, o ? 0x02014b50 : 0x04034b50, true); if (o) v.setUint16(4, 20, true); v.setUint16(4 + o, 20, true); v.setUint16(6 + o, 0x800, true); v.setUint16(10 + o, time, true); v.setUint16(12 + o, date, true); v.setUint32(14 + o, c, true); v.setUint32(18 + o, u.length, true); v.setUint32(22 + o, u.length, true); v.setUint16(26 + o, n.length, true); });
+      g.setUint32(42, at, true); parts.push(h, n, u); dir.push(g, n); at += 30 + n.length + u.length;
+    });
+    var size = dir.reduce(function (s, x) { return s + (x.byteLength); }, 0), e = new DataView(new ArrayBuffer(22)); e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, size, true); e.setUint32(16, at, true);
+    return new Blob(parts.concat(dir, [e]), { type: 'application/zip' });
+  }
+  async function offer(blob, name, say) {                   /* as the viewer's own save (viewer_scan.js, offer) */
+    try {
+      if (window.claude && window.claude.use) { var dl = await window.claude.use('downloads'); if (!dl) return say('Saving files is not available in this view.'); await dl.save({ filename: name, data: blob }); return say('Saved ' + name + '.'); }
+      var a = document.createElement('a'), url = URL.createObjectURL(blob); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 4000); say('Sent ' + name + ' to the downloads folder.');
+    } catch (e) { say(e && e.code === 'declined' ? 'Not saved.' : 'The file could not be saved here.'); }
+  }
+
+  /* ---------- 1. measures ---------- */
+  function idOf(name) { return name.replace(/\.(zip|csv|txt|tsv)$/i, '').replace(/_?measures(?=( \(\d+\))?$)/i, '').replace(/_(named|whole_brain|selection)(?=( \(\d+\))?$)/i, '') || name; }
+  async function openFiles(list) {
+    var bad = [], got = [], people = null, i, f, inside, j, dup = [];
+    if (SIM) reset();
+    for (i = 0; i < list.length; i++) {
+      f = list[i];
+      try {
+        if (/\.zip$/i.test(f.name)) { inside = await unzip(await f.arrayBuffer()); if (!inside.some(function (x) { return /\.csv$/i.test(x.name); })) throw new Error('It holds no table of measures.'); }
+        else inside = [{ name: f.name, text: await f.text() }];
+        var tables = inside.filter(function (x) { return !/\.json$/i.test(x.name); });
+        for (j = 0; j < inside.length; j++) {
+          var x = inside[j], id = idOf(tables.length === 1 && /\.zip$/i.test(f.name) ? f.name : x.name);
+          if (/\.json$/i.test(x.name)) { var h = G.readHistory(x.text, tables.length === 1 ? id : ''); Object.keys(h).forEach(function (k) { if (k) got.push({ id: k, hist: h[k], file: f }); }); continue; }
+          if (!/\btract\b/.test(x.text.split('\n')[0]) && list.length > 1 && !people && !/\.zip$/i.test(f.name)) { people = f; continue; }   /* a people table opened together with the measures */
+          G.readMeasures(x.text, id).forEach(function (p) { p.file = f; got.push(p); });
+        }
+      } catch (e) { bad.push(f.name + ': ' + e.message); }
+    }
+    got.forEach(function (p) {
+      if (p.hist) return;
+      var base = p.id, k = 2; while (P.some(function (q) { return q.id === p.id; })) p.id = base + ' (' + k++ + ')'; if (p.id !== base) dup.push(p.id);
+      P.push({ id: p.id, tracts: p.tracts, row: {}, from: base, file: p.file });
+    });
+    /* a record belongs to the table in the same .zip, else to the person of that name opened together with it, else to the one of that name still
+       without a record; never to someone who has one, because two batches can use the same names */
+    var give = function (p, h) { p.settings = h.settings; if (h.motion != null) p.row[MOTION] = String(h.motion); }, unsure = [];
+    got.forEach(function (h) {
+      if (!h.hist) return; var free = P.filter(function (p) { return p.from === h.id && !p.settings; }), same = free.filter(function (p) { return p.file === h.file; }), now = free.filter(function (p) { return list.indexOf(p.file) >= 0; }), own = same.length ? same : now.length ? now : free;
+      if (own.length === 1) give(own[0], h.hist); else if (own.length) unsure.push(h.id); else HIST[h.id] = h.hist;
+    });
+    P.forEach(function (p) { var h = !p.settings && HIST[p.from]; if (h) { give(p, h); delete HIST[p.from]; } });
+    if (unsure.length) bad.push('Several people are called ' + unsure.slice(0, 5).join(', ') + ', so their processing record and head motion were not assigned.');
+    if (dup.length) bad.push('The same name was opened more than once, so a number was added: ' + dup.slice(0, 5).join(', ') + (dup.length > 5 ? ' and ' + (dup.length - 5) + ' more' : '') + '. Check that no person is present twice.');
+    $('files-err').hidden = !bad.length; $('files-err').textContent = bad.join(' ');
+    changed(); drawAll(); if (people) await openPeople(people);
+  }
+  function maps() { var m = {}, s = {}; P.forEach(function (p) { Object.keys(p.tracts).forEach(function (t) { Object.keys(p.tracts[t].mean).forEach(function (k) { if (G.SHAPES[k]) s[k] = 1; else m[k.replace(/_mean$/, '')] = 1; }); }); }); return Object.keys(m).concat(Object.keys(G.SHAPES).filter(function (k) { return s[k]; })); }
+  function tractList() { var o = [], n = {}; P.forEach(function (p) { Object.keys(p.tracts).forEach(function (t) { if (!n[t]) { n[t] = 1; o.push([t, p.tracts[t].name]); } }); }); return o; }
+  function reset() { P = []; HIST = {}; COLS = ['group', 'age', 'sex']; SIM = false; RES = null; SEL = null; TRIED = {}; OFF = {}; KIND = {}; F = {}; stop(); $('s-result').hidden = true; $('people-say').textContent = ''; $('files-err').hidden = true; $('run-err').hidden = true; $('run-say').textContent = ''; drawAll(); }
+  function simulate() {
+    reset(); SIM = true; var made = window.TractGroupCase.make(), files = window.TractGroupCase.files(made); P = G.readMeasures(files.batch);
+    P.forEach(function (p, i) { p.from = p.id; p.row = { group: made[i].group, age: String(made[i].age), sex: made[i].sex }; p.row[MOTION] = String(made[i].motion); }); changed(); drawAll();
+  }
+
+  /* ---------- 2. people ---------- */
+  var blank = function (x) { x = x == null ? '' : String(x).trim(); return /^(n\/?a|nan|null|-|\.)$/i.test(x) ? '' : x; };
+  async function openPeople(f) {
+    var t = G.parseTable(await f.text()), idc = t.head.findIndex(function (h) { return /^(participant_id|participant|id|subject|subject_id|scan|scan_id)$/i.test(h); }), seen = {}, twice = [], unknown = [], without; if (idc < 0) idc = 0;
+    var names = t.head.map(function (h, i) { return i === idc || !h ? null : h; }), found = 0;
+    if (t.head.length < 2 || !t.rows.length) { $('people-say').textContent = f.name + ' could not be read as a table with one row per person.'; return; }
+    var keep = COLS.indexOf(MOTION) < 0 && P.some(function (p) { return p.row[MOTION]; });
+    P.forEach(function (p) { p.old = p.row; p.row = {}; if (p.old[MOTION] && names.indexOf(MOTION) < 0) p.row[MOTION] = p.old[MOTION]; p.hit = false; });
+    t.rows.forEach(function (r) {
+      var k = G.idKey(r[idc] || ''); if (!k) return; if (seen[k]) return twice.push(r[idc]); seen[k] = 1;
+      var p = P.filter(function (q) { return G.idKey(q.id) === k; })[0]; if (!p) return unknown.push(r[idc]);
+      p.hit = true; found++; names.forEach(function (h, i) { if (h) { var v = blank(r[i]); if (t.separator === ';' && isFinite(G.number(v, true))) v = v.replace(',', '.'); p.row[h] = v; } });
+    });
+    if (!found) { P.forEach(function (p) { p.row = p.old; }); $('people-say').textContent = 'No name in the column "' + t.head[idc] + '" of ' + f.name + ' matches a person above (' + unknown.slice(0, 3).join(', ') + '). The table was not used.'; return; }
+    COLS = names.filter(function (h, i, a) { return h && a.indexOf(h) === i; }); if (keep && COLS.indexOf(MOTION) < 0 && P.some(function (p) { return p.row[MOTION]; })) { /* added by drawPeople */ }
+    without = P.filter(function (p) { return !p.hit; }); KIND = {}; F.group = null;
+    $('people-say').textContent = plural(found, 'person') + ' matched.' + (without.length ? ' Not in the table: ' + without.slice(0, 5).map(function (p) { return p.id; }).join(', ') + (without.length > 5 ? ' and ' + (without.length - 5) + ' more' : '') + '.' : '') + (unknown.length ? ' In the table but without measures: ' + unknown.slice(0, 5).join(', ') + (unknown.length > 5 ? ' and ' + (unknown.length - 5) + ' more' : '') + '.' : '') + (twice.length ? ' Listed twice, first row used: ' + twice.slice(0, 5).join(', ') + '.' : '');
+    changed(); drawAll();
+  }
+  function cols() { return COLS.concat(COLS.indexOf(MOTION) < 0 && P.some(function (p) { return p.row[MOTION]; }) ? [MOTION] : []); }
+  function drawPeople() {
+    var c = cols(); $('people').innerHTML = '<table><thead><tr><th scope="col">Name</th>' + c.map(function (h) { return '<th scope="col">' + esc(h === MOTION ? 'head motion (mm)' : h) + '</th>'; }).join('') + '<th scope="col" class="n">Tracts</th></tr></thead><tbody>' + P.map(function (p, i) {
+      return '<tr><th scope="row">' + esc(p.id) + '</th>' + c.map(function (h, k) { return '<td><input type="text" data-p="' + i + '" data-c="' + k + '" value="' + esc(p.row[h] == null ? '' : p.row[h]) + '" aria-label="' + esc((h === MOTION ? 'head motion' : h) + ' of ' + p.id) + '"></td>'; }).join('') + '<td class="n">' + Object.keys(p.tracts).length + '</td></tr>'; }).join('') + '</tbody></table>';
+  }
+
+  /* ---------- 3. the comparison ---------- */
+  function values(c) { var v = [], n = {}; P.forEach(function (p) { var x = blank(p.row[c]); if (x !== '' && !n[' ' + x]) { n[' ' + x] = 1; v.push(x); } }); return v.sort(function (a, b) { return isFinite(G.number(a)) && isFinite(G.number(b)) ? a - b : a < b ? -1 : 1; }); }
+  /* a number when at least 80% of the people with a value have a number there: one unreadable age leaves that person out, and does not turn age into categories */
+  function kindOf(c) { var v = P.map(function (p) { return blank(p.row[c]); }).filter(Boolean); return v.length && v.filter(function (x) { return isFinite(G.number(x)); }).length >= 0.8 * v.length ? 'number' : 'category'; }
+  /* how a column is used: as the visitor chose, else age and motion as numbers, and sex, site and scanner as categories even when written as 1, 2, 3 */
+  function used(c) {
+    if (KIND[c] != null) return KIND[c] === 'number' && kindOf(c) !== 'number' ? 'category' : KIND[c];
+    return values(c).length < 2 ? '' : /^(sex|gender|site|scanner)/i.test(c) ? 'category' : /^age|motion/i.test(c) ? kindOf(c) : '';
+  }
+  function select(id, text, options, value) { return '<label>' + esc(text) + '<select id="' + id + '">' + options.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === value ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>'; }
+  function drawTest() {
+    var c = cols(), ms = maps(), two = c.filter(function (x) { return values(x).length >= 2 && values(x).length <= 12; });
+    if (c.indexOf(F.group) < 0) F.group = two.filter(function (x) { return /^(group|diagnosis|dx|condition|arm)$/i.test(x); })[0] || c.filter(function (x) { return /^group$/i.test(x); })[0] || two[0] || c[0];
+    var v = values(F.group); if (v.indexOf(F.a) < 0) F.a = v.filter(function (x) { return x !== F.b && /^(controls?|hc|healthy.*|con|ctrl|cn|td|typical.*|unaffected|0|a|none)$/i.test(x); })[0] || v.filter(function (x) { return x !== F.b; })[0]; if (v.indexOf(F.b) < 0 || F.b === F.a) F.b = v.filter(function (x) { return x !== F.a; })[0];
+    if (ms.indexOf(F.measure) < 0) F.measure = ms[0]; F.perms = F.perms || '5000';
+    var count = function (x) { return x + ' (' + P.filter(function (p) { return blank(p.row[F.group]) === x; }).length + ')'; }, none = [['', 'Enter the groups above']];
+    $('fields').innerHTML = select('f-group', 'Column with the groups', c.map(function (x) { return [x, x]; }), F.group) + select('f-a', 'Reference group (A)', v.length ? v.map(function (x) { return [x, count(x)]; }) : none, F.a) + select('f-b', 'Compared group (B)', v.length > 1 ? v.map(function (x) { return [x, count(x)]; }) : none, F.b) + select('f-measure', 'Measure', ms.map(function (x) { return [x, label(x)]; }), F.measure) + select('f-perms', 'Permutations', [['1000', '1,000 (quick look)'], ['5000', '5,000 (standard)'], ['20000', '20,000 (finer p values)']], F.perms);
+    var cc = c.filter(function (x) { return x !== F.group; });
+    $('covs').innerHTML = cc.map(function (x, i) {
+      return select('cov-' + i, x === MOTION ? 'head motion (mm)' : x, [['', 'Not used']].concat(kindOf(x) === 'number' ? [['number', 'Used, as a number']] : [], [['category', 'Used, as categories']]), used(x));
+    }).join('') || '<p class="hint">No covariates in the table.</p>';
+    cc.forEach(function (x, i) { $('cov-' + i).addEventListener('change', function () { KIND[x] = this.value; changed(); }); });
+    ['group', 'a', 'b', 'measure', 'perms'].forEach(function (k) { $('f-' + k).addEventListener('change', function () { F[k] = this.value; if (k === 'group') { F.a = F.b = null; KIND[F.group] = null; } if (k === 'a' && F.a === F.b) F.b = null; if (k === 'b' && F.a === F.b) F.a = null; changed(); if (k === 'group' || k === 'a' || k === 'b') { drawTest(); $('f-' + k).focus(); } }); });
+    var tr = tractList(); $('picks').innerHTML = tr.map(function (t) { return '<label><input type="checkbox" data-t="' + esc(t[0]) + '"' + (OFF[t[0]] ? '' : ' checked') + '> ' + esc(t[1]) + '</label>'; }).join(''); whichSay();
+  }
+  function whichSay() { var t = tractList(), n = t.filter(function (x) { return !OFF[x[0]]; }).length; $('which-sum').textContent = 'Tracts tested: ' + (n === t.length ? 'all ' + n : n + ' of ' + t.length); }
+  function drawAll() {
+    var have = P.length > 0; $('s-people').hidden = $('s-test').hidden = $('clear').hidden = !have;
+    $('files-say').textContent = have ? (SIM ? 'Simulated study, drawn from formulas, not from scans: ' : '') + plural(P.length, 'person') + ', ' + plural(tractList().length, 'tract') + ', measures: ' + maps().map(short).join(', ') + '.' + (SIM ? ' Group B has lower FA along the whole left arcuate fasciculus and in one segment of the right corticospinal tract, and moves more. Nothing else differs.' : '') : '';
+    if (have) { drawPeople(); drawTest(); }
+  }
+  function changed() { if (RUN) RUN.changed = true; if (RES) $('stale').hidden = false; }
+  function stop() { if (RUN) RUN.off = true; RUN = null; $('stop').hidden = $('bar').hidden = true; $('run').disabled = false; }
+  function run() {
+    var people = P.map(function (p) { var r = {}; cols().forEach(function (c) { r[c] = blank(p.row[c]); }); return { id: p.id, tracts: p.tracts, settings: p.settings, row: r }; }), covs = cols().filter(function (c) { return c !== F.group && used(c); }).map(function (c) { return { name: c, kind: used(c) }; });
+    var on = tractList().map(function (t) { return t[0]; }).filter(function (t) { return !OFF[t]; }), o = { group: F.group, a: F.a, b: F.b, covariates: covs, measure: F.measure, permutations: +F.perms, seed: 1, tracts: on }, job;
+    stop(); $('run-err').hidden = true; $('run-say').textContent = '';
+    try { if (!F.a || !F.b) throw new Error('Two groups are needed. Enter a group for each person, or open a people table.'); if (!on.length) throw new Error('No tract is selected.'); job = G.compare(people, o); } catch (e) { $('run-err').hidden = false; $('run-err').textContent = e.message; return; }
+    var me = RUN = { off: false }, ch = new MessageChannel(), t0 = Date.now(); $('run').disabled = true; $('stop').hidden = $('bar').hidden = false; $('bar').value = 0; $('run-say').textContent = 'Computing';
+    ch.port1.onmessage = function () {
+      if (me.off) return; var s = job.step(30); $('bar').value = s; if (s < 1) return ch.port2.postMessage(0);
+      var key = JSON.stringify([o.group, o.a, o.b, o.covariates, o.measure, on.join()]); TRIED[key] = 1; RES = job.result(); RES.seconds = (Date.now() - t0) / 1000; RES.tried = Object.keys(TRIED).length; RES.simulated = SIM; RES.chosen = on.length < tractList().length ? on : null; RES.people = people;
+      stop(); $('run-say').textContent = 'Done in ' + Math.max(0.1, RES.seconds).toFixed(1) + ' s.'; SEL = null; show(); $('stale').hidden = !me.changed; $('h-result').focus({ preventScroll: true }); $('s-result').scrollIntoView({ block: 'start' });
+    }; ch.port2.postMessage(0);
+  }
+
+  /* ---------- 4. the result ---------- */
+  function warnings(r) {
+    var w = [], cn = function (c) { return c === MOTION ? 'head motion' : c; };
+    if (r.left.length) w.push(plural(r.left.length, 'person') + ' not included: ' + r.left.slice(0, 6).map(function (x) { return x.id + ' (' + x.why.replace(MOTION, 'head motion') + ')'; }).join(', ') + (r.left.length > 6 ? ' and ' + (r.left.length - 6) + ' more' : '') + '.');
+    r.balance.forEach(function (b) { if (Math.abs(b.smd) > 0.5) w.push('The groups differ in ' + cn(b.name) + (b.kind === 'number' ? ' (mean ' + +b.a.mean.toPrecision(3) + ' in ' + r.a + ', ' + +b.b.mean.toPrecision(3) + ' in ' + r.b + ')' : '') + '. The adjustment removes this only as far as the effect is linear and equal in both groups. Groups matched for ' + cn(b.name) + ' give a clearer answer.'); });
+    if (r.vif > 5) w.push('The covariates predict group membership closely (variance inflation ' + r.vif.toFixed(1) + '), so the group difference is estimated poorly.');
+    if (!r.covariatesChosen.some(function (c) { return /motion|movement|displacement|framewise|(^|_)(fd|rms|rel_?rms)(_|$)/i.test(c.name); })) w.push('Head motion is not a covariate. Motion lowers FA, and groups that move differently can appear to differ in white matter (Yendiki et al., 2014).');
+    r.covariatesChosen.forEach(function (c) { if (c.kind !== 'category') return; var k = r.covariates.filter(function (x) { return x.indexOf(c.name + ' = ') === 0; }).length + 1; if (k > 8 || k > (r.nA + r.nB) / 5) w.push(cn(c.name).charAt(0).toUpperCase() + cn(c.name).slice(1) + ' is used as ' + k + ' categories, which leaves little information for the comparison (' + r.df + ' degrees of freedom).'); });
+    if (r.unknownSettings && !r.simulated) w.push('Processing settings are not known for ' + plural(r.unknownSettings, 'person') + ', so equal processing could not be checked. Open the .zip files of "Save measures", or batch_history.json with measures.csv.');
+    if (r.twins.length) w.push('Identical measures, so probably the same table twice: ' + r.twins.slice(0, 5).map(function (x) { return x.join(' and '); }).join('; ') + '.');
+    r.settings.forEach(function (s) { w.push('The scans were not all processed in the same way. ' + s.name.charAt(0).toUpperCase() + s.name.slice(1) + ': ' + s.values.slice(0, 4).map(function (v) { return v[0] + ' (' + plural(v[1], 'person') + ')'; }).join(', ') + '.'); });
+    var uneven = r.tracts.filter(function (t) { return t.pTraced < 0.05; }); if (uneven.length) w.push('Traced more often in one group than in the other: ' + uneven.map(function (t) { return t.name + ' (' + t.nA + ' of ' + r.nA + ', ' + t.nB + ' of ' + r.nB + ')'; }).join('; ') + '. The people in whom a tract was not traced are absent from its comparison, which can bias it.');
+    if (r.unusual.length) w.push('Unusual values (more than 3 standard deviations from the model) in many tracts: ' + r.unusual.map(function (u) { return u.id + ' (' + u.tracts + ' of ' + u.of + ')'; }).join(', ') + '. Check these scans.');
+    var sub = {}, rep = {}; r.used.forEach(function (id) { var m = /^sub-[^_ ]+/.exec(id); if (m) { if (sub[m[0]]) rep[m[0]] = 1; sub[m[0]] = 1; } }); if (Object.keys(rep).length) w.push('More than one scan of the same person appears to be included (' + Object.keys(rep).slice(0, 5).join(', ') + '). This comparison needs one scan per person.');
+    if (r.constant.length) w.push('The same in everyone, so not used: ' + r.constant.map(cn).join(', ') + '.');
+    if (r.tried > 1) w.push(r.tried + ' different comparisons have been run since the data were opened. The correction covers the tracts within one comparison, not the number of comparisons. Report all of them.');
+    return w;
+  }
+  function show() {
+    var r = RES, m = r.measure, t = r.tracts.filter(function (x) { return x.tested; }).sort(function (a, b) { return a.mean.p - b.mean.p; }), hit = t.filter(function (x) { return x.mean.pFwe < r.alpha; }), along = t.filter(function (x) { return x.profile && x.profile.runs.length; }), out = r.tracts.filter(function (x) { return !x.tested; }), w = warnings(r);
+    $('s-result').hidden = false; $('stale').hidden = true; var L = function (x) { return x.name.charAt(0).toLowerCase() + x.name.slice(1); };
+    $('answer').textContent = (r.simulated ? 'Simulated data. ' : '') + r.nB + ' people in ' + r.b + ' were compared with ' + r.nA + ' in ' + r.a + (r.covariatesChosen.length ? ', adjusted for ' + r.covariatesChosen.map(function (c) { return (c.name === MOTION ? 'head motion' : c.name) + (c.kind === 'category' && !/^(sex|gender)$/i.test(c.name) ? ' (as categories)' : ''); }).join(', ') : ', without covariates') + '. ' +
+      (hit.length ? 'Mean ' + short(m) + ' differed in ' + hit.length + ' of ' + r.tested + ' tracts after correction: ' + hit.slice(0, 6).map(function (x) { return L(x) + ' (' + (x.mean.diff < 0 ? 'lower' : 'higher') + ' in ' + r.b + ')'; }).join(', ') + (hit.length > 6 ? ' and ' + (hit.length - 6) + ' more' : '') + '.' : 'No difference in mean ' + short(m) + ' was detected in the ' + r.tested + ' tracts tested after correction.') +
+      (r.points ? ' ' + (along.length ? 'Along the tracts, a local difference was detected in ' + along.length + ': ' + along.slice(0, 6).map(L).join(', ') + (along.length > 6 ? ' and ' + (along.length - 6) + ' more' : '') + '.' : 'No local difference along the tracts was detected.') : '');
+    $('checks').hidden = !w.length; $('checks').innerHTML = '<b>Points to consider</b><ul>' + w.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
+    $('reach').textContent = 'With these numbers of people, a single tract has an 80% chance of showing a true difference of ' + r.detect.one.toFixed(2) + ' residual standard deviations, given how far the covariates overlap with the group. With correction for ' + plural(r.tested, 'tract') + ', the difference has to be about ' + r.detect.all.toFixed(2) + ' standard deviations. Smaller differences would often be overlooked.';
+    var big = Math.max.apply(null, t.map(function (x) { return Math.max(Math.abs(x.mean.low / x.mean.sd), Math.abs(x.mean.high / x.mean.sd)); }).filter(isFinite).concat([1])) * 1.05, W = 150, X = function (v) { return (W / 2 + v / big * (W / 2 - 4)).toFixed(1); }, u = unit(m) ? ' (' + unit(m) + ')' : '';
+    $('tracts').innerHTML = '<table><thead><tr><th scope="col">Tract</th><th scope="col" class="n">People, A and B</th><th scope="col" class="n">Mean A</th><th scope="col" class="n">Mean B</th><th scope="col" class="n">B minus A, 95% interval' + esc(u) + '</th><th scope="col">In standard deviations</th><th scope="col" class="n">Effect size</th><th scope="col" class="n">p, corrected</th><th scope="col" class="n">FDR</th>' + (r.points ? '<th scope="col">Along the tract</th>' : '') + '</tr></thead><tbody>' + t.map(function (x) {
+      var c = x.mean, s = c.pFwe < r.alpha, lo = X(c.low / c.sd), hi = X(c.high / c.sd);
+      return '<tr data-t="' + esc(x.code) + '"><th scope="row"><button type="button" aria-pressed="false">' + esc(x.name) + '</button></th><td class="n">' + x.nA + ' / ' + x.nB + '</td><td class="n">' + num(c.meanA, m) + '</td><td class="n">' + num(c.meanB, m) + '</td><td class="n">' + num(c.diff, m, true) + ' [' + num(c.low, m, true) + ', ' + num(c.high, m, true) + ']</td><td><svg width="' + W + '" height="16" aria-hidden="true"><line x1="' + W / 2 + '" x2="' + W / 2 + '" y1="0" y2="16" stroke="var(--line-2)"/><line x1="' + lo + '" x2="' + hi + '" y1="8" y2="8" stroke="var(--' + (s ? 'accent' : 'muted') + ')" stroke-width="2"/><circle cx="' + X(c.d) + '" cy="8" r="4" fill="var(--' + (s ? 'accent' : 'muted') + ')"/></svg></td><td class="n">' + dz(c.d) + '</td><td class="n' + (s ? ' yes sig' : '') + '">' + pv(c.pFwe) + '</td><td class="n">' + pv(c.q) + '</td>' + (r.points ? '<td>' + (x.profile ? x.profile.runs.length ? 'points ' + x.profile.runs.map(function (k) { return k.from === k.to ? k.from : k.from + '–' + k.to; }).join(', ') : 'none' : 'not tested') + '</td>' : '') + '</tr>'; }).join('') + '</tbody></table>';
+    var why = {}; out.forEach(function (x) { (why[x.why] = why[x.why] || []).push(x.name); });
+    $('table-note').textContent = 'Sorted by p value. A is ' + r.a + ', B is ' + r.b + '. Means are adjusted for the covariates. Effect size: the difference divided by the residual standard deviation. "p, corrected" is the family-wise error: the chance of a difference this large in any tract when no tract differs. FDR: the expected share of false findings if this tract and all above it are reported.' + (r.points ? ' "Along the tract" lists points (1 to 100) with corrected p below 0.05, corrected for ' + r.points.toLocaleString('en') + ' points.' : '') + (out.length ? ' Not tested: ' + Object.keys(why).map(function (k) { return why[k].join(', ') + ' (' + k + ')'; }).join('; ') + '.' : '');
+    $('methods').textContent = methods(r); pick((t.filter(function (x) { return x.profile && x.profile.runs.length; })[0] || t[0]).code);
+  }
+  function pick(code) {
+    var x = RES.tracts.filter(function (t) { return t.code === code; })[0]; SEL = x; $('tracts').querySelectorAll('tr[data-t]').forEach(function (e) { var on = e.dataset.t === code; e.classList.toggle('on', on); e.querySelector('button').setAttribute('aria-pressed', on); });
+    var has = !!x.profile; $('chart-title').textContent = x.name + (has ? ': ' + short(RES.measure) + ' along the tract' : ''); $('legend').hidden = !has; $('save-fig').hidden = !has;
+    if (!has) { $('chart').innerHTML = ''; $('chart-say').textContent = RES.points ? 'No comparison along this tract: ' + (x.profileWhy || 'no profile in the tables') + '.' : 'This measure has one value per tract, so there is no profile.'; return; }
+    $('legend').innerHTML = [['a', RES.a], ['b', RES.b]].map(function (g) { return '<span><i style="background:var(--g-' + g[0] + ')"></i>' + esc(g[1]) + ', mean and 95% interval</span>'; }).join('') + '<span><i style="background:var(--accent)"></i>corrected p below 0.05</span>';
+    var rn = x.profile.runs; $('chart-say').textContent = 'Top: the measured values of each group, not adjusted. Bottom: the difference (B minus A), adjusted for the covariates, with its 95% interval at each point. ' + (rn.length ? 'Differences: ' + rn.map(function (k) { return 'points ' + k.from + ' to ' + k.to + ', ' + (k.sign < 0 ? 'lower' : 'higher') + ' in ' + RES.b + ' (smallest corrected p ' + pv(k.p) + ', at point ' + k.peak + ')'; }).join('; ') + '.' : 'No point differs after correction.');
+    drawChart();
+  }
+  function nice(lo, hi, n) { var s = Math.pow(10, Math.floor(Math.log10((hi - lo) / n))), k = [1, 2, 5, 10].filter(function (q) { return (hi - lo) / (q * s) <= n; })[0] * s, out = []; for (var v = Math.ceil(lo / k) * k; v <= hi + 1e-12; v += k) out.push(Math.abs(v) < k * 1e-6 ? 0 : v); return { at: out, dp: Math.max(0, -Math.floor(Math.log10(k) + 1e-9)) }; }
+  function stats(x) {                                        /* each group's own mean and 95% interval at every point */
+    return [0, 1].map(function (g) { return Array.from({ length: G.NODES }, function (q, i) { var v = []; x.profile.values.forEach(function (p, k) { if (p && RES.g[k] === g && isFinite(p[i])) v.push(p[i]); }); if (v.length < 2) return null; var s = G.moments(v), h = G.tQuantile(0.05, s.n - 1) * s.sd / Math.sqrt(s.n); return { m: s.mean, lo: s.mean - h, hi: s.mean + h }; }); });
+  }
+  function figure(x, w, standalone) {
+    var m = RES.measure, k = scale(m), L = 58, R = 12, T1 = 14, H1 = 190, T2 = T1 + H1 + 34, H2 = 130, H = T2 + H2 + 46, S = stats(x), pts = x.profile.points, sx = function (i) { return L + (w - L - R) * i / (G.NODES - 1); }, out = '', c = standalone ? { text: '#16202a', muted: '#5b6978', line: '#d3d9e0', zero: '#aeb9c5', a: '#2a78d6', b: '#c9540f', acc: '#a86400', bg: '#ffffff' } : { text: 'var(--text)', muted: 'var(--muted)', line: 'var(--line)', zero: 'var(--line-2)', a: 'var(--g-a)', b: 'var(--g-b)', acc: 'var(--accent)', bg: 'var(--panel)' };
+    var ext = function (list, zero) { var lo = zero ? 0 : Infinity, hi = zero ? 0 : -Infinity; list.forEach(function (p) { if (p) { lo = Math.min(lo, p.lo * k); hi = Math.max(hi, p.hi * k); } }); var d = (hi - lo || 1) * 0.06; return [lo - d, hi + d]; }, D = pts.map(function (p) { return p && { m: p.diff, lo: p.low, hi: p.high }; });
+    var e1 = ext(S[0].concat(S[1])), e2 = ext(D, true), y1 = function (v) { return T1 + H1 * (e1[1] - v * k) / (e1[1] - e1[0]); }, y2 = function (v) { return T2 + H2 * (e2[1] - v * k) / (e2[1] - e2[0]); };
+    var txt = function (a, b, s, an, col, more) { return '<text x="' + a + '" y="' + b + '" text-anchor="' + (an || 'start') + '" fill="' + (col || c.muted) + '" font-size="12"' + (more || '') + '>' + esc(s) + '</text>'; };
+    var grid = function (e, y, dp0) { var n = nice(e[0], e[1], 5); return n.at.map(function (v) { var yy = y(v / k).toFixed(1); return '<line x1="' + L + '" x2="' + (w - R) + '" y1="' + yy + '" y2="' + yy + '" stroke="' + (v === 0 && dp0 ? c.zero : c.line) + '"/>' + txt(L - 6, +yy + 4, (v < 0 ? '−' : '') + Math.abs(v).toFixed(n.dp), 'end'); }).join(''); };
+    var path = function (list, y, f) { var d = '', pen = false; list.forEach(function (p, i) { if (!p) { pen = false; return; } d += (pen ? 'L' : 'M') + sx(i).toFixed(1) + ' ' + y(p[f]).toFixed(1); pen = true; }); return d; }, band = function (list, y, col) { var up = [], dn = []; list.forEach(function (p, i) { if (p) { up.push(sx(i).toFixed(1) + ' ' + y(p.hi).toFixed(1)); dn.unshift(sx(i).toFixed(1) + ' ' + y(p.lo).toFixed(1)); } }); return '<path d="M' + up.concat(dn).join('L') + 'Z" fill="' + col + '" fill-opacity=".18"/>'; };
+    x.profile.runs.forEach(function (q) { var a = sx(Math.max(0, q.from - 1.5)), b = sx(Math.min(G.NODES - 1, q.to - 0.5)); out += '<rect x="' + a.toFixed(1) + '" y="' + T2 + '" width="' + Math.max(2, b - a).toFixed(1) + '" height="' + H2 + '" fill="' + c.acc + '" fill-opacity=".16"/><rect x="' + a.toFixed(1) + '" y="' + (T2 + H2 - 4) + '" width="' + Math.max(2, b - a).toFixed(1) + '" height="4" fill="' + c.acc + '"/>'; });
+    out = grid(e1, y1) + grid(e2, y2, true) + out + band(S[0], y1, c.a) + band(S[1], y1, c.b) + '<path d="' + path(S[0], y1, 'm') + '" fill="none" stroke="' + c.a + '" stroke-width="2"/><path d="' + path(S[1], y1, 'm') + '" fill="none" stroke="' + c.b + '" stroke-width="2"/>' + band(D, y2, c.muted) + '<path d="' + path(D, y2, 'm') + '" fill="none" stroke="' + c.text + '" stroke-width="2"/>';
+    var u = unit(m) ? ', ' + unit(m) : ''; out += txt(L, T1 - 3, short(m) + u, '', c.text) + txt(L, T2 - 7, 'Difference, B minus A' + u, '', c.text); [1, 20, 40, 60, 80, 100].forEach(function (i) { out += txt(sx(i - 1).toFixed(1), T2 + H2 + 16, i, i === 1 ? 'start' : i === 100 ? 'end' : 'middle'); });
+    out += txt(L, H - 8, x.profile.from, 'start', c.text) + txt(w - R, H - 8, x.profile.to, 'end', c.text) + (w > 480 ? txt((L + w - R) / 2, H - 8, 'point along the tract', 'middle') : '');
+    if (standalone) out += '<g transform="translate(0,' + H + ')">' + txt(L, 14, x.name + '. ' + (RES.simulated ? 'Simulated data.' : ''), '', c.text) + [['a', RES.a], ['b', RES.b]].map(function (g, i) { return '<rect x="' + (L + i * 200) + '" y="26" width="16" height="3" fill="' + c[g[0]] + '"/>' + txt(L + 22 + i * 200, 32, g[1] + ', mean and 95% interval'); }).join('') + '<rect x="' + (L + 400) + '" y="26" width="16" height="3" fill="' + c.acc + '"/>' + txt(L + 422, 32, 'corrected p below 0.05') + txt(L, 50, DISCLAIMER) + '</g>';
+    var full = H + (standalone ? 60 : 0); return { S: S, D: D, sx: sx, L: L, R: R, top: T1, bottom: T2 + H2, svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + full + '" width="' + w + '" height="' + full + '" role="img" aria-label="' + esc(x.name + ': profile of each group and their difference; described in the text below') + '"' + (standalone ? ' font-family="sans-serif"><rect width="' + w + '" height="' + full + '" fill="' + c.bg + '"/>' : '>') + out + (standalone ? '' : '<line id="cross" y1="' + T1 + '" y2="' + (T2 + H2) + '" stroke="' + c.muted + '" visibility="hidden"/>') + '</svg>' };
+  }
+  function drawChart() {
+    if (!SEL || !SEL.profile || $('s-result').hidden) return; var box = $('chart'), w = Math.max(300, Math.round(box.clientWidth)), g = figure(SEL, w), m = RES.measure; box.innerHTML = g.svg + '<div id="tip" hidden></div>';
+    var svg = box.firstChild, tip = $('tip'), cross = $('cross'), pts = SEL.profile.points;
+    svg.addEventListener('pointermove', function (e) {
+      var r = svg.getBoundingClientRect(), i = Math.max(0, Math.min(G.NODES - 1, Math.round(((e.clientX - r.left) * w / r.width - g.L) / (w - g.L - g.R) * (G.NODES - 1)))), a = g.S[0][i], b = g.S[1][i], p = pts[i]; if (!a || !b || !p) return;
+      cross.setAttribute('x1', g.sx(i)); cross.setAttribute('x2', g.sx(i)); cross.setAttribute('visibility', 'visible'); tip.hidden = false;
+      tip.innerHTML = '<b>Point ' + (i + 1) + '</b><br>' + esc(RES.a) + ' ' + num(a.m, m) + '<br>' + esc(RES.b) + ' ' + num(b.m, m) + '<br>Difference ' + num(p.diff, m, true) + '<br>p, corrected ' + pv(p.pFwe); var x = g.sx(i) * r.width / w; tip.style.left = Math.max(0, x + tip.offsetWidth + 14 > r.width ? x - tip.offsetWidth - 10 : x + 10) + 'px'; tip.style.top = '20px';
+    });
+    svg.addEventListener('pointerleave', function () { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); });
+  }
+  function methods(r) {
+    var cn = r.covariatesChosen.map(function (c) { return c.name === MOTION ? 'head motion (mean displacement between consecutive volumes, linear)' : c.name + (c.kind === 'category' ? ' (categorical)' : ' (linear)'); });
+    return (r.simulated ? 'Simulated data. ' : '') + 'Group comparison in Tract Explorer (TractGroups ' + r.version + '). ' + label(r.measure) + ' was compared between ' + r.a + ' (n = ' + r.nA + ') and ' + r.b + ' (n = ' + r.nB + ') with a linear model for each tract' + (cn.length ? ', with ' + cn.join(', ') + ' as covariate' + (cn.length > 1 ? 's' : '') : ', without covariates') + '. ' +
+      plural(r.tested, 'tract') + (r.chosen ? ', selected by the user,' : '') + ' traced in at least half of each group ' + (r.tested === 1 ? 'was' : 'were') + ' tested' + (r.points ? ', on the mean over the tract and at 100 points along it (' + r.points.toLocaleString('en') + ' points; tract profiles after Yeatman et al., 2012)' : '') + '. People in whom a tract was not traced were left out of that tract only. ' +
+      'P values are two-sided and come from ' + (r.every ? 'all ' + r.permutations.toLocaleString('en') + ' possible regroupings' : r.permutations.toLocaleString('en') + ' permutations (seed ' + r.seed + ')') + ' of the residuals of the model without the group (Freedman and Lane, 1983; Winkler et al., 2014). They were corrected for family-wise error with the largest statistic across tracts' + (r.points ? ', and separately across all points of all tracts' : '') + ' (Westfall and Young, 1993; Nichols and Holmes, 2002), after conversion of t values to a common scale (Wallace, 1959). The false discovery rate was computed from the parametric p values (Benjamini and Hochberg, 1995). ' +
+      'Effect sizes are adjusted mean differences divided by the residual standard deviation. ' + (r.tried > 1 ? r.tried + ' different comparisons were run on these data. ' : '') + DISCLAIMER;
+  }
+  function csv(rows) { return '\uFEFF' + rows.map(function (r) { return r.map(function (v) { return typeof v === 'number' ? isFinite(v) ? String(+v.toPrecision(8)) : '' : v == null ? '' : '"' + String(v).replace(/"/g, '""') + '"'; }).join(','); }).join('\n') + '\n'; }
+  function resultFiles(r) {
+    var head = ['n_A', 'n_B', 'mean_A_adjusted', 'mean_B_adjusted', 'difference_B_minus_A', 'ci95_low', 'ci95_high', 'effect_size', 't', 'df', 'p_parametric', 'p_permutation', 'p_familywise'], row = function (c, a, b) { return c ? [a, b, c.meanA, c.meanB, c.diff, c.low, c.high, c.d, c.t, c.df, c.p, c.pPerm, c.pFwe] : head.map(function () { return ''; }); };
+    var t = [['tract', 'name'].concat(head, ['q_fdr', 'p_traced', 'note'])].concat(r.tracts.map(function (x) { return [x.code, x.name].concat(x.tested ? row(x.mean, x.nA, x.nB) : [x.nA, x.nB].concat(head.slice(2).map(function () { return ''; })), [x.tested ? x.mean.q : '', x.pTraced, x.why]); })), p = [['tract', 'name', 'point', 'profile_from', 'profile_to'].concat(head)];
+    r.tracts.forEach(function (x) { if (x.tested && x.profile) x.profile.points.forEach(function (c, i) { var a = 0, b = 0; x.profile.values.forEach(function (v, k) { if (v && isFinite(v[i])) { if (r.g[k]) b++; else a++; } }); p.push([x.code, x.name, i + 1, x.profile.from, x.profile.to].concat(row(c, a, b))); }); });
+    var c = r.people.length ? Object.keys(r.people[0].row) : [], who = [['id', 'used'].concat(c)].concat(r.people.map(function (q) { return [q.id, r.used.indexOf(q.id) >= 0 ? 'yes' : 'no'].concat(c.map(function (k) { return q.row[k]; })); }));
+    var files = [{ name: 'tract_means.csv', data: csv(t) }, { name: 'people.csv', data: csv(who) }, { name: 'methods.txt', data: methods(r) + '\n\nPoints to consider\n' + warnings(r).map(function (x) { return '- ' + x; }).join('\n') + '\n' },
+      { name: 'settings.json', data: JSON.stringify({ software: 'Tract Explorer (TractGroups ' + r.version + ')', made: new Date().toISOString(), simulated: r.simulated, measure: r.measure, unit: UNIT[r.measure] ? 'mm2/s' : unit(r.measure) || 'dimensionless', groupColumn: r.group, A: r.a, B: r.b, covariates: r.covariatesChosen, permutations: r.permutations, everyRegrouping: r.every, seed: r.seed, alpha: r.alpha, tractsChosen: r.chosen, comparisonsRun: r.tried, varianceInflationOfGroup: r.vif, detectable: r.detect, processingDifferences: r.settings, leftOut: r.left }, null, 1) + '\n' }];
+    if (p.length > 1) files.splice(1, 0, { name: 'along_tracts.csv', data: csv(p) }); return files;
+  }
+
+  /* ---------- wiring ---------- */
+  var say = function (t) { $('save-say').textContent = t; };
+  $('open').onclick = function () { $('pick').click(); }; $('pick').onchange = function () { var l = Array.from(this.files); this.value = ''; if (l.length) openFiles(l); };
+  $('open-people').onclick = function () { $('pick-people').click(); }; $('pick-people').onchange = function () { var f = this.files[0]; this.value = ''; if (f) openPeople(f); };
+  $('save-people').onclick = function () { var c = cols(); offer(new Blob([csv([['id'].concat(c)].concat(P.map(function (p) { return [p.id].concat(c.map(function (k) { return p.row[k] || ''; })); })))], { type: 'text/csv' }), 'people.csv', function (t) { $('people-say').textContent = t; }); };
+  $('example').onclick = simulate; $('clear').onclick = reset; $('run').onclick = run; $('stop').onclick = function () { stop(); $('run-say').textContent = 'Stopped.'; };
+  $('people').addEventListener('change', function (e) { var d = e.target.dataset; if (d.p == null) return; P[+d.p].row[cols()[+d.c]] = e.target.value.trim(); changed(); drawTest(); });
+  $('picks').addEventListener('change', function (e) { OFF[e.target.dataset.t] = !e.target.checked; whichSay(); changed(); });
+  $('all-on').onclick = function () { OFF = {}; changed(); drawTest(); }; $('all-off').onclick = function () { tractList().forEach(function (t) { OFF[t[0]] = true; }); changed(); drawTest(); };
+  $('tracts').addEventListener('click', function (e) { var r = e.target.closest('tr[data-t]'); if (r) pick(r.dataset.t); });
+  $('save').onclick = function () { offer(zip(resultFiles(RES)), 'group_comparison_' + RES.measure + '.zip', say); }; $('save-fig').onclick = function () { offer(new Blob([figure(SEL, 820, true).svg], { type: 'image/svg+xml' }), 'group_comparison_' + RES.measure + '_' + SEL.code.replace(/[^\w-]+/g, '_') + '.svg', say); };
+  $('copy').onclick = function () { navigator.clipboard.writeText(methods(RES)).then(function () { say('Copied.'); }, function () { say('Copying was refused by the browser. Select the text under "Methods text".'); }); };
+  var theme = function () { var l = document.documentElement.getAttribute('data-theme') === 'light', b = $('theme'); b.setAttribute('aria-pressed', l); b.textContent = l ? '☾' : '☀'; b.title = l ? 'Dark mode' : 'Light mode'; b.setAttribute('aria-label', b.title); }; theme();
+  $('theme').onclick = function () { var l = document.documentElement.getAttribute('data-theme') !== 'light'; if (l) document.documentElement.setAttribute('data-theme', 'light'); else document.documentElement.removeAttribute('data-theme'); try { localStorage.setItem('tract-explorer.theme', l ? 'light' : 'dark'); } catch (e) { /* not kept */ } theme(); };
+  addEventListener('dragover', function (e) { e.preventDefault(); $('s-files').classList.add('over'); }); addEventListener('dragleave', function () { $('s-files').classList.remove('over'); });
+  addEventListener('drop', function (e) { e.preventDefault(); $('s-files').classList.remove('over'); var l = Array.from(e.dataTransfer.files); if (l.length) openFiles(l); });
+  var wide = 0; addEventListener('resize', function () { var w = $('chart').clientWidth; if (w !== wide) { wide = w; drawChart(); } });
+  window.__groups = { get result() { return RES; }, get people() { return P; }, files: resultFiles, unzip: unzip, ready: true };
+})();
+</script>
+</body>
+</html>

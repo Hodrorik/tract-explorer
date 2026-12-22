@@ -751,6 +751,7 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
         <button class="tab" role="tab" id="tab-scan" aria-selected="false" aria-controls="pane-scan" type="button" hidden>Scan</button>
         <button class="tab" role="tab" id="tab-quiz" aria-selected="false" aria-controls="pane-quiz" type="button">Quiz</button>
       </div>
+      <a class="tab" id="tab-groups" href="groups.html" title="Compares tract measures between two groups of people (opens its own page)" hidden>Group comparison</a>
       <a class="tab" id="tab-head" href="head.html" title="The layered head: scalp, skull, meninges, cerebrospinal fluid, vessels and cortical layers (opens its own page)" hidden>Head layers</a>
       <button class="mini foldbtn" id="fold-r" type="button" aria-expanded="true" aria-controls="details" aria-label="Collapse the Details panel" title="Collapse the Details panel">›</button>
     </div>
@@ -12452,6 +12453,7 @@ function panes() {
     t.hidden = !on; t.setAttribute('aria-selected', k === cur); t.tabIndex = k === cur ? 0 : -1;
     p.hidden = three && k === 'tracts' ? false : k !== cur;
   });
+  $('tab-groups').hidden = ROOM === 'learn' || PHONE.matches;   /* the group comparison (groups.html): reads the Tractographer's saved measures, on its own page; not offered in a phone's short sheet */
   $('tab-head').hidden = ROOM !== 'learn' || (PHONE.matches && cur === 'quiz');   /* the layered head (head.html): a subsection of the Learning Lab, on its own page; on a phone the quiz needs the sheet's every line */
   $('tabs').hidden = three ? false : !any;
   var none = !QUIZ_OK; $('pane-quiz').classList.toggle('noquiz', none); $('quiz-none').hidden = !none; $('quiz-none').textContent = QUIZ_WORDS.none(EMBED && EMBED.bundles ? EMBED.bundles.length : 87, three);
