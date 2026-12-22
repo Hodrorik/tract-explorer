@@ -252,6 +252,14 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
 .rg-row .rg-name { grid-area: 2 / 2 / 3 / 6; font-size: 12.5px; color: var(--soft); overflow-wrap: anywhere; }   /* a region found by name: its name where a ball has its size */
 #rg-q { scroll-margin-top: 64px; }   /* brought into view below the tract search, which stays at the top of the panel */
 #rg-opts { max-height: 260px; overflow-y: auto; margin-top: 6px; }   /* the regions that match, under the box, grouped by network or area */
+.rg-row .rg-name:not(:last-child):has(+ .rg-m) { grid-area: 2 / 2 / 3 / 6; }
+.rg-row label.rg-m { grid-area: 3 / 2; } .rg-row input.rg-m[type="range"] { grid-area: 3 / 3; } .rg-row output.rg-m { grid-area: 3 / 4; }   /* a region from a file: its name, then its margin */
+.own-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 3px 6px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); font-size: 12.5px; }
+.own-row b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .own-row button { grid-area: 1 / 3; } .own-row select { grid-area: 1 / 2; background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 3px 4px; font-size: 12.5px; }
+.own-row small { grid-column: 1 / -1; color: var(--muted); } .own-row .own-bad { color: var(--accent); }
+.own-view canvas { display: block; width: 100%; aspect-ratio: 3 / 1; border-radius: 6px; background: #000; } .own-view input { width: 100%; } .own-view label { display: block; margin-top: 6px; font-size: 12.5px; }
+.own-key { display: inline-block; width: 12px; height: 2px !important; border-radius: 0 !important; background: var(--accent); vertical-align: middle; } .own-key.auto { background: #4aa3ff; } #sv-atlas-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+#sv-model-box { display: grid; gap: 6px; padding: 8px 0; } #sv-model-box small { display: block; color: var(--muted); font-size: 12.5px; } #sv-model-box .check { align-items: start; }
 #rg-opts .label { padding: 8px 8px 3px; }
 #rg-opts .hint { padding: 0 8px; }
 .pairs .mini { align-self: flex-start; margin-top: 3px; }
@@ -325,7 +333,7 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
 #tab-head { flex: none; padding: 2px 12px 6px; font-weight: 600; font-size: 12.5px; color: var(--accent); text-align: left; }   /* the Head layers link: one short line under the tabs, a link to another page, not a tab */
 #tab-head::after { content: " →"; }   /* the tabs sit in the Details panel's markup; in the rail they come right after the head */
 #sv-msg { margin: 0; } #sv-msg:empty { display: none; }
-#g-save { gap: 6px; --gap: 6px; } #g-save .row { gap: 6px 8px; }   /* the Save group has up to eight buttons and a menu in the 250 px bar */
+#g-save { gap: 6px; --gap: 6px; } #g-save .row { gap: 6px 8px; }   /* the Save group has up to nine buttons and a menu in the 250 px bar */
 #note details { font-size: 12.5px; } #note details summary { cursor: pointer; color: var(--text); } #note details span { display: block; margin-top: 4px; } #note details i { font-style: normal; color: var(--text); }
 #maker .mk-bar { height: 6px; border-radius: 3px; background: var(--panel-2); overflow: hidden; }
 #maker .mk-bar i { display: block; height: 100%; width: 0; background: var(--accent); }
@@ -694,7 +702,9 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
       </div>
       <div class="group" id="g-save" hidden>
         <div class="label">Save</div>
-        <div class="row"><button class="mini" id="sv-tracts" type="button" hidden>Save tracts</button><button class="mini" id="sv-measures" type="button" hidden>Save measures</button><button class="mini" id="sv-conn" type="button" hidden>Save connections</button><button class="mini" id="sv-scan" type="button" hidden>Save the aligned scan</button><button class="mini" id="sv-maps" type="button" hidden>Save maps</button></div>
+        <div class="row"><button class="mini" id="sv-tracts" type="button" hidden>Save tracts</button><button class="mini" id="sv-measures" type="button" hidden>Save measures</button><button class="mini" id="sv-conn" type="button" hidden>Save connections</button><button class="mini" id="sv-model" type="button" aria-expanded="false" aria-controls="sv-model-box" hidden>Save fibre model</button><button class="mini" id="sv-scan" type="button" hidden>Save the aligned scan</button><button class="mini" id="sv-maps" type="button" hidden>Save maps</button></div>
+        <div id="sv-atlas-row" class="sl-show" hidden><label for="sv-atlas">Regions for connections</label><select id="sv-atlas"></select></div>
+        <div id="sv-model-box" hidden></div>
         <div class="row"><button class="mini" id="sv-link" type="button" title="Copies a link to this view. It holds the view only, never a scan or files.">Copy link</button><button class="mini" id="sv-scene" type="button" title="Saves the view, the settings and the names of the open files in one small file. It holds no scan and no tracts.">Save scene</button></div>
         <div class="row sv-pic"><button class="mini" id="sv-pic" type="button" title="Saves the 3D view as an image, with the credit and the note that this is a learning tool.">Save image</button><select id="sv-size" aria-label="Image size"><option value="screen">As on screen</option><option value="sharp">Double resolution</option><option value="hd">1920 × 1080</option></select></div>
         <p class="hint" id="sv-hint">Made on this device and sent to your downloads folder.</p>
@@ -715,8 +725,9 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
         <div class="label">Regions</div>
         <div id="rg-list"></div>
         <p class="pk-count" id="rg-count" role="status"></p>
-        <div class="row"><button class="mini" id="rg-add" type="button" aria-pressed="false">Add a ball</button><button class="mini" id="rg-track" type="button" hidden>Track again</button><button class="mini" id="rg-all" type="button" hidden>Back to the whole-brain set</button></div>
+        <div class="row"><button class="mini" id="rg-add" type="button" aria-pressed="false">Add a ball</button><button class="mini" id="rg-open" type="button" title="A region mask or an atlas, as .nii or .nii.gz. Choose an atlas together with its list of names.">Open region file</button><input type="file" id="rg-pick" multiple hidden accept=".nii,.gz,.txt,.tsv,.csv" aria-label="Choose a region mask or an atlas"><button class="mini" id="rg-track" type="button" hidden>Track again</button><button class="mini" id="rg-all" type="button" hidden>Back to the whole-brain set</button></div>
         <div id="rg-find" hidden><input id="rg-q" type="search" placeholder="Add a region by name, such as thalamus" aria-label="Find a brain region by name to add" aria-controls="rg-opts" autocomplete="off"><div class="rank" id="rg-opts" hidden></div></div>
+        <div id="rg-own" hidden></div>
         <p class="hint" id="rg-hint"></p>
       </div>
       <div class="group" id="g-tracts">
@@ -2737,30 +2748,33 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractNetwo
      Points in voxel coordinates. Each stay in a voxel gives its length (mm) and the direction from where it entered to where it left; the
      crossing points are found on the Hermite curve through the points (tension 0.1) to 0.005 of a voxel. visit(voxel, dx, dy, dz, length). */
   function rnd(x) { return x >= 0 ? Math.floor(x + 0.5) : -Math.floor(0.5 - x); }   /* std::round */
-  function voxelise(p, n, dims, vs, visit) {
+  function voxelise(p, n, dims, vs, visit) {               /* plain numbers throughout, no arrays made: a million streamlines pass through here */
     if (n < 2) return;
-    var acc = Math.pow(0.005 * Math.min(vs[0], vs[1], vs[2]), 2), tt = 0.5 * HERMITE_TENSION;
-    var pf = [2 * p[0] - p[3], 2 * p[1] - p[4], 2 * p[2] - p[5]], pb = [2 * p[3 * n - 3] - p[3 * n - 6], 2 * p[3 * n - 2] - p[3 * n - 5], 2 * p[3 * n - 1] - p[3 * n - 4]];
-    function d2(a, b) { var x = (a[0] - b[0]) * vs[0], y = (a[1] - b[1]) * vs[1], z = (a[2] - b[2]) * vs[2]; return x * x + y * y + z * z; }
-    function pt(i) { return [p[3 * i], p[3 * i + 1], p[3 * i + 2]]; }
-    var q = 0, exit = pt(0), mu = 0, end = false, nv = [rnd(p[0]), rnd(p[1]), rnd(p[2])];
+    var v0 = vs[0], v1 = vs[1], v2 = vs[2], acc = Math.pow(0.005 * Math.min(v0, v1, v2), 2), tt = 0.5 * HERMITE_TENSION, X, Y, Z;
+    var q = 0, xx = p[0], xy = p[1], xz = p[2], mu = 0, end = false, nx = rnd(xx), ny = rnd(xy), nz = rnd(xz);   /* x.: where the voxel is left; n.: the next voxel */
     do {
-      var entry = exit, prev = entry, length = 0, cur = nv;
-      while (q !== n) { nv = [rnd(p[3 * q]), rnd(p[3 * q + 1]), rnd(p[3 * q + 2])]; if (nv[0] !== cur[0] || nv[1] !== cur[1] || nv[2] !== cur[2]) break; var pq = pt(q); length += Math.sqrt(d2(prev, pq)); prev = pq; q++; mu = 0; }
-      if (q === n) { exit = pt(n - 1); end = true; }
+      var ex = xx, ey = xy, ez = xz, rx = ex, ry = ey, rz = ez, length = 0, cx = nx, cy = ny, cz = nz, i;   /* e.: where it was entered; r.: the last point */
+      while (q !== n) {
+        i = 3 * q; var px = p[i], py = p[i + 1], pz = p[i + 2]; nx = rnd(px); ny = rnd(py); nz = rnd(pz); if (nx !== cx || ny !== cy || nz !== cz) break;
+        X = (rx - px) * v0; Y = (ry - py) * v1; Z = (rz - pz) * v2; length += Math.sqrt(X * X + Y * Y + Z * Z); rx = px; ry = py; rz = pz; q++; mu = 0;
+      }
+      if (q === n) { i = 3 * (n - 1); xx = p[i]; xy = p[i + 1]; xz = p[i + 2]; end = true; }
       else {
-        var lo = mu, hi = 1, one = q === 1 ? pf : pt(q - 2), four = q === n - 1 ? pb : pt(q + 1), two = pt(q - 1), three = pt(q), pmin = prev, pmax = three;
-        while (d2(pmin, pmax) > acc) {
+        i = 3 * q; var lo = mu, hi = 1, bx = p[i - 3], by = p[i - 2], bz = p[i - 1], dx = p[i], dy = p[i + 1], dz = p[i + 2], ax, ay, az, gx, gy, gz;   /* the four points of the curve, a b d g; one past an end is the end mirrored */
+        if (q === 1) { ax = 2 * p[0] - p[3]; ay = 2 * p[1] - p[4]; az = 2 * p[2] - p[5]; } else { ax = p[i - 6]; ay = p[i - 5]; az = p[i - 4]; }
+        if (q === n - 1) { gx = 2 * dx - bx; gy = 2 * dy - by; gz = 2 * dz - bz; } else { gx = p[i + 3]; gy = p[i + 4]; gz = p[i + 5]; }
+        var mx = rx, my = ry, mz = rz; xx = dx; xy = dy; xz = dz;
+        while (true) {
+          X = (mx - xx) * v0; Y = (my - xy) * v1; Z = (mz - xz) * v2; if (!(X * X + Y * Y + Z * Z > acc)) break;
           mu = 0.5 * (lo + hi); var s2 = mu * mu, s3 = s2 * mu;
           var w0 = (0.5 - tt) * (2 * s2 - s3 - mu), w1 = 1 + (1.5 + tt) * s3 - (2.5 + tt) * s2, w2 = (2 + 2 * tt) * s2 + (0.5 - tt) * mu - (1.5 + tt) * s3, w3 = (0.5 - tt) * (s3 - s2);
-          var pm = [0, 1, 2].map(function (c) { return w0 * one[c] + w1 * two[c] + w2 * three[c] + w3 * four[c]; }), mv = [rnd(pm[0]), rnd(pm[1]), rnd(pm[2])];
-          if (mv[0] === cur[0] && mv[1] === cur[1] && mv[2] === cur[2]) { lo = mu; pmin = pm; } else { hi = mu; pmax = pm; nv = mv; }
+          var ux = w0 * ax + w1 * bx + w2 * dx + w3 * gx, uy = w0 * ay + w1 * by + w2 * dy + w3 * gy, uz = w0 * az + w1 * bz + w2 * dz + w3 * gz, kx = rnd(ux), ky = rnd(uy), kz = rnd(uz);
+          if (kx === cx && ky === cy && kz === cz) { lo = mu; mx = ux; my = uy; mz = uz; } else { hi = mu; xx = ux; xy = uy; xz = uz; nx = kx; ny = ky; nz = kz; }
         }
-        exit = pmax;
       }
-      length += Math.sqrt(d2(prev, exit));
-      var dx = (exit[0] - entry[0]) * vs[0], dy = (exit[1] - entry[1]) * vs[1], dz = (exit[2] - entry[2]) * vs[2], dl = Math.hypot(dx, dy, dz);
-      if (dl > 0 && cur[0] >= 0 && cur[1] >= 0 && cur[2] >= 0 && cur[0] < dims[0] && cur[1] < dims[1] && cur[2] < dims[2]) visit(cur[0] + dims[0] * (cur[1] + dims[1] * cur[2]), dx / dl, dy / dl, dz / dl, length);
+      X = (rx - xx) * v0; Y = (ry - xy) * v1; Z = (rz - xz) * v2; length += Math.sqrt(X * X + Y * Y + Z * Z);
+      var ox = (xx - ex) * v0, oy = (xy - ey) * v1, oz = (xz - ez) * v2, dl = Math.hypot(ox, oy, oz);
+      if (dl > 0 && cx >= 0 && cy >= 0 && cz >= 0 && cx < dims[0] && cy < dims[1] && cz < dims[2]) visit(cx + dims[0] * (cy + dims[1] * cz), ox / dl, oy / dl, oz / dl, length);
     } while (!end);
   }
 
@@ -2779,84 +2793,108 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractNetwo
     var S = directions(), nd = S.n, lmax = cs.lmax, K = (lmax + 1) * (lmax + 2) / 2, w = null, B = null, Ax = model.affine, Rs = [];
     for (i = 0; i < 3; i++) { var cl = Math.hypot(Ax[i], Ax[4 + i], Ax[8 + i]); Rs.push(Ax[i] / cl, Ax[4 + i] / cl, Ax[8 + i] / cl); }   /* Rs[3i..]: voxel axis i in scanner axes */
 
-    /* streamline -> (voxel, direction, length), summed per voxel and direction within a streamline (Mapping::SetDixel) */
-    var dOff = new Uint32Array(count + 1), dVox = [], dDir = [], dLen = [], totalLength = new Float64Array(count), sIdx = 0, buf = new Float64Array(0);
-    function mapOne(sl) {
-      var a = result.offsets[sl], b = result.offsets[sl + 1], n = b - a, P = result.points, seen = new Map();
-      if (buf.length < 3 * n) buf = new Float64Array(3 * n);
-      for (var k = 0; k < n; k++) { var x = P[3 * (a + k)], y = P[3 * (a + k) + 1], z = P[3 * (a + k) + 2]; buf[3 * k] = Ai[0] * x + Ai[1] * y + Ai[2] * z + Ai[3]; buf[3 * k + 1] = Ai[4] * x + Ai[5] * y + Ai[6] * z + Ai[7]; buf[3 * k + 2] = Ai[8] * x + Ai[9] * y + Ai[10] * z + Ai[11]; }
-      voxelise(buf, n, dims, vs, function (vx, dx, dy, dz, len) {
-        var key = vx * 2048 + nearest(S, Rs[0] * dx + Rs[3] * dy + Rs[6] * dz, Rs[1] * dx + Rs[4] * dy + Rs[7] * dz, Rs[2] * dx + Rs[5] * dy + Rs[8] * dz); seen.set(key, (seen.get(key) || 0) + len);   /* on the scanner's axes, as MRtrix */
-      });
-      seen.forEach(function (len, key) { dVox.push(Math.floor(key / 2048)); dDir.push(key % 2048); dLen.push(len); totalLength[sl] += len; });
-      dOff[sl + 1] = dVox.length;
-    }
-
-    /* fixels: the lobes of every voxel that counts; the streamlines' (voxel, direction) pairs are given the lobe their direction falls in */
+    /* fixels: the lobes of every voxel that counts. Each voxel keeps which lobe each of the 1281 directions falls in, half a byte a direction
+       (0 = none; a voxel with more than 15 lobes keeps a whole byte), so a streamline's stays in voxels turn into fixels as it is mapped and
+       are not held: a set of a million streamlines has about 60 million of them. */
     var PMv = function (vx) { return T ? T.wm[vx] * T.wm[vx] : 1; };   /* the processing mask (proc_mask.cpp): 1, or the white-matter share squared */
-    var fFD = [0], fPM = [0], dFix = null, byVox = null, vOff = null, vPos = 0, values = new Float64Array(nd), keys = new Float64Array(nd), k32 = new Uint32Array(keys.buffer);
+    var fFD = [0], fPM = [0], HALF = (nd + 1) >> 1, look = null, lookAt = new Int32Array(nvox).fill(-1), firstOf = new Uint32Array(nvox), nLobes = new Uint8Array(nvox), wide = new Map(), isDilated = new Uint8Array(nvox), rows = 0;
+    var vPos = 0, values = new Float64Array(nd), keys = new Float64Array(nd), k32 = new Uint32Array(keys.buffer);
     var label = new Uint8Array(nd), integ = new Float64Array(256), peaks = new Float64Array(256), fr = new Int16Array(nd), nxt = new Int16Array(nd), FODsum = 0, lobeVoxels = 0, dilated = 0;
+    function keepLabels(vx) {
+      if (nLobes[vx] > 15) { wide.set(vx, label.slice()); return; }
+      var r = lookAt[vx] * HALF; for (var d = 0; d < nd; d += 2) look[r + (d >> 1)] = (label[d] === NONE ? 0 : label[d] + 1) | (d + 1 < nd && label[d + 1] !== NONE ? label[d + 1] + 1 << 4 : 0);
+    }
+    function lobeAt(vx, d) {                               /* the lobe direction d falls in at voxel vx, or NONE */
+      if (nLobes[vx] > 15) return wide.get(vx)[d];
+      var c = look[lookAt[vx] * HALF + (d >> 1)], l = d & 1 ? c >> 4 : c & 15; return l ? l - 1 : NONE;
+    }
     function fixelsOne(vx) {
       var row = cs.shRow[vx], pm; if (row < 0 || !((pm = PMv(vx)) > 0)) return;
       var sh = cs.sh, base = row * K, d, k; if (!(sh[base] > 0)) return;   /* MRtrix: no lobes where the FOD's mean is not positive */
       for (d = 0; d < nd; d++) { var sum = 0, bb = d * K; for (k = 0; k < K; k++) sum += B[bb + k] * sh[base + k]; values[d] = sum; }
       var nl = segment(values, S, w, o.peakValue, keys, k32, label, integ, peaks); if (!nl) return;
-      var first = fFD.length; lobeVoxels++;
+      firstOf[vx] = fFD.length; nLobes[vx] = nl; lookAt[vx] = rows++; lobeVoxels++;
       for (k = 0; k < nl; k++) { fFD.push(integ[k]); fPM.push(pm); FODsum += integ[k] * pm; }
-      var a = vOff[vx], b = vOff[vx + 1], need = false;
-      for (k = a; k < b; k++) if (label[dDir[byVox[k]]] === NONE) need = true;
-      if (need) { dilate(S, label, integ, nl, fr, nxt); dilated++; }
-      for (k = a; k < b; k++) { var l = label[dDir[byVox[k]]]; dFix[byVox[k]] = l === NONE ? 0 : first + l; }
+      keepLabels(vx);
+    }
+    function fixelOf(vx, d) {                              /* the fixel of a stay in voxel vx along direction d; a voxel's table is dilated the first time a direction outside every lobe is asked for */
+      if (lookAt[vx] < 0) return 0;
+      var l = lobeAt(vx, d);
+      if (l === NONE && !isDilated[vx]) {
+        for (var e = 0; e < nd; e++) label[e] = lobeAt(vx, e);
+        for (e = 0; e < nLobes[vx]; e++) integ[e] = FD[firstOf[vx] + e];
+        dilate(S, label, integ, nLobes[vx], fr, nxt); keepLabels(vx); isDilated[vx] = 1; dilated++; l = label[d];
+      }
+      return l === NONE ? 0 : firstOf[vx] + l;
     }
 
-    /* contributions (SIFT::TrackContribution): per streamline, the fixels it passes and its length in each, stored as MRtrix stores them
-       (in 255ths of the voxel's diagonal; a piece under half of one is left out) */
-    var diag = Math.hypot(vs[0], vs[1], vs[2]), toQ = 255 / diag, minLen = 0.5 / toQ;
-    var cOff = new Uint32Array(count + 1), cFix = [], cLen = [], totalC = new Float64Array(count), TD = null, origTD = null, cnt = null, TDsum = 0;
-    function contribOne(sl) {
-      var start = cFix.length;
-      for (var k = dOff[sl]; k < dOff[sl + 1]; k++) {
-        var fx = dFix[k], len = dLen[k]; if (!fx || !(len > minLen)) continue;
+    /* streamline -> (voxel, direction, length), summed per voxel and direction within the streamline (Mapping::SetDixel), then its contributions
+       (SIFT::TrackContribution): the fixels it passes and its length in each, stored as MRtrix stores them (in 255ths of the voxel's
+       diagonal; a piece under half of one is left out). cLen holds those whole numbers; LQ turns one into mm. */
+    var diag = Math.hypot(vs[0], vs[1], vs[2]), toQ = 255 / diag, minLen = 0.5 / toQ, LQ = new Float64Array(65536); for (i = 0; i < LQ.length; i++) LQ[i] = i / toQ;
+    var cOff = new Uint32Array(count + 1), cN = 0, cFix = new Uint32Array(64 * Math.min(count, 4096) + 1024), cLen = new Uint16Array(cFix.length), totalC = new Float64Array(count), TD = null, origTD = null, cnt = null, TDsum = 0;
+    var totalLength = new Float64Array(count), buf = new Float64Array(0), nDix = 0, dixV = new Float64Array(1024), dixD = new Int32Array(1024), dixL = new Float64Array(1024);
+    function stay(vx, dx, dy, dz, len) {
+      var d = nearest(S, Rs[0] * dx + Rs[3] * dy + Rs[6] * dz, Rs[1] * dx + Rs[4] * dy + Rs[7] * dz, Rs[2] * dx + Rs[5] * dy + Rs[8] * dz);   /* on the scanner's axes, as MRtrix */
+      for (var e = 0; e < nDix; e++) if (dixV[e] === vx && dixD[e] === d) { dixL[e] += len; return; }
+      if (nDix === dixV.length) { var nv = new Float64Array(2 * nDix), nq = new Int32Array(2 * nDix), nl = new Float64Array(2 * nDix); nv.set(dixV); nq.set(dixD); nl.set(dixL); dixV = nv; dixD = nq; dixL = nl; }
+      dixV[nDix] = vx; dixD[nDix] = d; dixL[nDix++] = len;
+    }
+    function more(sl) {                                    /* room for one more streamline's fixels: sized from the ones mapped so far */
+      if (cN + nDix <= cFix.length) return;
+      var size = Math.max(cN + nDix, Math.ceil(1.3 * cFix.length), Math.min(4 * cFix.length, Math.ceil(1.03 * cN / Math.max(1, sl) * count) + 1024)), f2 = new Uint32Array(size), l2 = new Uint16Array(size);
+      f2.set(cFix.subarray(0, cN)); l2.set(cLen.subarray(0, cN)); cFix = f2; cLen = l2;
+    }
+    function mapOne(sl) {
+      var a = result.offsets[sl], n = result.offsets[sl + 1] - a, P = result.points, k, e, start = cN;
+      if (buf.length < 3 * n) buf = new Float64Array(3 * n);
+      for (k = 0; k < n; k++) { var x = P[3 * (a + k)], y = P[3 * (a + k) + 1], z = P[3 * (a + k) + 2]; buf[3 * k] = Ai[0] * x + Ai[1] * y + Ai[2] * z + Ai[3]; buf[3 * k + 1] = Ai[4] * x + Ai[5] * y + Ai[6] * z + Ai[7]; buf[3 * k + 2] = Ai[8] * x + Ai[9] * y + Ai[10] * z + Ai[11]; }
+      nDix = 0; voxelise(buf, n, dims, vs, stay); more(sl);
+      for (k = 0; k < nDix; k++) {
+        var len = dixL[k], fx = fixelOf(dixV[k], dixD[k]); totalLength[sl] += len; if (!fx || !(len > minLen)) continue;
         totalC[sl] += len * PM[fx];
-        var q = Math.min(255, Math.round(toQ * len)), e = start; while (e < cFix.length && cFix[e] !== fx) e++;
-        if (e < cFix.length) cLen[e] += q; else { cFix.push(fx); cLen.push(q); }
+        var q = Math.min(255, Math.round(toQ * len)); e = start; while (e < cN && cFix[e] !== fx) e++;
+        if (e < cN) cLen[e] = Math.min(65535, cLen[e] + q); else { cFix[cN] = fx; cLen[cN++] = q; }
       }
-      cOff[sl + 1] = cFix.length; TDsum += totalC[sl];
+      cOff[sl + 1] = cN; TDsum += totalC[sl];
     }
 
     /* the fit (TckFactor::estimate_factors): coefficients (weight = e^coefficient) improved streamline by streamline, each by Newton's
        method on its own cost (LineSearchFunctor) with every fixel's density as it stood at the start of the pass; then the fixels are
        brought up to date (FixelUpdater). Stops when the cost falls by less than minCfDecrease of its first value (after minIters passes). */
-    var nf, FD, PM, excluded, meanC, coeff = new Float64Array(count), mu = 0, regTik = 0, regTv = 0, initCf = 0, prevCf = 0, newCf = 0, cfData = 0, cfReg = 0, iter = 0, excludedN = 0, zeroTD = 0, history = [];
+    var nf, FD, PM, excluded, meanC, expC, coeff = new Float64Array(count), mu = 0, regTik = 0, regTv = 0, initCf = 0, prevCf = 0, newCf = 0, cfData = 0, cfReg = 0, iter = 0, excludedN = 0, zeroTD = 0, history = [];
     function costData() { var c = 0; for (var g = 1; g < nf; g++) { var df = TD[g] * mu - FD[g]; c += PM[g] * df * df; } return c; }
     function update() {
       TD.fill(0); meanC.fill(0); cnt.fill(0);
-      for (var sl = 0; sl < count; sl++) { var c = coeff[sl], ef = Math.exp(c); for (var k = cOff[sl]; k < cOff[sl + 1]; k++) { var g = cFix[k], len = cLen[k]; meanC[g] += len * c; TD[g] += len * ef; cnt[g]++; } }
-      for (var g = 1; g < nf; g++) { if (origTD[g]) meanC[g] /= origTD[g]; if (cnt[g] < 2) meanC[g] = 0; }
+      for (var sl = 0; sl < count; sl++) { var c = coeff[sl], ef = Math.exp(c); for (var k = cOff[sl]; k < cOff[sl + 1]; k++) { var g = cFix[k], len = LQ[cLen[k]]; meanC[g] += len * c; TD[g] += len * ef; cnt[g]++; } }
+      for (var g = 1; g < nf; g++) { if (origTD[g]) meanC[g] /= origTD[g]; if (cnt[g] < 2) meanC[g] = 0; expC[g] = Math.exp(meanC[g]); }
     }
+    /* what stepOne reads of a fixel, side by side (density, its first density, mean coefficient and its exponential, mask weight, fibre density,
+       left out): with a million streamlines the time goes into fetching these from memory */
+    function together() { if (!FX) FX = new Float64Array(8 * nf); for (var g = 1; g < nf; g++) { var q = 8 * g; FX[q] = TD[g]; FX[q + 1] = origTD[g]; FX[q + 2] = meanC[g]; FX[q + 3] = expC[g]; FX[q + 4] = PM[g]; FX[q + 5] = FD[g]; FX[q + 6] = excluded[g]; } }
     function costTv() {
       var t = 0;
       for (var sl = 0; sl < count; sl++) {
         if (cOff[sl + 1] === cOff[sl]) continue; var c = coeff[sl], ec = Math.exp(c), mult = 1 / totalC[sl], st = 0;
-        for (var k = cOff[sl]; k < cOff[sl + 1]; k++) { var g = cFix[k], b = meanC[g], r = c <= b ? (c - b) * (c - b) : (ec - Math.exp(b)) * (ec - Math.exp(b)); st += PM[g] * cLen[k] * mult * r; }
+        for (var k = cOff[sl]; k < cOff[sl + 1]; k++) { var g = cFix[k], b = meanC[g], r = c <= b ? (c - b) * (c - b) : (ec - expC[g]) * (ec - expC[g]); st += PM[g] * LQ[cLen[k]] * mult * r; }
         t += st;
       }
       return t;
     }
-    var lsF = new Int32Array(0), lsL = new Float64Array(0), lsTD = new Float64Array(0), lsCF = new Float64Array(0), lsSL = new Float64Array(0), lsdTD = new Float64Array(0), lsM = new Float64Array(0), lsEM = new Float64Array(0);
+    var FX = null, lsFD = new Float64Array(0), lsL = new Float64Array(0), lsTD = new Float64Array(0), lsCF = new Float64Array(0), lsSL = new Float64Array(0), lsdTD = new Float64Array(0), lsM = new Float64Array(0), lsEM = new Float64Array(0);
     function stepOne(sl) {   /* CoefficientOptimiserIterative::get_coeff_change, then the clamp in CoefficientOptimiserBase */
       var a = cOff[sl], b = cOff[sl + 1], Fs = coeff[sl], eF = Math.exp(Fs), m = 0, k;
-      if (lsF.length < b - a) { var nn = 2 * (b - a); lsF = new Int32Array(nn); lsL = new Float64Array(nn); lsTD = new Float64Array(nn); lsCF = new Float64Array(nn); lsSL = new Float64Array(nn); lsdTD = new Float64Array(nn); lsM = new Float64Array(nn); lsEM = new Float64Array(nn); }
+      if (lsL.length < b - a) { var nn = 2 * (b - a); lsL = new Float64Array(nn); lsTD = new Float64Array(nn); lsCF = new Float64Array(nn); lsSL = new Float64Array(nn); lsdTD = new Float64Array(nn); lsM = new Float64Array(nn); lsEM = new Float64Array(nn); lsFD = new Float64Array(nn); }
       for (k = a; k < b; k++) {
-        var g = cFix[k]; if (excluded[g]) continue; var len = cLen[k];
-        lsF[m] = g; lsL[m] = len; lsTD[m] = TD[g] - len * eF; lsCF[m] = len / origTD[g]; lsSL[m] = PM[g] * len; lsdTD[m] = (origTD[g] - len) * eF; lsM[m] = meanC[g]; lsEM[m] = Math.exp(meanC[g]); m++;
+        var g = 8 * cFix[k]; if (FX[g + 6]) continue; var len = LQ[cLen[k]];
+        lsL[m] = len; lsTD[m] = FX[g] - len * eF; lsCF[m] = 2 * FX[g + 4] * (len / FX[g + 1]); lsSL[m] = FX[g + 4] * len; lsdTD[m] = (FX[g + 1] - len) * eF; lsM[m] = FX[g + 2]; lsEM[m] = FX[g + 3]; lsFD[m] = FX[g + 5]; m++;
       }
       if (!(totalC[sl] > 0)) return 0;   /* MRtrix: its regularisation is then not a number, so the step is zero */
       var rtv = regTv / totalC[sl], dFs = 0, change = 0, it = 0, maxStep = o.maxCoeffStep;
       do {
         var coef = Fs + dFs, factor = Math.exp(coef), d1 = 0, d2 = 0, t1 = 0, t2 = 0;
         for (k = 0; k < m; k++) {
-          var g2 = lsF[k], contribution = lsL[k] * factor, scaled = mu * contribution, roc = mu * (contribution + lsdTD[k]), diff = mu * (lsTD[k] + contribution + lsdTD[k] * dFs) - FD[g2], pc = 2 * PM[g2] * lsCF[k];
+          var contribution = lsL[k] * factor, scaled = mu * contribution, roc = mu * (contribution + lsdTD[k]), diff = mu * (lsTD[k] + contribution + lsdTD[k] * dFs) - lsFD[k], pc = lsCF[k];
           d1 += pc * roc * diff; d2 += pc * (roc * roc + scaled * diff);
           if (coef <= lsM[k]) { t1 += lsSL[k] * 2 * (coef - lsM[k]); t2 += lsSL[k] * 2; }
           else { t1 += lsSL[k] * 2 * factor * (factor - lsEM[k]); t2 += lsSL[k] * 2 * factor * (2 * factor - lsEM[k]); }
@@ -2882,7 +2920,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractNetwo
     function sRoc(m) { var c = 0; for (var g = 1; g < nf; g++) c += PM[g] * 2 * TD[g] * (TD[g] * m - FD[g]); return c; }
     function sChange(sl, m, roc) {   /* calc_gradient: the cost change if streamline sl went */
       var nm = sFODsum / (sTDsum - totalC[sl]), dm = nm - m, g = roc * dm;
-      for (var k = cOff[sl]; k < cOff[sl + 1]; k++) { var f = cFix[k], len = cLen[k], d0 = TD[f] * m - FD[f], d1 = Math.max(TD[f] - len, 0) * nm - FD[f]; g += PM[f] * (d1 * d1 - d0 * d0) - PM[f] * 2 * TD[f] * d0 * dm; }
+      for (var k = cOff[sl]; k < cOff[sl + 1]; k++) { var f = cFix[k], len = LQ[cLen[k]], d0 = TD[f] * m - FD[f], d1 = Math.max(TD[f] - len, 0) * nm - FD[f]; g += PM[f] * (d1 * d1 - d0 * d0) - PM[f] * 2 * TD[f] * d0 * dm; }
       return g;
     }
     function siftStep(until) {
@@ -2904,9 +2942,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractNetwo
           if (ci >= cand.length) break;
           var c = cand[ci++]; sl = c[2];
           var om = sMu(), actual = sChange(sl, om, roc), quant = 0;   /* the rate of change from the start of the round, as MRtrix */
-          for (k = cOff[sl]; k < cOff[sl + 1]; k++) { var lm = cLen[k] * om; quant += PM[cFix[k]] * lm * lm; }   /* Fixel::calc_quantisation */
+          for (k = cOff[sl]; k < cOff[sl + 1]; k++) { var lm = LQ[cLen[k]] * om; quant += PM[cFix[k]] * lm * lm; }   /* Fixel::calc_quantisation */
           if (actual < Math.min(-0.5 * quant, c[1] - actual)) {
-            for (k = cOff[sl]; k < cOff[sl + 1]; k++) TD[cFix[k]] = Math.max(TD[cFix[k]] - cLen[k], 0);
+            for (k = cOff[sl]; k < cOff[sl + 1]; k++) TD[cFix[k]] = Math.max(TD[cFix[k]] - LQ[cLen[k]], 0);
             sTDsum -= totalC[sl]; remC += totalLength[sl]; sAlive[sl] = 0; removed++;
           } else stop = true;
         }
@@ -2937,26 +2975,23 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractNetwo
           phase = 1; return 0.05;
         }
         if (phase === 1) {
-          job.stage = 'Following each streamline through the voxels';
-          while (pos < count) { mapOne(pos++); if ((pos & 63) === 0 && now() > until) break; }
-          if (pos < count) return 0.05 + 0.25 * pos / count;
-          dVox = Int32Array.from(dVox); dDir = Uint16Array.from(dDir); dLen = Float64Array.from(dLen); dFix = new Uint32Array(dVox.length);
-          vOff = new Uint32Array(nvox + 1); for (i = 0; i < dVox.length; i++) vOff[dVox[i] + 1]++; for (v = 0; v < nvox; v++) vOff[v + 1] += vOff[v];
-          byVox = new Uint32Array(dVox.length); var fill = Uint32Array.from(vOff.subarray(0, nvox)); for (i = 0; i < dVox.length; i++) byVox[fill[dVox[i]]++] = i;
-          phase = 2; pos = 0; return 0.3;
+          job.stage = 'Splitting each voxel\'s fibre distribution into fibre directions';
+          if (!look) { var cand = 0; for (v = 0; v < nvox; v++) if (cs.shRow[v] >= 0 && PMv(v) > 0) cand++; look = new Uint8Array(cand * HALF); }
+          while (vPos < nvox) { fixelsOne(vPos++); if ((vPos & 255) === 0 && now() > until) break; }
+          if (vPos < nvox) return 0.05 + 0.2 * vPos / nvox;
+          nf = fFD.length; FD = Float64Array.from(fFD); PM = Float64Array.from(fPM); fFD = fPM = null;
+          phase = 2; return 0.25;
         }
         if (phase === 2) {
-          job.stage = 'Splitting each voxel\'s fibre distribution into fibre directions';
-          while (vPos < nvox) { fixelsOne(vPos++); if ((vPos & 255) === 0 && now() > until) break; }
-          if (vPos < nvox) return 0.3 + 0.4 * vPos / nvox;
-          nf = fFD.length; FD = Float64Array.from(fFD); PM = Float64Array.from(fPM); fFD = fPM = null;
-          phase = 3; pos = 0; return 0.7;
+          job.stage = 'Following each streamline through the voxels';
+          while (pos < count) { mapOne(pos++); if ((pos & 63) === 0 && now() > until) break; }
+          if (pos < count) return 0.25 + 0.45 * pos / count;
+          look = lookAt = firstOf = nLobes = wide = null; phase = 3; return 0.7;
         }
         if (phase === 3) {
-          while (pos < count) contribOne(pos++);
-          cFix = Uint32Array.from(cFix); cLen = Float64Array.from(cLen, function (q) { return q / toQ; });
-          TD = new Float64Array(nf); cnt = new Uint32Array(nf); meanC = new Float64Array(nf); excluded = new Uint8Array(nf);
-          for (i = 0; i < cFix.length; i++) { TD[cFix[i]] += cLen[i]; cnt[cFix[i]]++; }
+          cFix = cFix.subarray(0, cN); cLen = cLen.subarray(0, cN);
+          TD = new Float64Array(nf); cnt = new Uint32Array(nf); meanC = new Float64Array(nf); expC = new Float64Array(nf).fill(1); excluded = new Uint8Array(nf);
+          for (i = 0; i < cN; i++) { TD[cFix[i]] += LQ[cLen[i]]; cnt[cFix[i]]++; }
           origTD = Float64Array.from(TD); mu = FODsum / TDsum;
           if (!(mu > 0) || !isFinite(mu)) throw new Error('No streamline passes through a fibre direction of the scan, so they cannot be weighted.');
           if (o.mode === 'sift') { for (f = 1; f < nf; f++) if (!origTD[f]) zeroTD++; phase = 6; return 0.72; }   /* SIFT: no fixel is left out (tcksift's defaults) */
@@ -2969,7 +3004,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractNetwo
         if (phase === 4) {
           job.stage = 'Fitting the weights';
           while (true) {
-            if (cursor === 0) { iter++; prevCf = newCf; }
+            if (cursor === 0) { iter++; prevCf = newCf; together(); }
             while (cursor < count) { coeff[cursor] += stepOne(cursor); cursor++; if ((cursor & 255) === 0 && now() > until) return 0.72 + 0.27 * Math.min(1, iter / 30); }
             cursor = 0; update(); cfData = costData(); cfReg = regTv * costTv() + regTik * coeff.reduce(function (q, c) { return q + c * c; }, 0); newCf = cfData + cfReg; history.push(newCf / initCf);
             if (!((newCf - prevCf < -o.minCfDecrease * initCf || iter < o.minIters) && iter < o.maxIters)) break;
@@ -3015,8 +3050,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractNetwo
 
   /* When to weigh at all: SIFT2 fits a weight to every streamline so that the weighted density in each fixel matches its fibre density. With
      too few streamlines most fixels get none, or one (UCLA at 20,000: 360,000 of 437,000 fixels untracked), and the weights mostly follow
-     where streamlines happened to start; MRtrix advises millions. So the page weighs only a set of MIN_LINES or more (it makes at most
-     100,000, so in practice never) and keeps plain counts below that; run_engine.js does the same unless "sift2": true asks for it. */
+     where streamlines happened to start; MRtrix advises millions. So the page weighs only a set of MIN_LINES or more (the most it
+     makes) and keeps plain counts below that; run_engine.js does the same unless "sift2": true asks for it. */
   var api = { DEFAULTS: DEFAULTS, directions: directions, nearest: nearest, integrationWeights: integrationWeights, segment: segment, dilate: dilate, voxelise: voxelise, sift2Job: sift2Job, siftJob: siftJob, sift2: sift2, weightsText: weightsText, muText: muText, methodsText: methodsText, siftText: siftText, NONE: NONE, MIN_LINES: 1000000 };
   api.worth = function (count) { return count >= api.MIN_LINES; };
   return api;
@@ -3667,7 +3702,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractNetwo
     var freqDim = (u8[39] & 3) - 1;                      /* and the readout (frequency) axis, kept only to be written back */
     var tu = u8[123] & 0x38, tr = nd >= 4 && tu >= 8 && tu <= 24 ? f32(92) * (tu === 16 ? 1e-3 : tu === 24 ? 1e-6 : 1) : 0;   /* repetition time (pixdim[4]) in seconds, only when xyzt_units gives its unit (sec, msec or usec) */
     if (!(tr > 0) || !isFinite(tr)) tr = 0;
-    return { dims: dims, voxel: vox, affine: A, det: det, orientation: source, data: data, slope: slope, inter: inter, datatype: datatype, sliceDim: sliceDim, phaseDim: phaseDim, freqDim: freqDim, tr: tr, emptyValues: empty, warnings: warnings };
+    return { dims: dims, voxel: vox, affine: A, det: det, orientation: source, spaceCode: source === 'sform' ? scode : source === 'qform' ? qcode : 0, data: data, slope: slope, inter: inter, datatype: datatype, sliceDim: sliceDim, phaseDim: phaseDim, freqDim: freqDim, tr: tr, emptyValues: empty, warnings: warnings };
   }
   /* NIfTI-1 writer: single file, little-endian, position stored twice, as a matrix (sform) and as a quaternion (qform), both code 1, units mm;
      a 4D scan keeps its repetition time (vol.tr, seconds; pixdim[4], units mm + sec), a 3D map none. Returns [header, numbers] as two
@@ -4213,7 +4248,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractNetwo
           job.model = {
             dims: [nx, ny, nz], voxel: vol.voxel.slice(), affine: Float64Array.from(vol.affine), det: vol.det, flipX: flipX, orientation: vol.orientation,
             mask: mask, core: core, fa: fa, md: md, ad: ad, rd: rd, v1: v1, s0: s0, tensor: tensor, gqi: gq, bias: bias,
-            fit: { method: wls ? 'WLS' : 'OLS', robust: robust ? { voxels: rStats.voxels, refitted: rStats.flagged, dropped: rStats.dropped, sigma: sigOpt == null ? 'residuals' : typeof sigOpt === 'number' ? sigOpt : 'noise map', share: rStats.flagged / Math.max(1, list.length) } : null, volumes: n, directions: dirs, uniqueDirections: uniq.length, b0: nB0, bMax: isFinite(bMax) ? bMax : null, bHighest: Math.round(maxB * 1000), shells: groups.shells, maskVoxels: list.length, coreVoxels: countOnes(core), bias: bias ? { spacing: bias.spacing, rounds: bias.rounds, range: bias.range } : null, negative: negative, floor: floor, maskThreshold: threshold, seconds: (now() - t0) / 1000 },
+            fit: { method: wls ? 'WLS' : 'OLS', robust: robust ? { voxels: rStats.voxels, refitted: rStats.flagged, dropped: rStats.dropped, sigma: sigOpt == null ? 'residuals' : typeof sigOpt === 'number' ? sigOpt : 'noise map', share: rStats.flagged / Math.max(1, list.length) } : null, volumes: n, directions: dirs, uniqueDirections: uniq.length, b0: nB0, bMax: isFinite(bMax) ? bMax : null, bHighest: Math.round(maxB * 1000), shells: groups.shells, maskVoxels: list.length, coreVoxels: countOnes(core), bias: bias ? { spacing: bias.spacing, rounds: bias.rounds, range: bias.range } : null, negative: negative, floor: floor, maskThreshold: threshold, maskSource: o.mask ? o.maskText || 'a brain mask supplied by the user (not eroded further for tracking)' : null, seconds: (now() - t0) / 1000 },
             notes: notes
           };
         }
@@ -4646,7 +4681,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractNetwo
   }
 
   /* ---------- regions ---------- */
-  /* A region is { role, center: [x, y, z] in mm, radius in mm } or { role, mask: Uint8Array on the scan grid }.
+  /* A region is { role, center: [x, y, z] in mm, radius in mm } or { role, mask: Uint8Array on the scan grid }, or on a grid of its own: { role, mask, grid: { dims, affine } }.
      Roles: 'seed' start in, 'pass' must pass through, 'avoid' must not touch, 'end' must end in, 'stop' tracking stops on entering.
      Returns the regions with a test(x, y, z) on world millimetres. */
   var ROLES = ['seed', 'pass', 'avoid', 'end', 'stop'];
@@ -4655,13 +4690,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractNetwo
     var R = [(e * i - f * h) / det, (c * h - b * i) / det, (b * f - c * e) / det, (f * g - d * i) / det, (a * i - c * g) / det, (c * d - a * f) / det, (d * h - e * g) / det, (b * g - a * h) / det, (a * e - b * d) / det];
     return [R[0], R[1], R[2], -(R[0] * A[3] + R[1] * A[7] + R[2] * A[11]), R[3], R[4], R[5], -(R[3] * A[3] + R[4] * A[7] + R[5] * A[11]), R[6], R[7], R[8], -(R[6] * A[3] + R[7] * A[7] + R[8] * A[11])];
   }
-  function prepareRegions(regions, grid) {
+  function prepareRegions(regions, scan) {
     return (regions || []).map(function (r, idx) {
+      var grid = r.grid || scan;
       if (ROLES.indexOf(r.role) < 0) throw new Error('Region ' + (idx + 1) + ' has an unknown role: ' + r.role + '.');
       if (r.mask) {
         if (!grid) throw new Error('A mask region needs the scan it was drawn on.');
         var nx = grid.dims[0], ny = grid.dims[1], nz = grid.dims[2], inv = invertAffine(grid.affine), m = r.mask;
-        if (m.length !== nx * ny * nz) throw new Error('Region ' + (idx + 1) + ' is not the same size as the scan.');
+        if (m.length !== nx * ny * nz) throw new Error('Region ' + (idx + 1) + ' is not the same size as ' + (r.grid ? 'its own grid.' : 'the scan.'));
         return { role: r.role, name: r.name || '', mask: m, test: function (x, y, z) {
           var i = Math.round(inv[0] * x + inv[1] * y + inv[2] * z + inv[3]), j = Math.round(inv[4] * x + inv[5] * y + inv[6] * z + inv[7]), k = Math.round(inv[8] * x + inv[9] * y + inv[10] * z + inv[11]);
           return i >= 0 && j >= 0 && k >= 0 && i < nx && j < ny && k < nz && m[i + nx * (j + ny * k)] > 0; } };
@@ -4750,8 +4786,39 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractNetwo
     pft: false,             /* with a tissue map, probabilistic tracking only: particle filtering tractography (pft.js, DIPY's ParticleFilteringTracking
                                with its ActStoppingCriterion; "cmc" for the continuous map criterion) in place of MRtrix's rules: a streamline about to end in fluid or where the
                                model gives no direction goes back 2 mm and tries 15 paths forward. Off: see PICKS.md for the scores */
+    thin: false,            /* keep every k-th step only, k the most that leaves points at most the smallest voxel side apart, and both ends (for large sets) */
     peakKeep: null          /* GQI or CSD: Uint8Array, one per peak per voxel (TractBoot's keep); a second or third direction marked 0 is not followed */
   };
+
+  /* A large set is tracked in parts, side by side in several workers where there are any: PART streamlines each, with a random seed of its own
+     made from the set's seed and the part's number, joined in order. So the set depends on its seed and size only, never on how many parts ran
+     at once. Sets of up to PART_FROM streamlines are tracked in one piece, as before. Large sets keep fewer points (thin): every k-th step, at
+     most one voxel's side apart, and both ends exactly, or a million streamlines would not fit in a browser's memory. */
+  var PART_FROM = 100000, PART = 50000;
+  function partSeed(seed, i) { var h = Math.imul((seed >>> 0) ^ 0x9e3779b9, 0x85ebca6b) + Math.imul(i + 1, 0xc2b2ae35) | 0; h = Math.imul(h ^ h >>> 16, 0x7feb352d); h = Math.imul(h ^ h >>> 15, 0x297a2d39); return (h ^ h >>> 16) >>> 0 || 1; }
+  function trackParts(options) {                          /* the options of each part, or null when the set is small enough to be tracked in one piece */
+    var o = Object.assign({}, TRACK_DEFAULTS, options || {}), want = Math.round(o.count), n = Math.ceil(want / PART), list = [];
+    if (o.seeds || !(want > PART_FROM)) return null;
+    for (var i = 0; i < n; i++) { var c = Math.min(PART, want - i * PART); list.push(Object.assign({}, options, { count: c, seed: partSeed(o.seed, i), thin: true, maxSeeds: o.maxSeeds > 0 ? Math.ceil(o.maxSeeds * c / want) : 0 })); }
+    return list;
+  }
+  function trackModel(model, follow) {                    /* what tracking and SIFT2 read of a model, without the scan's own images: the copy sent to each worker */
+    var m = { dims: model.dims, voxel: model.voxel, affine: model.affine, core: model.core, mask: model.mask, fa: model.fa }; if (follow === 'gqi' || follow === 'csd') m[follow] = model[follow]; else m.v1 = model.v1; return m;
+  }
+  /* The parts' results as one, in order. Each part is let go as soon as it is copied (the list is emptied). */
+  function joinParts(parts, options) {
+    var o = Object.assign({}, TRACK_DEFAULTS, options || {}), n = 0, count = 0, i, first = parts[0]; parts.forEach(function (r) { n += r.points.length; count += r.count; });
+    var points = new Float32Array(n), offsets = new Uint32Array(count + 1), lengths = new Float32Array(count), at = 0, c = 0, sum = 0;
+    var st = Object.assign({}, first.stats), add = function (to, from) { Object.keys(from).forEach(function (k) { if (typeof from[k] === 'number') to[k] += from[k]; else if (from[k] && typeof from[k] === 'object') add(to[k], from[k]); }); };
+    ['act', 'pft'].forEach(function (k) { if (st[k]) st[k] = JSON.parse(JSON.stringify(st[k])); });
+    for (i = 0; i < parts.length; i++) {
+      var r = parts[i]; points.set(r.points, 3 * at); lengths.set(r.lengths, c); for (var s = 0; s < r.count; s++) { offsets[c + s + 1] = at + r.offsets[s + 1]; sum += r.lengths[s]; } at += r.points.length / 3; c += r.count;
+      if (i) { ['kept', 'tried', 'tooShort', 'tooLong', 'refusedByRegions', 'drawnStops', 'crossGapCuts', 'seconds'].forEach(function (k) { st[k] += r.stats[k]; }); st.reachedTarget = st.reachedTarget && r.stats.reachedTarget; ['act', 'pft'].forEach(function (k) { if (st[k] && r.stats[k]) add(st[k], r.stats[k]); }); }
+      parts[i] = null;
+    }
+    st.meanLength = count ? sum / count : 0; st.parts = parts.length; parts.length = 0;
+    return { count: count, points: points, offsets: offsets, lengths: lengths, stats: st, settings: Object.assign({}, first.settings, { count: Math.round(o.count), seed: o.seed, maxSeeds: o.maxSeeds > 0 ? o.maxSeeds : Math.round(o.count) * 200 }), voxel: first.voxel, dims: first.dims, affine: first.affine };
+  }
 
   function trackJob(model, options) {
     var o = Object.assign({}, TRACK_DEFAULTS, options || {}), nx = model.dims[0], ny = model.dims[1], nz = model.dims[2], nxy = nx * ny, nvox = nxy * nz;
@@ -4798,6 +4865,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractNetwo
     var rand = rng(o.seed);
 
     /* growing output */
+    var every = o.thin ? Math.max(1, Math.floor(Math.min(vs[0], vs[1], vs[2]) / step + 1e-3)) : 1;
     var pts = new Float32Array(1 << 20), np = 0, offs = [0], lens = [];
     function room(extra) { if (3 * (np + extra) > pts.length) { var bigger = new Float32Array(Math.max(pts.length * 2, 3 * (np + extra))); bigger.set(pts.subarray(0, 3 * np)); pts = bigger; } }
 
@@ -4950,6 +5018,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractNetwo
       for (i = nb - 1; i >= 1; i--) { q = 3 * i; put(half[q], half[q + 1], half[q + 2], w); w += 3; }
       for (i = 0; i < nf; i++) { q = 3 * i; put(fwd[q], fwd[q + 1], fwd[q + 2], w); w += 3; }
       if (checks && (!obeys(world, 0, n, passR, avoidR, endR) || (o.accept && !o.accept(world, 0, n)))) { refused++; return 0; }
+      if (every > 1) { for (i = every, q = 1; i < n - 1; i += every, q++) { world[3 * q] = world[3 * i]; world[3 * q + 1] = world[3 * i + 1]; world[3 * q + 2] = world[3 * i + 2]; } world[3 * q] = world[3 * n - 3]; world[3 * q + 1] = world[3 * n - 2]; world[3 * q + 2] = world[3 * n - 1]; n = q + 1; }
       room(n); pts.set(world.subarray(0, 3 * n), 3 * np);
       np += n; offs.push(np); lens.push(length); sumLen += length; kept++;
       if (PF) PF.count(uni); else if (act) AT.count(uni);
@@ -4977,7 +5046,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractNetwo
             count: count, points: pts.slice(0, 3 * np), offsets: Uint32Array.from(offs), lengths: Float32Array.from(lens),
             stats: { kept: kept, tried: tried, tooShort: short, tooLong: long, refusedByRegions: refused, drawnStops: drawnStops, crossGapCuts: gapCuts, meanLength: kept ? sumLen / kept : 0, seconds: (now() - t0) / 1000, startVoxels: start.length, reachedTarget: explicit ? true : kept >= want, act: AT && !PF ? AT.stats : null, pft: PF ? PF.stats : null },
             settings: { follow: useGqi ? 'gqi' : useCsd ? 'csd' : 'tensor', tracking: prob ? 'prob' : 'det', method: rk4 ? 'rk4' : 'euler', faThreshold: (useGqi && !o.gqiFa) || ((useCsd || useGqi) && act) ? null : o.faThreshold,
-              act: act ? { cutoff: ACT().CUTOFF, backtrack: prob && !!o.backtrack && !PF, cropAtGmwmi: !!o.cropAtGmwmi && !PF, seedGmwmi: !!gmwmi, pft: PF ? Object.assign({}, PFT().DEFAULTS, typeof o.pft === 'string' ? { criterion: o.pft } : {}) : null } : null, qaThreshold: useGqi ? o.qaThreshold : null, fodThreshold: useCsd ? o.fodThreshold : null, crossGap: gapOn ? { mm: o.crossGap, fa: o.crossFa } : null, threshold: thr, maxAngle: turn, stepSize: step, minLength: minLen, maxLength: maxLen, count: want, seed: o.seed, maxSeeds: maxSeeds, flip: [fx, fy, fz], axes: [a0, a1, a2], drawnStop: !!drawnCut,
+              act: act ? { cutoff: ACT().CUTOFF, backtrack: prob && !!o.backtrack && !PF, cropAtGmwmi: !!o.cropAtGmwmi && !PF, seedGmwmi: !!gmwmi, pft: PF ? Object.assign({}, PFT().DEFAULTS, typeof o.pft === 'string' ? { criterion: o.pft } : {}) : null } : null, qaThreshold: useGqi ? o.qaThreshold : null, fodThreshold: useCsd ? o.fodThreshold : null, crossGap: gapOn ? { mm: o.crossGap, fa: o.crossFa } : null, threshold: thr, maxAngle: turn, stepSize: step, keptEvery: every, minLength: minLen, maxLength: maxLen, count: want, seed: o.seed, maxSeeds: maxSeeds, flip: [fx, fy, fz], axes: [a0, a1, a2], drawnStop: !!drawnCut,
               seedRegion: seedR.length || o.seedMask ? 'custom' : 'whole brain', regions: R.map(function (r) { return r.center ? { role: r.role, name: r.name, center: r.center, radius: r.radius } : { role: r.role, name: r.name, mask: true }; }) },
             voxel: vs.slice(), dims: model.dims.slice(), affine: Float64Array.from(A)
           };
@@ -4987,7 +5056,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractNetwo
     };
     return job;
   }
-  function track(model, options) { var job = trackJob(model, options); job.step(); return job.result; }
+  function track(model, options) {
+    var parts = trackParts(options); if (parts) return joinParts(parts.map(function (p) { var j = trackJob(model, p); j.step(); return j.result; }), options);
+    var job = trackJob(model, options); job.step(); return job.result;
+  }
 
   /* Is the directions file the right way round? Track a small sample with the file as given and with each axis flipped in turn:
      a wrong file gives clearly shorter streamlines than the right one (the test of Jeurissen et al., 2014; MRtrix's dwigradcheck).
@@ -5248,7 +5320,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractNetwo
   function modelText(model, follow) {
     var f = model.fit, d = model.dims, v = model.voxel.map(function (x) { return +x.toFixed(2); }), gq = follow === 'gqi', g = model.gqi, cs = follow === 'csd' && model.csd, r = cs && cs.response;
     var flat = d[2] < THIN ? ' within each slice' : '';
-    var maskText = 'an automatic brain mask (voxels above half the Otsu threshold in both the median-filtered mean b=0 image and the mean diffusion-weighted image; opened by about 6 mm' + flat + '; largest connected component; internal holes filled; eroded by one voxel' + flat + ' for tracking)';
+    var maskText = f.maskSource || 'an automatic brain mask (voxels above half the Otsu threshold in both the median-filtered mean b=0 image and the mean diffusion-weighted image; opened by about 6 mm' + flat + '; largest connected component; internal holes filled; eroded by one voxel' + flat + ' for tracking)';
     var ms = cs && cs.msmt, rs = ms && ms.responses;
     var fitText = ms
       ? 'were reconstructed with multi-shell, multi-tissue constrained spherical deconvolution (MSMT-CSD; Jeurissen et al., 2014; ported from DIPY) inside ' + maskText + ', using all volumes (b=0 and b=' + cs.b + ' s/mm2), spherical harmonics up to order ' + cs.lmax + ' for white matter and one isotropic compartment each for grey matter and fluid' +
@@ -5303,12 +5375,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractNetwo
   /* A plain-English record of what was done, ready to paste into a methods section. */
   function methodsText(model, result) {
     var s = result.settings, st = result.stats, regionNames = { seed: 'start in', pass: 'pass through', avoid: 'avoid', end: 'end in', stop: 'stop at' };
-    var regs = (s.regions || []).map(function (r) { return regionNames[r.role] + (r.center ? ' a sphere of radius ' + (+r.radius.toFixed(1)) + ' mm at (' + r.center.map(function (x) { return +x.toFixed(1); }).join(', ') + ') mm' : r.name ? ' the region ' + r.name : ' a mask region'); });   /* a named mask region (a region of the connection table found by name) is named */
+    var regs = (s.regions || []).map(function (r) { return regionNames[r.role] + (r.center ? ' a sphere of radius ' + (+r.radius.toFixed(1)) + ' mm at (' + r.center.map(function (x) { return +x.toFixed(1); }).join(', ') + ') mm' : r.name ? ' the region ' + r.name + (r.own ? ' (' + r.own + (r.space === 'mni' ? ', in MNI152 space, placed by the linear registration to the atlas' : '') + (r.margin ? ', expanded by ' + r.margin + ' mm' : '') + ')' : '') : ' a mask region'); });   /* a named mask region (a region of the connection table found by name) is named */
     return modelText(model, s.follow) + ' ' + trackingText(s) + ' Streamlines shorter than ' + s.minLength + ' mm or longer than ' + s.maxLength + ' mm were discarded. ' + (regs.length ? 'Streamlines had to ' + regs.join('; ') + '. ' : '') + pruneText(s) +
-      st.kept + ' streamlines were kept' + (st.selectedFrom ? ' out of ' + st.selectedFrom + ' made' : ' from ' + st.tried + ' seeds') + ' (random seed ' + s.seed + '; mean length ' + st.meanLength.toFixed(1) + ' mm). ' + closingText(s, model);
+      st.kept + ' streamlines were kept' + (st.selectedFrom ? ' out of ' + st.selectedFrom + ' made' : ' from ' + st.tried + ' seeds') + ' (random seed ' + s.seed + (st.parts ? ', from which each block of ' + PART.toLocaleString('en-US') + ' streamlines took a seed of its own' : '') + '; mean length ' + st.meanLength.toFixed(1) + ' mm). ' +
+      (s.keptEvery > 1 ? 'Every ' + (s.keptEvery === 2 ? 'second' : s.keptEvery === 3 ? 'third' : s.keptEvery + 'th') + ' point along each streamline was stored (' + (+(s.keptEvery * s.stepSize).toFixed(2)) + ' mm apart), with both endpoints. ' : '') + closingText(s, model);
   }
 
-  return { VERSION: VERSION, PURPOSE: PURPOSE, GQI_TRUST: GQI_TRUST, gunzip: gunzip, readNifti: readNifti, writeNifti: writeNifti, trFromJson: trFromJson, parseGradients: parseGradients, pickGradients: pickGradients, writeGradients: writeGradients, shellGroups: shellGroups, fitJob: fitJob, fit: fit, csdJob: csdJob, trackJob: trackJob, track: track, flipCheck: flipCheck, flipText: flipText, fixGradients: fixGradients, fixName: fixName, UNPACK_LIMIT: UNPACK_LIMIT,
+  return { VERSION: VERSION, PURPOSE: PURPOSE, GQI_TRUST: GQI_TRUST, gunzip: gunzip, readNifti: readNifti, writeNifti: writeNifti, trFromJson: trFromJson, parseGradients: parseGradients, pickGradients: pickGradients, writeGradients: writeGradients, shellGroups: shellGroups, fitJob: fitJob, fit: fit, csdJob: csdJob, trackJob: trackJob, trackParts: trackParts, trackModel: trackModel, joinParts: joinParts, PART_FROM: PART_FROM, track: track, flipCheck: flipCheck, flipText: flipText, fixGradients: fixGradients, fixName: fixName, UNPACK_LIMIT: UNPACK_LIMIT,
     select: select, subset: subset, prepareRegions: prepareRegions, sphere: sphere, decColour: decColour, sliceAxes: sliceAxes, sliceMaps: sliceMaps, sliceImage: sliceImage, slicesText: slicesText, measureMaps: measureMaps, microMaps: microMaps, mapVolumes: mapVolumes, mapsText: mapsText, densityVolumes: densityVolumes, densityText: densityText, coneMap: coneMap,
     toTractogram: toTractogram, writeTck: writeTck, zip: zip, methodsText: methodsText, modelText: modelText, trackingText: trackingText, actText: actText, pruneText: pruneText, closingText: closingText, FIT_DEFAULTS: FIT_DEFAULTS, TRACK_DEFAULTS: TRACK_DEFAULTS,
     _: { peaksOf: peaksOf, gainOf: gainOf, brainMask: brainMask, eig3: eig3, otsu: otsu, invert: invert, cholSolve: cholSolve, shBasis: shBasis, ldpNnls: ldpNnls, ldpWork: ldpWork, qpSolver: qpSolver, largestComponent: largestComponent, erode: erode, rng: rng, flipDecision: flipDecision } };
@@ -6321,9 +6394,32 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractNetwo
     var u = I[0] * x + I[1] * y + I[2] * z + I[3], v = I[4] * x + I[5] * y + I[6] * z + I[7], w = I[8] * x + I[9] * y + I[10] * z + I[11];
     var i = Math.floor(u + 0.5), j = Math.floor(v + 0.5), k = Math.floor(w + 0.5), at = function (a, b, c) { return a < 0 || b < 0 || c < 0 || a >= d[0] || b >= d[1] || c >= d[2] ? 0 : regions.labels[a + d[0] * (b + d[1] * c)]; };
     var r = at(i, j, k); if (r || !search) return r;
+    if (regions.metric) return nearestLabel(regions, u, v, w, i, j, k, search);
     var vs = Math.hypot(I[0], I[1], I[2]), lim = search * vs, n = Math.ceil(lim) + 1, best = Infinity;   /* voxels per mm (a cubic grid) */
     for (var c = k - n; c <= k + n; c++) for (var b = j - n; b <= j + n; b++) for (var a = i - n; a <= i + n; a++) {
       var q = (a - u) * (a - u) + (b - v) * (b - v) + (c - w) * (c - w), l; if (q <= lim * lim && q < best && (l = at(a, b, c))) { best = q; r = l; }
+    }
+    return r;
+  }
+  /* The same search on an atlas of the person's own (TractOwn.loadLabels), whose voxels need not be cubes: true millimetres, from the grid's
+     metric. The voxel steps within reach are sorted once by the least distance they can have from a point in the middle voxel, so the
+     search stops as soon as no later step can beat the best found (as MRtrix3's tck2connectome does). */
+  function nearestLabel(regions, u, v, w, i, j, k, search) {
+    var G = regions.metric, d = regions.dims, S = regions.steps, a, b, c, q, e;
+    var mm = function (x, y, z) { return x * (G[0] * x + G[1] * y + G[2] * z) + y * (G[3] * x + G[4] * y + G[5] * z) + z * (G[6] * x + G[7] * y + G[8] * z); };
+    if (!S || S.search !== search) {
+      var half = 0, I = regions.inv, n = [0, 1, 2].map(function (r) { return Math.ceil(search * Math.hypot(I[4 * r], I[4 * r + 1], I[4 * r + 2]) + 0.5); }), all = [];
+      for (e = 0; e < 8; e++) half = Math.max(half, Math.sqrt(mm(e & 1 ? 0.5 : -0.5, e & 2 ? 0.5 : -0.5, e & 4 ? 0.5 : -0.5)));
+      for (c = -n[2]; c <= n[2]; c++) for (b = -n[1]; b <= n[1]; b++) for (a = -n[0]; a <= n[0]; a++) { var least = Math.max(0, Math.sqrt(Math.max(0, mm(a, b, c))) - half); if (least <= search) all.push([a, b, c, least * least]); }
+      all.sort(function (x, y) { return x[3] - y[3] || x[2] - y[2] || x[1] - y[1] || x[0] - y[0]; });
+      S = regions.steps = { search: search, at: Int16Array.from([].concat.apply([], all.map(function (x) { return x.slice(0, 3); }))), least: Float64Array.from(all, function (x) { return x[3]; }) };
+    }
+    var best = Infinity, lim = search * search, r = 0;
+    for (e = 0; e < S.least.length; e++) {
+      if (S.least[e] >= best) break;
+      a = i + S.at[3 * e]; b = j + S.at[3 * e + 1]; c = k + S.at[3 * e + 2]; if (a < 0 || b < 0 || c < 0 || a >= d[0] || b >= d[1] || c >= d[2]) continue;
+      var l = regions.labels[a + d[0] * (b + d[1] * c)]; if (!l) continue;
+      q = mm(a - u, b - v, c - w); if (q <= lim && q < best) { best = q; r = l; }
     }
     return r;
   }
@@ -6591,7 +6687,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractNetwo
      has no grids: only where each tract ends. */
   function connectionsCsvs(conn, nameOf) {               /* nameOf(id): the tract's name in words (optional) */
     var q = function (v) { return /[",\n]/.test(v) ? '"' + String(v).replace(/"/g, '""') + '"' : v; }, R = conn.R, rg = conn.regions, num = function (x) { return +(+x).toPrecision(8); };
-    var plain = rg.names.map(function (n, i) { var k = 3 * (i + 1); return regionDisplay(n, rg.centre ? [rg.centre[k], rg.centre[k + 1], rg.centre[k + 2]] : null); }), info = rg.names.map(atlasLabel), labels = info.map(function (x, i) { return x ? x.label : plain[i]; });
+    var plain = rg.names.map(function (n, i) { var k = 3 * (i + 1); return rg.own ? n : regionDisplay(n, rg.centre ? [rg.centre[k], rg.centre[k + 1], rg.centre[k + 2]] : null); }), info = rg.names.map(rg.own ? function () { return null; } : atlasLabel), labels = info.map(function (x, i) { return x ? x.label : plain[i]; });
     var counts = conn.counts || conn.matrix, table = !conn.named, fbcK = conn.weighted && conn.mu > 0 && conn.voxelVolume > 0 ? conn.mu * conn.voxelVolume : 0, weak = table ? weakOf(conn) : 0;
     function grid(corner, f, diag) {                     /* diag: what the diagonal holds (0; the lengths grid leaves it empty, as it has no lines) */
       var rows = [[corner].concat(labels).map(q).join(',')], a, b, d0 = diag === undefined ? 0 : diag;
@@ -6603,11 +6699,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractNetwo
     conn.tracts.forEach(function (t) { t.pairs.forEach(function (p) {
       pairs.push([q(t.id), q(nameOf ? nameOf(t.id) : t.id), q(labels[p[0] - 1]), q(labels[p[1] - 1]), q(plain[p[0] - 1]), q(plain[p[1] - 1]), p[2], (p[2] / t.n).toFixed(4)].concat(table ? [p[2] < weak ? 'yes' : 'no'] : [], fbcK ? [num(p[3] * fbcK), (p[3] / t.w).toFixed(4)] : conn.weighted ? [num(p[3]), (p[3] / t.w).toFixed(4)] : []).join(','));
     }); });
-    var inv = conn.M ? invert(conn.M) : null, c = rg.centre, regions = ['index,label,name,side,network or area,atlas,centre x mm,centre y mm,centre z mm,MNI x mm,MNI y mm,MNI z mm,volume mm3,centre lobe'];
+    var inv = conn.M ? invert(conn.M) : null, c = rg.centre, regions = ['index,label,name,side,network or area,atlas,centre x mm,centre y mm,centre z mm,MNI x mm,MNI y mm,MNI z mm,volume mm3,' + (rg.own ? 'number in the atlas file' : 'centre lobe')], mni = !rg.own || rg.space === 'mni';
     var A = rg.affine, det3 = function (m) { return m ? Math.abs(m[0] * (m[5] * m[10] - m[6] * m[9]) - m[1] * (m[4] * m[10] - m[6] * m[8]) + m[2] * (m[4] * m[9] - m[5] * m[8])) : 0; }, cube = A ? det3(A) : 8, toScan = conn.M && det3(conn.M) ? 1 / det3(conn.M) : 1;   /* a region's volume on the scan grid: its atlas voxels x the atlas voxel's volume, carried into scan mm by the lining-up */
     rg.names.forEach(function (n, i) {
       var r = i + 1, x = info[i] || {}, at = c ? [c[3 * r], c[3 * r + 1], c[3 * r + 2]] : null, sc = at && inv ? apply(inv, at, 1, [0, 0, 0]) : null, f = function (v) { return (+v).toFixed(1); };
-      regions.push([r, q(labels[i]), q(plain[i]), x.side || '', q(x.group || ''), q(x.atlas || '')].concat(sc ? sc.map(f) : ['', '', ''], at ? at.map(f) : ['', '', ''], [rg.vox ? Math.round(rg.vox[r] * cube * toScan) : '', q(at ? regionLobe(n, at) : '')]).join(','));
+      regions.push([r, q(labels[i]), q(plain[i]), x.side || '', q(x.group || ''), q(rg.own ? rg.source : x.atlas || '')].concat(sc ? sc.map(f) : ['', '', ''], at && mni ? at.map(f) : ['', '', ''], [rg.vox ? Math.round(rg.vox[r] * cube * toScan) : '', rg.own ? rg.codes[i] : q(at ? regionLobe(n, at) : '')]).join(','));
     });
     return {
       matrix: table ? grid('region', function (k) { return counts[k]; }) : null,
@@ -6634,9 +6730,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractNetwo
   /* The methods sentences for the connection table. */
   function connectionsText(conn) {
     var lines = conn.lines != null ? conn.lines : conn.ends / 2, fbcK = conn.weighted && conn.mu > 0 && conn.voxelVolume > 0;
-    var t = 'Each streamline end was assigned to a grey-matter region (Schaefer et al., 2018, 100 parcels, 7 networks; Tian et al., 2020, scale I; Diedrichsen et al., 2009; Iglesias et al., 2015; MNI152 2009c, 2 mm), carried into the scan by the same alignment: the region of the voxel the end fell in (nearest voxel centre, as DIPY\'s connectivity_matrix), or, for an end in no region, that of the nearest labelled voxel within ' + (conn.search || 0) + ' mm (the idea of the radial search of MRtrix3\'s tck2connectome). ' +
+    var own = conn.regions && conn.regions.own ? conn.regions : null, atScan = own && own.space !== 'mni';
+    var t = 'Each streamline end was assigned to a ' + (own ? 'region of an atlas supplied by the user (' + own.source + ', ' + own.names.length + ' regions), ' + (atScan ? 'read in the space of the scan by the positions in its header, without registration' : 'taken to be in MNI152 space and carried into the scan by the registration to the tract atlas') : 'grey-matter region (Schaefer et al., 2018, 100 parcels, 7 networks; Tian et al., 2020, scale I; Diedrichsen et al., 2009; Iglesias et al., 2015; MNI152 2009c, 2 mm), carried into the scan by the same alignment') + ': the region of the voxel the end fell in (nearest voxel centre, as DIPY\'s connectivity_matrix), or, for an end in no region, that of the nearest labelled voxel within ' + (conn.search || 0) + ' mm (the idea of the radial search of MRtrix3\'s tck2connectome). ' +
       conn.none + ' of ' + conn.ends + ' streamline ends (' + (100 * conn.none / Math.max(1, conn.ends)).toFixed(1) + '%) fell in no region and are not in the tables.' +
-      (conn.M ? (conn.M.bend ? ' The registration included the non-linear (SyN) step (experimental).' : ' The registration was linear only (nine parameters), without a non-linear step.') : '') +
+      (conn.M && !atScan ? (conn.M.bend ? ' The registration included the non-linear (SyN) step (experimental).' : ' The registration was linear only (nine parameters), without a non-linear step.') : '') +
       (conn.joined != null ? ' ' + conn.joined + ' of ' + lines + ' streamlines (' + (100 * conn.joined / Math.max(1, lines)).toFixed(1) + '%) joined two different regions; ' + conn.same + ' had both ends in one region and the rest at least one end in none.' : '');
     if (conn.named) return t + ' Named tracts are capped at a set number of streamlines each, so no region-by-region matrix was made: the pairs file lists the regions where each tract\'s streamlines end.';
     t += ' The matrices hold the ' + (conn.R - 1) + ' regions under their atlas labels, with self-connections set to zero; the regions file gives each label\'s name, network, centre and volume (mm3, its atlas voxels carried onto the scan grid by the alignment). In the mean-lengths grid a pair joined by no streamline is an empty cell, not 0.';
@@ -6749,11 +6846,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractNetwo
   /* The methods sentences. list: the regions as the page keeps them ({ role, center, radius } or { role, name }). With kept and from: the
      set was filtered (no new tracking); without: the regions were used for tracking again (named regions as masks on the scan grid). */
   function regionsText(list, kept, from, search) {
-    var words = { seed: 'pass through', pass: 'pass through', avoid: 'avoid', end: 'end in' }, filtered = kept != null, named = list.some(function (r) { return !r.center; });
-    var parts = list.filter(function (r) { return words[r.role]; }).map(function (r) { return words[r.role] + (r.center ? ' a sphere of radius ' + (+(+r.radius).toFixed(1)) + ' mm at (' + r.center.map(function (x) { return +(+x).toFixed(1); }).join(', ') + ') mm' : ' the region ' + r.name); });
+    var words = { seed: 'pass through', pass: 'pass through', avoid: 'avoid', end: 'end in' }, filtered = kept != null, named = list.some(function (r) { return !r.center && !r.own; }), own = list.some(function (r) { return r.own; });
+    var parts = list.filter(function (r) { return words[r.role]; }).map(function (r) { return words[r.role] + (r.center ? ' a sphere of radius ' + (+(+r.radius).toFixed(1)) + ' mm at (' + r.center.map(function (x) { return +(+x).toFixed(1); }).join(', ') + ') mm' : ' the region ' + r.name + (r.own ? ' (' + r.own + (r.space === 'mni' ? ', in MNI152 space, placed by the linear registration to the atlas' : '') + (r.margin ? ', expanded by ' + r.margin + ' mm' : '') + ')' : '')); });
     var t = filtered ? 'The ' + from + ' streamlines were then filtered by regions of interest in the viewer, without re-tracking' + (parts.length ? ': streamlines had to ' + parts.join('; ') : '') + '. ' + kept + ' streamlines were kept.' : '';
     return t + (named ? (t ? ' ' : '') + 'Named regions were taken from the grey-matter regions of the connection table (Schaefer et al., 2018; Tian et al., 2020; Diedrichsen et al., 2009; Iglesias et al., 2015), carried into the scan with the same alignment to the atlas; ' +
-      (filtered ? 'a streamline passed through such a region if one of its points fell in a voxel of the region, or if one of its ends was assigned to it by the connection table\'s rule (the nearest voxel, or with none the nearest labelled voxel within ' + search + ' mm).' : 'each was used as a mask of the scan voxels whose centre fell in the region, or, outside every region, whose nearest labelled voxel within ' + search + ' mm belonged to it.') : '');
+      (filtered ? 'a streamline passed through such a region if one of its points fell in a voxel of the region, or if one of its ends was assigned to it by the connection table\'s rule (the nearest voxel, or with none the nearest labelled voxel within ' + search + ' mm).' : 'each was used as a mask of the scan voxels whose centre fell in the region, or, outside every region, whose nearest labelled voxel within ' + search + ' mm belonged to it.') : '') +
+      (own ? (t || named ? ' ' : '') + 'Regions with a file name were supplied by the user: a point lay in such a region if the nearest voxel of the file\'s own grid belonged to it.' : '');
   }
 
   /* Split a named result into one result per tract (for display and saving). */
@@ -9738,6 +9836,363 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractNetwo
   return { measure: measure, lines: lines, methodsText: methodsText, record: record, _: { outliers: outliers, snr: snr, maskCheck: maskCheck } };
 });
 
+/* TractOwn: files the person already has, used in place of the ones the page makes: a brain mask, single regions, and a whole atlas (a label
+   image, with or without a list of names) for the regions panel and the connection table. In the browser or in Node; no dependencies.
+
+   Every file may be on a grid of its own (another voxel size, another orientation): it is lined up by the positions in its header, never by
+   its voxel numbers. A mask is brought to the scan's grid by the nearest voxel (as MRtrix3's mrtransform -template -interp nearest). Regions
+   and labels stay on their own grid, and a streamline point is looked up there. Inputs: vol = TractEngine.readNifti's result. */
+(function (root, factory) {
+  var m = factory();
+  if (typeof module === 'object' && module.exports) module.exports = m; else root.TractOwn = m;
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  var MAX_LABELS = 2000, MARGIN_MAX = 10;
+
+  function invert(A) {                                    /* a 3 x 4 (or 4 x 4) affine, row by row */
+    var a = A[0], b = A[1], c = A[2], d = A[4], e = A[5], f = A[6], g = A[8], h = A[9], i = A[10], det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+    var R = [(e * i - f * h) / det, (c * h - b * i) / det, (b * f - c * e) / det, (f * g - d * i) / det, (a * i - c * g) / det, (c * d - a * f) / det, (d * h - e * g) / det, (b * g - a * h) / det, (a * e - b * d) / det];
+    return [R[0], R[1], R[2], -(R[0] * A[3] + R[1] * A[7] + R[2] * A[11]), R[3], R[4], R[5], -(R[3] * A[3] + R[4] * A[7] + R[5] * A[11]), R[6], R[7], R[8], -(R[6] * A[3] + R[7] * A[7] + R[8] * A[11])];
+  }
+  function mult(A, B) {                                   /* A after B, both 3 x 4 */
+    var o = [], r, c; for (r = 0; r < 3; r++) for (c = 0; c < 4; c++) o.push(A[4 * r] * B[c] + A[4 * r + 1] * B[4 + c] + A[4 * r + 2] * B[8 + c] + (c === 3 ? A[4 * r + 3] : 0)); return o;
+  }
+  function sizes(A) { return [0, 1, 2].map(function (c) { return Math.hypot(A[c], A[4 + c], A[8 + c]); }); }
+  /* do two grids have the same size and sit in the same place, to a tenth of a voxel at every corner? */
+  function sameGrid(d, A, d2, A2) {
+    if (d[0] !== d2[0] || d[1] !== d2[1] || d[2] !== d2[2]) return false;
+    var tol = 0.1 * Math.min.apply(null, sizes(A)), c, r;
+    for (c = 0; c < 8; c++) { var s = 0; for (r = 0; r < 3; r++) { var q = (A[4 * r] - A2[4 * r]) * (c & 1 ? d[0] - 1 : 0) + (A[4 * r + 1] - A2[4 * r + 1]) * (c & 2 ? d[1] - 1 : 0) + (A[4 * r + 2] - A2[4 * r + 2]) * (c & 4 ? d[2] - 1 : 0) + A[4 * r + 3] - A2[4 * r + 3]; s += q * q; } if (Math.sqrt(s) > tol) return false; }
+    return true;
+  }
+  function one(vol, what, same) {                         /* the file must hold one image with a position, or (same) lie on the scan's own grid voxel for voxel */
+    if (vol.dims[3] > 1) throw new Error('This file holds ' + vol.dims[3] + ' volumes. ' + what + ' is a single volume.');
+    if (vol.orientation === 'none' && !same) throw new Error('This file does not say where it lies (no sform or qform), so it cannot be aligned with the scan. Save it again with the position of the image it was drawn on.');
+  }
+  /* what the numbers in an image are: 'binary' (0 and one other value), 'labels' (whole numbers, few of them) or 'values' */
+  function valuesOf(vol) {
+    var D = vol.data, n = vol.dims[0] * vol.dims[1] * vol.dims[2], seen = new Map(), whole = true, v, x, last = NaN;
+    for (v = 0; v < n; v++) {
+      x = D[v] * vol.slope + vol.inter; if (x === last || x === 0) continue; last = x;   /* runs of one value are common, so most voxels need no lookup */
+      if (!seen.has(x)) { if (Math.abs(x - Math.round(x)) > 1e-3 || x < 0) whole = false; seen.set(x, 1); if (seen.size > MAX_LABELS) return { kind: 'values', n: seen.size, whole: whole }; }
+    }
+    return { kind: seen.size === 0 ? 'empty' : seen.size === 1 ? 'binary' : whole ? 'labels' : 'values', n: seen.size, whole: whole };
+  }
+
+  /* ---------- a brain mask ---------- */
+  function countOnes(m) { var c = 0; for (var i = 0; i < m.length; i++) c += m[i] ? 1 : 0; return c; }
+  /* The file on the scan's grid: a scan voxel is in the mask when the file's voxel nearest to its centre is above 0. */
+  function maskOnGrid(vol, dims, affine) {
+    var same = sameGrid(dims, affine, vol.dims, vol.affine); one(vol, 'A brain mask', same);
+    var nx = dims[0], ny = dims[1], nz = dims[2], out = new Uint8Array(nx * ny * nz), v = 0, i, j, k, D = vol.data, d = vol.dims, kind = valuesOf(vol).kind;
+    var T = same ? null : mult(invert(vol.affine), affine);
+    for (k = 0; k < nz; k++) for (j = 0; j < ny; j++) for (i = 0; i < nx; i++, v++) {
+      var q = v;
+      if (T) {
+        var a = Math.round(T[0] * i + T[1] * j + T[2] * k + T[3]), b = Math.round(T[4] * i + T[5] * j + T[6] * k + T[7]), c = Math.round(T[8] * i + T[9] * j + T[10] * k + T[11]);
+        if (a < 0 || b < 0 || c < 0 || a >= d[0] || b >= d[1] || c >= d[2]) continue; q = a + d[0] * (b + d[1] * c);
+      }
+      if (D[q] * vol.slope + vol.inter > 0) out[v] = 1;
+    }
+    var n = countOnes(out);
+    if (!n) throw new Error('No voxel of this mask falls inside the scan. It may be in another space (for example a T1-weighted image that is not aligned with the diffusion scan, or MNI space).');
+    if (n === out.length) throw new Error('This mask covers every voxel of the scan, so it does not separate brain from background.');
+    return { mask: out, voxels: n, resampled: !same, binary: kind === 'binary' };
+  }
+  /* Grow (steps > 0) or shrink a mask by whole voxels through faces, as MRtrix3's maskfilter dilate and erode with -npass: the image's edge
+     counts as outside the mask when growing, and an edge voxel is removed when shrinking. */
+  function growMask(mask, dims, steps) {
+    var nx = dims[0], ny = dims[1], nz = dims[2], nxy = nx * ny, cur = Uint8Array.from(mask), n, x, y, z, v, up = steps > 0;
+    for (n = Math.abs(Math.round(steps)); n > 0; n--) {
+      var out = Uint8Array.from(cur);
+      for (z = 0, v = 0; z < nz; z++) for (y = 0; y < ny; y++) for (x = 0; x < nx; x++, v++) {
+        if (up ? cur[v] : !cur[v]) continue;
+        if (up) { if ((x && cur[v - 1]) || (x < nx - 1 && cur[v + 1]) || (y && cur[v - nx]) || (y < ny - 1 && cur[v + nx]) || (z && cur[v - nxy]) || (z < nz - 1 && cur[v + nxy])) out[v] = 1; }
+        else if (!x || !y || !z || x === nx - 1 || y === ny - 1 || z === nz - 1 || !cur[v - 1] || !cur[v + 1] || !cur[v - nx] || !cur[v + nx] || !cur[v - nxy] || !cur[v + nxy]) out[v] = 0;
+      }
+      cur = out;
+    }
+    return cur;
+  }
+  function dice(a, b) { var both = 0, na = 0, nb = 0; for (var i = 0; i < a.length; i++) { if (a[i]) na++; if (b[i]) nb++; if (a[i] && b[i]) both++; } return na + nb ? 2 * both / (na + nb) : 1; }
+
+  /* ---------- names for the numbers in a label image ----------
+     Read from: a FreeSurfer colour table (number, name, R G B A), an MRtrix3 connectome lookup table, an ITK-SNAP label file (the name in
+     quotes at the end), a BIDS _dseg.tsv (columns index and name), a .csv or .tsv with such a heading, "number name" lines, or one name per
+     line (line 1 names label 1). Returns a Map from number to name. */
+  function parseNames(text) {
+    var out = new Map(), rows = text.replace(/^\ufeff/, '').split(/\r?\n/).map(function (l) { return l.trim(); }).filter(function (l) { return l && !/^(#|\/\/|%)/.test(l); });
+    if (!rows.length) throw new Error('The names file is empty.');
+    var sep = rows[0].indexOf('\t') >= 0 ? '\t' : rows[0].indexOf(',') >= 0 ? ',' : null, unq = function (s) { return s.trim().replace(/^"(.*)"$/, '$1').trim(); };
+    var cells = function (r) { if (sep === '\t' || r.indexOf('"') < 0) return r.split(sep); var o = [], c = '', q = false; for (var i = 0; i < r.length; i++) { var h = r.charAt(i); if (h === '"') q = !q; else if (h === sep && !q) { o.push(c); c = ''; } else c += h; } o.push(c); return o; };   /* a comma inside quotation marks is part of the name */
+    if (sep) {
+      var head = cells(rows[0]).map(function (h) { return unq(h).toLowerCase(); }), a = -1, b = -1;
+      head.forEach(function (h, i) { if (a < 0 && /^(index|label|id|value|number|region_?id|label_?id|roi|no\.?)$/.test(h)) a = i; if (b < 0 && /^(name|label_?name|region|region_?name|structure|abbreviation|short_?name|full_?name)$/.test(h)) b = i; });
+      if (a < 0 && b >= 0) a = head.findIndex(function (h, i) { return i !== b && rows.slice(1).every(function (r) { return /^\d+$/.test(unq(cells(r)[i] || '')); }); });
+      if (a >= 0 && b < 0) b = head.findIndex(function (h, i) { return i !== a && /^label$/.test(h); });
+      if (a >= 0 && b >= 0 && !/^\d+$/.test(head[a])) {
+        rows.slice(1).forEach(function (r) { var c = cells(r), n = unq(c[a] || ''), t = unq(c[b] || ''); if (/^\d+$/.test(n) && +n > 0 && t) out.set(+n, t); });
+        if (out.size) return out;
+      }
+    }
+    var numbered = rows.filter(function (r) { return /^"?\d+"?[\s,;:]/.test(r); });
+    if (numbered.length >= 0.5 * rows.length) numbered.forEach(function (r) {
+      var m = /^"?(\d+)"?[\s,;:]+(.*)$/.exec(r), n = +m[1], t = m[2].trim(), q = /"([^"]+)"\s*$/.exec(t);
+      if (q && /^[\d.\s]*"/.test(t)) t = q[1];            /* ITK-SNAP: numbers, then the name in quotes */
+      else t = t.replace(/([\s,;]+-?\d+(\.\d+)?){3,}\s*$/, '');   /* the colour (and MNI position) after the name */
+      t = unq(t.replace(/\t+/g, ' ').replace(/\s{2,}/g, ' ')); if (n > 0 && t && !out.has(n)) out.set(n, t);
+    });
+    else rows.forEach(function (r, i) { out.set(i + 1, unq(r)); });
+    if (!out.size) throw new Error('No region names were found in the names file. Each line needs a number and a name.');
+    return out;
+  }
+
+  /* ---------- a whole atlas: a label image ----------
+     Gives the same kind of object as TractNamer.loadRegions, so the regions panel and the connection table use it the same way: names and
+     labels renumbered 1, 2, 3... in the order of the file's own numbers, which are kept in codes. metric: millimetres squared from voxel
+     steps, so a search radius is a true distance on any grid. */
+  function loadLabels(vol, names, source) {
+    one(vol, 'An atlas');
+    var kind = valuesOf(vol);
+    if (kind.kind === 'empty') throw new Error('This image is empty: every voxel is 0.');
+    if (kind.n > MAX_LABELS) throw new Error('This image holds more than ' + MAX_LABELS.toLocaleString('en-GB') + ' different values, so it is not an atlas of regions. An atlas gives every voxel of a region the same whole number.');
+    if (!kind.whole) throw new Error('This image holds values that are not whole numbers, so it is not an atlas of regions. If it is a probability map, threshold it first. If it was resampled, use nearest-neighbour interpolation.');
+    var d = vol.dims, n = d[0] * d[1] * d[2], D = vol.data, A = Array.prototype.slice.call(vol.affine), count = new Map(), v, x;
+    for (v = 0; v < n; v++) { x = Math.round(D[v] * vol.slope + vol.inter); if (x > 0) count.set(x, (count.get(x) || 0) + 1); }
+    var codes = Array.from(count.keys()).sort(function (p, q) { return p - q; }), at = new Map(), R = codes.length + 1, lab = new Uint16Array(n), cen = new Float64Array(3 * R), vox = new Int32Array(R);
+    codes.forEach(function (c, i) { at.set(c, i + 1); });
+    for (v = 0; v < n; v++) { x = Math.round(D[v] * vol.slope + vol.inter); if (!(x > 0)) continue; var r = at.get(x), i = v % d[0], j = Math.floor(v / d[0]) % d[1], k = Math.floor(v / (d[0] * d[1])); lab[v] = r; vox[r]++; cen[3 * r] += A[0] * i + A[1] * j + A[2] * k + A[3]; cen[3 * r + 1] += A[4] * i + A[5] * j + A[6] * k + A[7]; cen[3 * r + 2] += A[8] * i + A[9] * j + A[10] * k + A[11]; }
+    for (r = 3; r < 3 * R; r++) cen[r] /= vox[Math.floor(r / 3)];
+    return rename({ own: true, source: source || '', names: [], codes: codes, named: 0, deep: 0, dims: d.slice(0, 3), affine: A, inv: invert(A), labels: lab, centre: cen, vox: vox, metric: metric(A) }, names);
+  }
+  function rename(regions, names) {                       /* names for the file's own numbers (a Map); a number without one is called by its number, and a name used twice gets its number too */
+    var used = {}, named = 0;
+    regions.names = regions.codes.map(function (c) { var t = names && names.get(c); if (t) named++; else t = 'Region ' + c; if (used[t]) t += ' (' + c + ')'; used[t] = 1; return t; });
+    regions.named = named; return regions;
+  }
+  function metric(A) { var g = [], a, b; for (a = 0; a < 3; a++) for (b = 0; b < 3; b++) g.push(A[a] * A[b] + A[4 + a] * A[4 + b] + A[8 + a] * A[8 + b]); return g; }
+  /* Does the header say the image is in MNI space? (sform or qform code 4; code 3, Talairach, is treated the same: programs use the two loosely.) */
+  function saysMni(vol) { return vol.spaceCode === 4 || vol.spaceCode === 3; }
+  /* the share of an atlas's labelled voxels that lie inside the scan's brain mask when its positions are read as M (scan mm -> atlas mm):
+     an atlas read in the wrong space mostly misses */
+  function overlap(regions, M, mask, dims, affine) {
+    var T = mult(invert(affine), mult(invert(M), regions.affine)), d = regions.dims, L = regions.labels, hit = 0, all = 0, v = 0, i, j, k;
+    for (k = 0; k < d[2]; k++) for (j = 0; j < d[1]; j++) for (i = 0; i < d[0]; i++, v++) { if (!L[v]) continue; all++;
+      var a = Math.round(T[0] * i + T[1] * j + T[2] * k + T[3]), b = Math.round(T[4] * i + T[5] * j + T[6] * k + T[7]), c = Math.round(T[8] * i + T[9] * j + T[10] * k + T[11]);
+      if (a >= 0 && b >= 0 && c >= 0 && a < dims[0] && b < dims[1] && c < dims[2] && mask[a + dims[0] * (b + dims[1] * c)]) hit++; }
+    return all ? hit / all : 0;
+  }
+
+  /* ---------- one region ----------
+     { name, file, dims, affine, inv, mask, voxels, volume (mm3), centre (mm) }: the region's own voxels, cut out of the file with nothing round them. */
+  function cut(inside, d, A, name, file) {                /* inside(v): is voxel v in the region */
+    var lo = [Infinity, Infinity, Infinity], hi = [-1, -1, -1], v = 0, i, j, k, n = 0, c = [0, 0, 0];
+    for (k = 0; k < d[2]; k++) for (j = 0; j < d[1]; j++) for (i = 0; i < d[0]; i++, v++) if (inside(v)) { n++; if (i < lo[0]) lo[0] = i; if (j < lo[1]) lo[1] = j; if (k < lo[2]) lo[2] = k; if (i > hi[0]) hi[0] = i; if (j > hi[1]) hi[1] = j; if (k > hi[2]) hi[2] = k; c[0] += i; c[1] += j; c[2] += k; }
+    if (!n) throw new Error('This region holds no voxels.');
+    var e = [hi[0] - lo[0] + 1, hi[1] - lo[1] + 1, hi[2] - lo[2] + 1], m = new Uint8Array(e[0] * e[1] * e[2]), w = 0;
+    for (k = 0; k < e[2]; k++) for (j = 0; j < e[1]; j++) for (i = 0; i < e[0]; i++, w++) if (inside(i + lo[0] + d[0] * (j + lo[1] + d[1] * (k + lo[2])))) m[w] = 1;
+    return region(m, e, shift(A, lo), name, file, n);
+  }
+  function shift(A, o) { var B = Array.prototype.slice.call(A, 0, 12), r; for (r = 0; r < 3; r++) B[4 * r + 3] = A[4 * r] * o[0] + A[4 * r + 1] * o[1] + A[4 * r + 2] * o[2] + A[4 * r + 3]; return B; }
+  function region(m, e, A, name, file, n) {
+    var c = [0, 0, 0], v = 0, i, j, k; for (k = 0; k < e[2]; k++) for (j = 0; j < e[1]; j++) for (i = 0; i < e[0]; i++, v++) if (m[v]) { c[0] += i; c[1] += j; c[2] += k; }
+    c = c.map(function (x) { return x / n; });
+    var det = Math.abs(A[0] * (A[5] * A[10] - A[6] * A[9]) - A[1] * (A[4] * A[10] - A[6] * A[8]) + A[2] * (A[4] * A[9] - A[5] * A[8]));
+    return { name: name, file: file || '', dims: e, affine: A, inv: invert(A), mask: m, voxels: n, volume: n * det, centre: [0, 1, 2].map(function (r) { return A[4 * r] * c[0] + A[4 * r + 1] * c[1] + A[4 * r + 2] * c[2] + A[4 * r + 3]; }) };
+  }
+  function regionFromImage(vol, name, file) {
+    one(vol, 'A region');
+    var D = vol.data, s = vol.slope, t = vol.inter; return cut(function (v) { return D[v] * s + t > 0; }, vol.dims, vol.affine, name, file);
+  }
+  /* region number label of an own atlas, in scan mm. M: scan mm -> the atlas's mm (null: the atlas is in the scan's space) */
+  function regionFromLabels(regions, label, M) {
+    var L = regions.labels, r = cut(function (v) { return L[v] === label; }, regions.dims, regions.affine, regions.names[label - 1], regions.source);
+    if (!M) return r;
+    return region(r.mask, r.dims, mult(invert(M), r.affine), r.name, r.file, r.voxels);
+  }
+  /* The region grown by margin mm: every voxel (of the region's own grid) whose centre is within margin of the centre of one of its voxels.
+     Tracking stops in white matter, short of the grey matter, so a grey-matter region usually needs a margin of a few mm. */
+  function grown(r, margin) {
+    if (!(margin > 0)) return r;
+    var G = metric(r.affine), det = r.volume / r.voxels, inv = r.inv, pad = [0, 1, 2].map(function (a) { return Math.ceil(margin * Math.hypot(inv[4 * a], inv[4 * a + 1], inv[4 * a + 2]) + 1e-9); }), e = r.dims.map(function (n, a) { return n + 2 * pad[a]; });
+    var off = [], a, b, c, i, j, k, v = 0, m = new Uint8Array(e[0] * e[1] * e[2]), n = 0, q;
+    for (c = -pad[2]; c <= pad[2]; c++) for (b = -pad[1]; b <= pad[1]; b++) for (a = -pad[0]; a <= pad[0]; a++) if (dist2(G, a, b, c) <= margin * margin + 1e-9) off.push(a + e[0] * (b + e[1] * c));
+    var d = r.dims, M = r.mask;
+    for (k = 0; k < d[2]; k++) for (j = 0; j < d[1]; j++) for (i = 0; i < d[0]; i++, v++) { if (!M[v]) continue;
+      var w = i + pad[0] + e[0] * (j + pad[1] + e[1] * (k + pad[2]));
+      for (q = 0; q < off.length; q++) m[w + off[q]] = 1; }
+    for (v = 0; v < m.length; v++) n += m[v];
+    var g = region(m, e, shift(r.affine, pad.map(function (p) { return -p; })), r.name, r.file, n); g.volume = n * det; return g;
+  }
+  function dist2(G, a, b, c) { return a * (G[0] * a + G[1] * b + G[2] * c) + b * (G[3] * a + G[4] * b + G[5] * c) + c * (G[6] * a + G[7] * b + G[8] * c); }
+  /* is the point p[o..o+2] (scan mm) in the region? its nearest voxel */
+  function test(r) {
+    var I = r.inv, d = r.dims, m = r.mask;
+    return function (p, o) {
+      var x = p[o], y = p[o + 1], z = p[o + 2], i = Math.round(I[0] * x + I[1] * y + I[2] * z + I[3]); if (i < 0 || i >= d[0]) return false;
+      var j = Math.round(I[4] * x + I[5] * y + I[6] * z + I[7]); if (j < 0 || j >= d[1]) return false;
+      var k = Math.round(I[8] * x + I[9] * y + I[10] * z + I[11]); return k >= 0 && k < d[2] && m[i + d[0] * (j + d[1] * k)] > 0;
+    };
+  }
+  /* the region's voxel centres in scan mm, at most `most` of them (evenly thinned), for drawing */
+  function points(r, most) {
+    var step = Math.max(1, Math.ceil(r.voxels / (most || 20000))), out = [], v = 0, n = 0, i, j, k, A = r.affine, d = r.dims;
+    for (k = 0; k < d[2]; k++) for (j = 0; j < d[1]; j++) for (i = 0; i < d[0]; i++, v++) if (r.mask[v] && n++ % step === 0) out.push(A[0] * i + A[1] * j + A[2] * k + A[3], A[4] * i + A[5] * j + A[6] * k + A[7], A[8] * i + A[9] * j + A[10] * k + A[11]);
+    return Float32Array.from(out);
+  }
+
+  /* ---------- methods sentences ---------- */
+  /* A mask drawn on the scan as it came, after the scan's distortion correction: redrawn along the same field (un: TractUnwarp's result) as the
+     images, without the brightness factor; a voxel at least half covered is in. */
+  function unwarpMask(C, mask, vol, un) {
+    var f = new Float32Array(mask.length), out = new Uint8Array(mask.length), i; for (i = 0; i < f.length; i++) f[i] = mask[i] ? 1 : 0;
+    var r = C.redraw({ dims: [vol.dims[0], vol.dims[1], vol.dims[2], 1], voxel: vol.voxel, affine: vol.affine, data: f }, new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]), { redraw: 'linear', warp: { field: un.field, jacobian: null, pe: un.pe } }).data;
+    for (i = 0; i < f.length; i++) out[i] = r[i] >= 0.5 ? 1 : 0;
+    return out;
+  }
+  function maskText(o) {                                  /* o: { name, resampled, grow, unwarped } */
+    return 'a brain mask supplied by the user (' + o.name + (o.resampled ? ', resampled to the diffusion grid by nearest neighbour' : '') + (o.grow ? ', ' + (o.grow > 0 ? 'dilated' : 'eroded') + ' by ' + Math.abs(o.grow) + (Math.abs(o.grow) === 1 ? ' voxel' : ' voxels') : '') + (o.unwarped ? ', moved with the distortion correction' : '') + '; not eroded further for tracking)';
+  }
+
+  return { MAX_LABELS: MAX_LABELS, MARGIN_MAX: MARGIN_MAX, sameGrid: sameGrid, valuesOf: valuesOf, maskOnGrid: maskOnGrid, growMask: growMask, unwarpMask: unwarpMask, dice: dice, parseNames: parseNames, loadLabels: loadLabels, rename: rename, saysMni: saysMni, overlap: overlap,
+    regionFromImage: regionFromImage, regionFromLabels: regionFromLabels, grown: grown, test: test, points: points, maskText: maskText, invert: invert, mult: mult, metric: metric, dist2: dist2 };
+});
+
+/* TractModelFiles: the fibre model as images other programs read: the fibre orientation distribution (FOD) as spherical harmonics, the amounts
+   of grey matter and fluid (multi-tissue CSD), the fibre directions kept in each voxel, the diffusion tensor, the T1's five-tissue map and the
+   brain mask. In the browser or in Node; no dependencies.
+
+   Two conventions, because the two programs disagree on both the axes and the harmonics:
+   'mrtrix'  directions along the scanner's axes (as every MRtrix3 command expects); harmonics in MRtrix3's basis (l = 0, 2, ..., m = -l..l;
+             m > 0 is sqrt(2) Re Y_l^m, m < 0 is sqrt(2) Im Y_l^|m|; core/math/SH.h); the tensor as D11, D22, D33, D12, D13, D23 (dwi2tensor);
+             fibre directions scaled by their height, not a number where there is none (sh2peaks).
+   'dipy'    directions along the image's own axes (as DIPY's trackers use them); harmonics in DIPY's default basis (descoteaux07, legacy); the
+             tensor as Dxx, Dxy, Dyy, Dxz, Dyz, Dzz (dipy.reconst.dti.lower_triangular); 0 where there is no fibre direction.
+   The basis is turned by one matrix found once: the values of one basis on many directions, solved for in the other. Harmonics of one order
+   turn among themselves, so this is exact. fix: { flip, axes }, the correction for a directions file read the wrong way round (TractEngine.flipCheck),
+   applied here too, so the directions saved are the ones the tracts followed. */
+(function (root, factory) {
+  var m = factory();
+  if (typeof module === 'object' && module.exports) module.exports = m; else root.TractModelFiles = m;
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  function rotation(A) {                                  /* image axes -> scanner axes: the affine without its voxel sizes (row by row) */
+    var R = [], z = [0, 1, 2].map(function (c) { return Math.hypot(A[c], A[4 + c], A[8 + c]); }), r, c; for (r = 0; r < 3; r++) for (c = 0; c < 3; c++) R.push(A[4 * r + c] / z[c]); return R;
+  }
+  /* the 3 x 3 matrix that takes a direction as fitted to the one written: the fix, then (MRtrix3) the turn to the scanner's axes */
+  function toOut(model, conv, fix) {
+    var f = (fix && fix.flip) || [1, 1, 1], ax = (fix && fix.axes) || [0, 1, 2], F = [0, 0, 0, 0, 0, 0, 0, 0, 0], a, r, c, k;
+    for (a = 0; a < 3; a++) F[3 * a + ax[a]] = f[a];
+    if (conv === 'dipy') return F;
+    var R = rotation(model.affine), o = [];
+    for (r = 0; r < 3; r++) for (c = 0; c < 3; c++) { var s = 0; for (k = 0; k < 3; k++) s += R[3 * r + k] * F[3 * k + c]; o.push(s); }
+    return o;
+  }
+  function solve(A, B, n, m) {                            /* A X = B (A n x n, B n x m), Gauss-Jordan with pivoting, in place; X in B */
+    for (var c = 0; c < n; c++) {
+      var p = c, r, k; for (r = c + 1; r < n; r++) if (Math.abs(A[r * n + c]) > Math.abs(A[p * n + c])) p = r;
+      if (p !== c) { for (k = 0; k < n; k++) { var t = A[c * n + k]; A[c * n + k] = A[p * n + k]; A[p * n + k] = t; } for (k = 0; k < m; k++) { t = B[c * m + k]; B[c * m + k] = B[p * m + k]; B[p * m + k] = t; } }
+      var d = A[c * n + c]; for (k = c; k < n; k++) A[c * n + k] /= d; for (k = 0; k < m; k++) B[c * m + k] /= d;
+      for (r = 0; r < n; r++) if (r !== c) { var f = A[r * n + c]; if (!f) continue; for (k = c; k < n; k++) A[r * n + k] -= f * A[c * n + k]; for (k = 0; k < m; k++) B[r * m + k] -= f * B[c * m + k]; }
+    }
+    return B;
+  }
+  /* K x K: harmonics as fitted (DIPY's legacy basis, image axes) -> harmonics as written */
+  function shMatrix(E, lmax, conv, T) {
+    var K = (lmax + 1) * (lmax + 2) / 2, S = E.sphere().dirs, n = S.length / 3, Bt = new Float64Array(n * K), Bo = new Float64Array(n * K), i, j, k, l, m;
+    for (i = 0; i < n; i++) {
+      var x = S[3 * i], y = S[3 * i + 1], z = S[3 * i + 2], q = [T[0] * x + T[3] * y + T[6] * z, T[1] * x + T[4] * y + T[7] * z, T[2] * x + T[5] * y + T[8] * z];   /* the written direction, taken back (T is a turn, so its transpose undoes it) */
+      E._.shBasis(lmax, q[0], q[1], q[2], Bo, i * K); E._.shBasis(lmax, x, y, z, Bt, i * K);
+      if (conv === 'mrtrix') for (l = 2; l <= lmax; l += 2) for (m = 1; m <= l; m++) { var c = i * K + l * (l + 1) / 2, t = Bt[c + m]; Bt[c + m] = Bt[c - m]; Bt[c - m] = t; }   /* MRtrix3 keeps the cosine at +m and the sine at -m, DIPY's legacy basis the other way round */
+    }
+    var N = new Float64Array(K * K), P = new Float64Array(K * K);
+    for (i = 0; i < n; i++) for (j = 0; j < K; j++) { var b = Bt[i * K + j]; for (k = 0; k < K; k++) { N[j * K + k] += b * Bt[i * K + k]; P[j * K + k] += b * Bo[i * K + k]; } }
+    return solve(N, P, K, K);
+  }
+  function vol4(model, n, data) { return { dims: [model.dims[0], model.dims[1], model.dims[2], n], voxel: model.voxel.slice(), affine: Float64Array.from(model.affine), data: data }; }
+
+  function fodVolume(E, model, conv, fix) {
+    var C = model.csd, K = (C.lmax + 1) * (C.lmax + 2) / 2, nv = model.mask.length, out = new Float32Array(nv * K), M = shMatrix(E, C.lmax, conv, toOut(model, conv, fix)), v, j, k;
+    for (v = 0; v < nv; v++) { var r = C.shRow[v]; if (r < 0 || !model.mask[v]) continue; var o = r * K; for (j = 0; j < K; j++) { var s = 0; for (k = 0; k < K; k++) s += M[j * K + k] * C.sh[o + k]; out[v + nv * j] = s; } }
+    return vol4(model, K, out);
+  }
+  /* the amount of one isotropic tissue: its l = 0 coefficient, as dwi2fod msmt_csd writes for a tissue with an lmax of 0. e: 0 fluid, 1 grey matter */
+  function tissueVolume(model, e) {
+    var fr = model.csd.msmt.fractions, nv = model.mask.length, out = new Float32Array(nv), c = 0.5 / Math.sqrt(Math.PI); for (var v = 0; v < nv; v++) if (model.mask[v]) out[v] = fr[3 * v + e] * c; return vol4(model, 1, out);
+  }
+  /* up to 3 directions a voxel, x y z each, strongest first, as long as their height (FOD amplitude, QA, or FA for the tensor) */
+  function peaksVolume(model, follow, conv, fix) {
+    var nv = model.mask.length, T = toOut(model, conv, fix), P = follow === 'tensor' ? 1 : model[follow].peaks, out = new Float32Array(nv * 3 * P), v, p, a, d = [0, 0, 0], h;
+    if (conv === 'mrtrix') out.fill(NaN);
+    for (v = 0; v < nv; v++) { if (!model.mask[v]) continue; for (p = 0; p < P; p++) {
+      if (follow === 'tensor') { d = [model.v1[3 * v], model.v1[3 * v + 1], model.v1[3 * v + 2]]; h = model.fa[v]; }
+      else { var G = model[follow], id = G.dir[P * v + p]; if (id < 0) continue; d = [G.sphere[3 * id], G.sphere[3 * id + 1], G.sphere[3 * id + 2]]; h = (follow === 'gqi' ? G.qa : G.amp)[P * v + p]; }
+      if (!(h > 0)) continue;
+      for (a = 0; a < 3; a++) out[v + nv * (3 * p + a)] = h * (T[3 * a] * d[0] + T[3 * a + 1] * d[1] + T[3 * a + 2] * d[2]);
+    } }
+    return vol4(model, 3 * P, out);
+  }
+  /* tensor: six numbers a voxel (Dxx, Dxy, Dxz, Dyy, Dyz, Dzz) in mm2/s along the image's axes, as fitJob keeps with keepTensor */
+  function tensorVolume(model, tensor, conv, fix) {
+    var nv = model.mask.length, out = new Float32Array(nv * 6), T = toOut(model, conv, fix), at = conv === 'mrtrix' ? [[0, 0], [1, 1], [2, 2], [0, 1], [0, 2], [1, 2]] : [[0, 0], [0, 1], [1, 1], [0, 2], [1, 2], [2, 2]], v, e, i, j;
+    for (v = 0; v < nv; v++) { if (!model.mask[v]) continue;
+      var o = 6 * v, D = [tensor[o], tensor[o + 1], tensor[o + 2], tensor[o + 1], tensor[o + 3], tensor[o + 4], tensor[o + 2], tensor[o + 4], tensor[o + 5]];
+      for (e = 0; e < 6; e++) { var s = 0, r = at[e][0], c = at[e][1]; for (i = 0; i < 3; i++) for (j = 0; j < 3; j++) s += T[3 * r + i] * D[3 * i + j] * T[3 * c + j]; out[v + nv * e] = s; }
+    }
+    return vol4(model, 6, out);
+  }
+  function maskVolume(model) { return vol4(model, 1, Uint8Array.from(model.mask)); }
+
+  /* What can be saved for this model: [{ k, name, file }]. follow: the model the tracts followed */
+  function choices(model, follow, hasTissues) {
+    var out = [];
+    if (model.csd) out.push({ k: 'fod', file: 'wmfod' });
+    if (model.csd && model.csd.msmt) out.push({ k: 'tissues', file: 'gm' });
+    out.push({ k: 'peaks', file: 'peaks' }, { k: 'tensor', file: 'tensor' });
+    if (hasTissues) out.push({ k: '5tt', file: '5tt' });
+    out.push({ k: 'mask', file: 'mask' });
+    return out;
+  }
+  /* The volumes asked for: [{ name, vol }]. o: { conv, fix, follow, want: { fod: true, ... }, tensor, fiveTT } */
+  function volumes(E, model, o) {
+    var w = o.want, out = [], c = o.conv;
+    if (w.fod && model.csd) out.push({ name: 'wmfod', vol: fodVolume(E, model, c, o.fix) });
+    if (w.tissues && model.csd && model.csd.msmt) out.push({ name: 'gm', vol: tissueVolume(model, 1) }, { name: 'csf', vol: tissueVolume(model, 0) });
+    if (w.peaks) out.push({ name: 'peaks', vol: peaksVolume(model, o.follow, c, o.fix) });
+    if (w.tensor && o.tensor) out.push({ name: 'tensor', vol: tensorVolume(model, o.tensor, c, o.fix) });
+    if (w['5tt'] && o.fiveTT) out.push({ name: '5tt', vol: o.fiveTT });
+    if (w.mask) out.push({ name: 'mask', vol: maskVolume(model) });
+    return out;
+  }
+  /* the note that goes with the files: what each holds and a command that opens it */
+  function readme(model, o, stem, names) {
+    var has = function (n) { return names.indexOf(n) >= 0; }, mr = o.conv === 'mrtrix', f = function (n) { return stem + '_' + n + '.nii.gz'; }, C = model.csd, L = [];
+    var height = o.follow === 'csd' ? 'FOD amplitude' : o.follow === 'gqi' ? 'quantitative anisotropy (QA), in the scan\'s own units' : 'fractional anisotropy (FA)';
+    L.push('Fibre model files for ' + (mr ? 'MRtrix3' : 'DIPY'), '', mr ? 'Directions are along the scanner axes, as MRtrix3 expects.' : 'Directions are along the image axes (voxel coordinates), as DIPY\'s trackers use them.', 'All files share the grid and position of the diffusion scan.', '');
+    if (has('wmfod')) L.push(f('wmfod'), '  White-matter fibre orientation distribution, spherical harmonics up to order ' + C.lmax + ' (' + (C.lmax + 1) * (C.lmax + 2) / 2 + ' volumes), ' + (mr ? 'MRtrix3 basis.' : 'DIPY basis "descoteaux07" with legacy=True.'));
+    if (has('gm')) L.push(f('gm') + ' and ' + f('csf'), '  Grey matter and cerebrospinal fluid compartments (the l = 0 coefficient, one volume each)' + (C.msmt.normalised ? ', after intensity normalisation.' : '.'));
+    if (has('peaks')) L.push(f('peaks'), '  Fibre directions, three volumes (x, y, z) each, strongest first. Length: ' + height + '. ' + (mr ? 'Not a number (NaN)' : 'Zero') + ' where there is no direction.');
+    if (has('tensor')) L.push(f('tensor'), '  Diffusion tensor in mm2/s. Volumes: ' + (mr ? 'D11, D22, D33, D12, D13, D23.' : 'Dxx, Dxy, Dyy, Dxz, Dyz, Dzz (lower triangular order).'));
+    if (has('5tt')) L.push(f('5tt'), '  Tissue map from the T1-weighted image: cortical grey matter, subcortical grey matter, white matter, cerebrospinal fluid, pathological tissue (empty).');
+    if (has('mask')) L.push(f('mask'), '  Brain mask (1 inside, 0 outside).');
+    L.push('', mr ? 'MRtrix3 commands' : 'DIPY code (Python)', '');
+    if (mr) {
+      var m = has('mask') ? ' -mask ' + f('mask') + ' -seed_image ' + f('mask') : ' -seed_image <mask>';
+      if (has('wmfod')) L.push('  mrview ' + f('wmfod') + ' -odf.load_sh ' + f('wmfod'), '  tckgen -algorithm iFOD2 ' + f('wmfod') + ' tracts.tck -select 10000' + m + (has('5tt') ? ' -act ' + f('5tt') : ''));
+      if (has('peaks')) L.push('  tckgen -algorithm FACT ' + f('peaks') + ' tracts_fact.tck -select 10000' + m);
+      if (has('tensor')) L.push('  tensor2metric ' + f('tensor') + ' -fa fa.mif -vector v1.mif');
+      if (has('wmfod')) L.push('', '  The default stopping level of iFOD2 is an FOD amplitude of 0.05; the scale of these amplitudes depends on the response function, so check it on this scan.');
+    } else {
+      L.push('  from dipy.io.image import load_nifti', '  import numpy as np');
+      if (has('wmfod')) L.push('  sh, affine = load_nifti("' + f('wmfod') + '")', '  from dipy.data import default_sphere', '  from dipy.direction import ProbabilisticDirectionGetter', '  getter = ProbabilisticDirectionGetter.from_shcoeff(sh.astype(float), max_angle=30.0, sphere=default_sphere, sh_to_pmf=True)');
+      if (has('peaks')) L.push('  peaks, affine = load_nifti("' + f('peaks') + '")', '  peaks = peaks.reshape(peaks.shape[:3] + (-1, 3))      # voxel, direction, (x, y, z)', '  values = np.linalg.norm(peaks, axis=-1)');
+      if (has('tensor')) L.push('  tensor, affine = load_nifti("' + f('tensor') + '")', '  from dipy.reconst.dti import from_lower_triangular, decompose_tensor', '  evals, evecs = decompose_tensor(from_lower_triangular(tensor))');
+    }
+    return L.join('\n') + '\n';
+  }
+  return { rotation: rotation, toOut: toOut, shMatrix: shMatrix, fodVolume: fodVolume, tissueVolume: tissueVolume, peaksVolume: peaksVolume, tensorVolume: tensorVolume, maskVolume: maskVolume, choices: choices, volumes: volumes, readme: readme };
+});
+
 /* TractUnwarp: susceptibility distortion corrected with the person's T1 scan, without a field map (experimental).
    No dependencies of its own; it uses TractT1 (t1.js) and TractCorrect (correct.js), passed in. In the browser or in Node.
 
@@ -10293,7 +10748,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractNetwo
 })(typeof self !== 'undefined' ? self : this, function (root) {
   'use strict';
   var MODS = ['TractRemote', 'TractKit', 'TractEngine', 'TractNamer', 'TractCorrect', 'TractT1', 'TractUnwarp', 'TractDenoise', 'TractDegibbs', 'TractSIFT2', 'TractCOMMIT', 'TractModelCheck',
-    'TractBoot', 'TractMicro', 'TractACT', 'TractPFT', 'TractSyN', 'TractMtNorm', 'TractDhollander', 'TractScanCheck'];
+    'TractBoot', 'TractMicro', 'TractACT', 'TractPFT', 'TractSyN', 'TractMtNorm', 'TractDhollander', 'TractScanCheck', 'TractOwn', 'TractModelFiles'];
   var KEEP = ['result', 'model'];                          /* object-valued job fields sent back at the end; every number, word and true/false is sent as it changes */
   var STEP_MS = 250;                                       /* the worker's own slice: long enough to waste little time on messages */
 
@@ -10496,11 +10951,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractNetwo
     for (var k in d.keep) keep[k] = dec(d.keep[k]);
     return keep;
   }
-  function job(mod, fn, args) {
+  function job(mod, fn, args, most) {                      /* most: a higher limit than MAX_BYTES, for a job whose large inputs are the point */
     var u = workerUrl();
     if (!u) return Promise.resolve().then(function () { return local(mod, fn, args, 'no worker'); });
     var size = bytes(args);
-    if (size > MAX_BYTES) return Promise.resolve().then(function () { return local(mod, fn, args, 'inputs too large to copy (' + Math.round(size / 1e6) + ' MB)'); });
+    if (size > (most || MAX_BYTES)) return Promise.resolve().then(function () { return local(mod, fn, args, 'inputs too large to copy (' + Math.round(size / 1e6) + ' MB)'); });
     var w;
     try { w = new Worker(u); } catch (e) { return Promise.resolve().then(function () { return local(mod, fn, args, 'worker would not start'); }); }
     try { w.postMessage({ run: { mod: mod, fn: fn, args: marked(args) } }); }
@@ -10538,7 +10993,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractNetwo
 
   var inWorker = typeof document === 'undefined' && typeof root.postMessage === 'function' && typeof root.importScripts === 'function';
   if (inWorker) serve();
-  return { job: job, call: call, each: each, measureMade: measureMade, MAX_BYTES: MAX_BYTES, running: function () { return running; }, log: log, MODS: MODS, _: { snapshot: snapshot, encoder: encoder, changes: changes, decoder: decoder, hash: hash, pack: pack, unpack: unpack, needsPack: needsPack } };
+  return { job: job, call: call, each: each, measureMade: measureMade, bytes: bytes, MAX_BYTES: MAX_BYTES, running: function () { return running; }, log: log, MODS: MODS, _: { snapshot: snapshot, encoder: encoder, changes: changes, decoder: decoder, hash: hash, pack: pack, unpack: unpack, needsPack: needsPack } };
 });
 </script>
 <script>window.__PICKS={"layout":"dock","theme":"studio","accent":"amber","tracts":"soft","outline":"wire","card":"float","words":"anatomy","size":"compact","font":"atkinson","start":"explore"};
@@ -10783,6 +11238,7 @@ var SCAN_NEED = {
   files: [['Diffusion-weighted images', 'a .nii or .nii.gz file'], ['Its .bval file', 'the diffusion weighting (b-value) of each image'], ['Its .bvec file', 'the diffusion-gradient direction of each image']],
   optional: ['T1-weighted image (optional)', 'a structural image of the same brain, as one .nii or .nii.gz file without .bval or .bvec'],
   reverse: ['Reverse phase-encoded b = 0 image (optional)', 'one or a few b = 0 volumes acquired with the opposite phase-encoding direction. Its distortion runs the other way. The file name often contains "reverse", "PA" or "AP", or ends in _epi.nii.gz in a folder called fmap'],
+  mask: ['Brain mask (optional)', 'a mask of this scan made in other software, 0 outside and 1 inside the brain, as one .nii or .nii.gz file. It replaces the automatic mask'],
   keep: 'Changed settings are kept if the new scan has the same dimensions and volumes; otherwise they return to their defaults.',
   more: ['On a computer, hold Cmd or Ctrl to select more than one file.', 'The T1-weighted image is registered to the diffusion scan and segmented into grey matter, white matter and cerebrospinal fluid. Tracking then applies anatomical constraints (ACT).', 'Susceptibility differences near the air-filled sinuses distort diffusion images along the phase-encoding direction. An image acquired with the opposite phase encoding is distorted in the opposite direction, so the pair allows the distortion to be estimated and corrected. Select its .json sidecar too, if available.', 'Files are read on this device and are not uploaded.'],
   go: 'Select files'
@@ -12046,7 +12502,8 @@ THREE_MQ.addEventListener('change', function () { arrange(); tabWords(); panes()
 function saveButtons() {
   var made = !!(SCAN && D && D.meta && D.meta.trackedHere && (SCAN.shown === 'named' || (SCAN.result && SCAN.result.count))), meas = bundles.some(function (B) { return B.d.meas; });
   $('sv-tracts').hidden = !made; $('sv-tracts').textContent = 'Save tracts (.' + MK.fmt + ')';
-  $('sv-measures').hidden = !meas; $('sv-conn').hidden = !(SCAN && SCAN.conn && RESEARCH.on); $('sv-scan').hidden = !(SCAN && SCAN.model && SCAN.model.moved); $('sv-maps').hidden = !slicesOn();
+  $('sv-measures').hidden = !meas; connSelect(); $('sv-conn').hidden = !(SCAN && SCAN.conn && RESEARCH.on); if (made && connAtlas()) $('sv-conn').hidden = false;   /* with an atlas of the person's own, always */
+  $('sv-model').hidden = !(made && SCAN.madeModel); if ($('sv-model').hidden || !$('sv-model-box').hidden) modelPanel(!$('sv-model').hidden); $('sv-scan').hidden = !(SCAN && SCAN.model && SCAN.model.moved); $('sv-maps').hidden = !slicesOn();
   $('g-save').hidden = !D;                                 /* the link, the scene and the picture are there whenever something is shown */
   $('sv-hint').textContent = made ? 'Generated on this device and saved to your downloads folder. Change the tract file format in the Results tab.' : 'Generated on this device and saved to your downloads folder.';
   saySave('');   /* what became of the last file belongs to the set that was shown */
@@ -12145,7 +12602,7 @@ if (window.MutationObserver) {
 function pause() { return new Promise(function (r) { setTimeout(r, TractRemote.running() ? 40 : 0); }); }   /* while a job runs in the background, the page only looks in on it */
 /* An engine job, run in a background worker so the page stays responsive (remote.js); in the page itself, in short slices, where a worker can't be used */
 function rcall(mod, fn, args) { return TractRemote.call(mod, fn, args); }   /* one plain function, the same way */
-function bg(mod, fn, args) { return TractRemote.job(mod, fn, args); }
+function bg(mod, fn, args, most) { return TractRemote.job(mod, fn, args, most); }
 async function openFiles(fileList) {
   if (ROOM === 'learn') return;
   var files = Array.prototype.slice.call(fileList || []); if (!files.length || busy) return;
@@ -12217,7 +12674,7 @@ function atlas() {                                        /* the tract atlas use
   return ATLAS || null;
 }
 var MK_F = [
-  { k: 'count', name: 'Number of streamlines', min: 1000, max: 100000, step: 1000, dp: 0, unit: '', when: function () { return MK.what === 'whole'; }, help: 'More streamlines give denser coverage but take longer. 20,000 suffices for a whole-brain overview.' },
+  { k: 'count', name: 'Number of streamlines', min: 1000, max: 100000, cap: 1000000, step: 1000, dp: 0, unit: '', when: function () { return MK.what === 'whole'; }, help: 'More streamlines give denser coverage but take longer. 20,000 suffices for a whole-brain overview.' },
   { k: 'per', name: 'Streamlines per tract', min: 50, max: 1000, step: 50, dp: 0, unit: '', when: function () { return MK.what === 'named'; }, help: 'Number of matching streamlines collected per atlas tract. About 230 per tract are displayed; the saved files contain all of them.' },
   { k: 'method', name: 'Integration method', opts: [['euler', 'Euler (standard)'], ['rk4', 'Runge-Kutta']], when: function () { return !probOn(); }, help: 'Numerical integration of each step. Euler uses the fibre orientation at the current point. Runge-Kutta samples the orientation field ahead within each step: more accurate on curved paths, about four times slower.' },
   { k: 'faThreshold', name: 'FA threshold', min: 0.05, max: 0.5, step: 0.01, dp: 2, unit: '', when: function () { return MK.o.follow === 'tensor' || ((MK.o.follow === 'csd' || MK.o.follow === 'gqi') && !actOn()); }, help: 'Tracking terminates where FA falls below this value. Lower values extend tracts further towards grey matter but admit more false-positive streamlines. With CSD this threshold defines the white-matter boundary, because single-tissue CSD also yields fibre orientations in most of the grey matter.' },
@@ -12287,7 +12744,7 @@ function scanNeed() {
   if (MK.running || busy) return;
   closeGloss(); if (!threePanel()) note('');   /* as a pop-up it would cover the results box; as a tab the results keep their own tab */
   var el = $('maker'), N = SCAN_NEED, h = '<button class="close" type="button" aria-label="Close">×</button><div class="eyebrow">DIFFUSION SCAN</div><h2 id="mk-title">' + esc(N.title) + '</h2>';
-  h += '<p class="mk-lead">' + esc(N.lead) + '</p><div class="mk-opt"><label>' + esc(N.ask) + '</label><ul class="mk-need">' + N.files.concat([N.optional, N.reverse]).map(function (f) { return '<li><b>' + esc(f[0]) + ':</b> ' + esc(f[1]) + '</li>'; }).join('') + '</ul></div>';
+  h += '<p class="mk-lead">' + esc(N.lead) + '</p><div class="mk-opt"><label>' + esc(N.ask) + '</label><ul class="mk-need">' + N.files.concat([N.optional, N.reverse, N.mask]).map(function (f) { return '<li><b>' + esc(f[0]) + ':</b> ' + esc(f[1]) + '</li>'; }).join('') + '</ul></div>';
   h += N.more.map(function (t) { return '<p class="hint">' + esc(t) + '</p>'; }).join('') + (SCAN ? '<p class="hint" id="mk-keep">' + esc(N.keep) + '</p>' : '') + footHtml(N.go, 'mk-choose');
   el.innerHTML = h; el.hidden = false; MK.view = 'need'; el.scrollTop = 0; showMaker();
   el.querySelector('.close').onclick = $('mk-cancel').onclick = function () { if (busy) { MK.readStop = true; return; } el.hidden = true; ($('scan').hidden ? $('open') : $('scan')).focus({ preventScroll: true }); };   /* the scan button shows only once a scan is open; before that, Open files */
@@ -12312,9 +12769,9 @@ async function openScan(files) {
   if (typeof TractEngine === 'undefined') { fail('Tract reconstruction is not available on this page', []); return; }
   var by = { scan: [], bval: [], bvec: [], json: [], other: [] }; files.forEach(function (f) { by[kindOf(f)].push(f); });
   var missing = []; if (!by.scan.length) missing.push('the diffusion-weighted image (.nii or .nii.gz)'); if (!by.bval.length) missing.push('the .bval file'); if (!by.bvec.length) missing.push('the .bvec file');
-  if (missing.length) { fail('A diffusion scan needs three files', ['Missing: ' + missing.join(', ') + '. Select the image and its .bval and .bvec files together. These list the b-value and gradient direction of each volume; tractography is not possible without them.'].concat(by.scan.length === 1 ? ['A .nii file that is not a diffusion scan (for example a T1-weighted image) cannot be used for tractography alone. A T1-weighted image can be added alongside a diffusion scan and its two files. Slice viewing of structural images is not yet available.'] : []), 'Missing: ' + missing.join(', ') + '. Choose all three files together.'); return; }
-  if (by.scan.length > 3) { fail('Too many scans', ['More than three .nii files were selected.'], 'More than three .nii files were selected. Choose one diffusion scan with its .bval and .bvec files, at most one T1-weighted image, and at most one reverse phase-encoded b = 0 image.'); return; }
-  var f = by.scan[0], STOP = {}, t1f = null, t1vol = null, revf = null, rev = null, prev = SCAN && { info: SCAN.info, o: Object.assign({}, MK.o), what: MK.what, preset: MK.chosen, flip: SCAN.flip.slice(), axes: SCAN.axes.slice(), flipSet: fixKey(SCAN.flip, SCAN.axes) !== fixKey(SCAN.check.use, SCAN.check.useAxes) }; busy = true; MK.readStop = false; if (box) runAt('mk-foot'); reading(true);
+  if (missing.length) { fail('A diffusion scan needs three files', ['Missing: ' + missing.join(', ') + '. Select the image and its .bval and .bvec files together. These list the b-value and gradient direction of each volume; tractography is not possible without them.'].concat(by.scan.length === 1 ? ['A .nii file that is not a diffusion scan (for example a T1-weighted image) cannot be used for tractography alone. A T1-weighted image can be added alongside a diffusion scan and its two files. Slice viewing of structural images is not yet available.'].concat(SCAN ? ['For the scan already open: a brain mask is chosen in the Scan tab, under More settings; a region or an atlas is opened in the Regions box after a whole-brain reconstruction.'] : []) : []), 'Missing: ' + missing.join(', ') + '. Choose all three files together.'); return; }
+  if (by.scan.length > 4) { fail('Too many scans', ['More than four .nii files were selected.'], 'More than four .nii files were selected. Choose one diffusion scan with its .bval and .bvec files, at most one T1-weighted image, at most one reverse phase-encoded b = 0 image, and at most one brain mask.'); return; }
+  var f = by.scan[0], STOP = {}, t1f = null, t1vol = null, maskf = null, maskv = null, revf = null, rev = null, prev = SCAN && { info: SCAN.info, o: Object.assign({}, MK.o), what: MK.what, preset: MK.chosen, flip: SCAN.flip.slice(), axes: SCAN.axes.slice(), flipSet: fixKey(SCAN.flip, SCAN.axes) !== fixKey(SCAN.check.use, SCAN.check.useAxes) }; busy = true; MK.readStop = false; if (box) runAt('mk-foot'); reading(true);
   try {
     say('Reading the scan', by.scan.map(function (x) { return x.name; }).join(' and ')); await pause();
     if (by.scan.some(function (x) { return x.size > 1.5e9; })) throw new Error('The file is larger than 1.5 GB, which is more than a browser can hold.');
@@ -12325,9 +12782,10 @@ async function openScan(files) {
     for (xi = 0; xi < vols.length; xi++) {
       if (xi === di) continue;
       var w = vols[xi], onGrid = typeof TractUnwarp !== 'undefined' && TractUnwarp.sameGrid(vol, w);
-      if (onGrid && w.dims[3] <= 10 && !revf) { revf = by.scan[xi]; rev = w; }   /* the extra plain image recorded the opposite way: on the scan's own grid */
+      if (w.dims[3] === 1 && !maskf && typeof TractOwn !== 'undefined' && TractOwn.valuesOf(w).kind === 'binary') { maskf = by.scan[xi]; maskv = w; }   /* one volume of 0 and one other value: a brain mask */
+      else if (onGrid && w.dims[3] <= 10 && !revf) { revf = by.scan[xi]; rev = w; }   /* the extra plain image recorded the opposite way: on the scan's own grid */
       else if (!onGrid && w.dims[3] === 1 && !t1f) { t1f = by.scan[xi]; t1vol = w; }
-      else throw new Error(by.scan.length + ' .nii files were selected, but they do not form one diffusion scan (many volumes), at most one T1-weighted image (a single volume) and at most one reverse phase-encoded image (a few b = 0 volumes on the same grid). Select them again.');
+      else throw new Error(by.scan.length + ' .nii files were selected, but they do not form one diffusion scan (many volumes), at most one T1-weighted image (a single volume), at most one reverse phase-encoded image (a few b = 0 volumes on the same grid) and at most one brain mask (0 outside, 1 inside). Select them again.');
     }
     if (vol.dims[3] < 2) throw new Error('None of the selected .nii files contains the multiple volumes of a diffusion scan.');
     vols = null;
@@ -12348,15 +12806,17 @@ async function openScan(files) {
     var kind = { dims: vol.dims.slice(), voxel: vol.voxel.slice(), nB0: grad.nB0, shells: grad.shells, n: grad.n }, again = !!prev && sameKind(prev.info, kind), sceneSet = pendSettings(kind), visit = sceneSet || (again ? null : lastVisit(kind));   /* the same kind of scan as the one open, as the scene's, or as the last visit's */
     if (visit) { MK.denoise = visit.denoise; MK.degibbs = visit.degibbs; }      /* noise and ringing are done while the scan is read, so they are chosen first */
     var S = { raw: { vol: vol, grad: grad }, clean: null, ring: null, noise: typeof TractDenoise === 'undefined' ? { ok: false, why: 'Denoising is not available on this page.' } : TractDenoise.plan(vol, { budget: MK.budget }) };
+    if (maskf) try { setMask(S, maskf.name, maskv); } catch (e) { throw new Error('The brain mask (' + maskf.name + ') could not be used. ' + e.message); }
     /* noise first, on the scan as it came from the scanner; then the ringing */
     if (!(await prepare(S, function () { return MK.readStop; }, function (stage, frac, what) { say(stage, Math.round(100 * frac) + '% of the ' + what, frac); }))) throw STOP;
     say('Brain masking', f.name); await pause(); await pause();
-    var job = (await bg('TractEngine', 'fitJob', [inputOf(S), grad, fitOpts()])), last = 0;
+    var job = (await bg('TractEngine', 'fitJob', [inputOf(S), grad, fitOpts(S)])), last = 0;
     while (job.step(50) < 1) { if (MK.readStop) throw STOP; if (Date.now() - last > 150) { last = Date.now(); say('Estimating fibre orientations', Math.round(100 * job.done / job.total) + '% of the brain', job.done / job.total); } await pause(); }
     var model = withPrep(S, job.model), check = await checkDirectionsBg(model), t1 = t1vol ? await readT1(t1f.name, t1vol, model, check, say, function () { return MK.readStop; }) : null;
     if (MK.readStop) throw STOP;
     forgetScan();
     if (t1) t1.file = t1f;                               /* kept as a file, not in memory: read again only if distortion is corrected */
+    if (!maskId(S)) S.autoMask = model.mask;
     S.qc = scanChecks(S.raw.vol, grad, model);
     SCAN = Object.assign(S, { name: f.name, files: gfiles, model: model, check: check, t1: t1, t1Plain: t1, rev: rev, flip: check.use.slice(), axes: check.useAxes.slice(), base: null, result: null, named: null, shown: '', correction: null, madeModel: null, info: { dims: vol.dims.slice(), voxel: vol.voxel.slice(), nB0: grad.nB0, shells: grad.shells, n: grad.n, unique: model.fit.uniqueDirections } });
     /* several directions per voxel only pays off with enough diffusion directions; below about 30 start with one */
@@ -12371,7 +12831,7 @@ async function openScan(files) {
       if (sceneSet || !again) { MK.last = MK.kept ? (sceneSet ? 'scene' : 'visit') : false; MK.kept = false; }   /* from the last visit or a scene: its own line, which stays until the settings are used or changed */
     }
     scanButton();
-    u8 = job = t1vol = rev = null;                             /* the scan itself is kept (and its noise-reduced or ringing-free copy), so its volumes can be lined up later */
+    u8 = job = t1vol = maskv = rev = null;                             /* the scan itself is kept (and its noise-reduced or ringing-free copy), so its volumes can be lined up later */
     busy = false; note(''); maker();
   } catch (e) {
     busy = false; reading(false);
@@ -12460,6 +12920,7 @@ function maker(stay) {
   h += '<details class="fold" id="mk-more"' + (MK.more ? ' open' : '') + '><summary><span class="fold-name">More settings</span><span class="fold-n" id="mk-more-n"></span><span class="fold-what" id="mk-more-what" hidden></span></summary><div class="fold-body">';
   h += '<div class="row"><button class="mini" id="mk-reset" type="button">Reset to defaults</button></div>';
   h += foldGroup('Preprocessing', 'Artefact reduction before fibre orientation estimation.');
+  h += maskBlock();
   h += noiseBlock();
   h += ringBlock();
   h += robustBlock();
@@ -12488,7 +12949,7 @@ function maker(stay) {
     if (F.opts) h += '<select id="mk-' + F.k + '">' + F.opts.map(function (p) { return '<option value="' + p[0] + '"' + (o[F.k] === p[0] ? ' selected' : '') + '>' + p[1] + '</option>'; }).join('') + '</select>';
     else if (F.num) h += '<input type="number" id="mk-' + F.k + '" min="0" max="999999" step="1" value="' + o[F.k] + '">';
     else h += '<output id="mk-' + F.k + '-v">' + fieldText(F, o[F.k]) + '</output><input type="range" id="mk-' + F.k + '" min="' + F.min + '" max="' + F.max + '" step="' + F.step + '" value="' + o[F.k] + '">';
-    h += '<small>' + F.help + (actOn() && /Threshold$/.test(F.k) ? ' ' + esc(ACT_WORDS.cut) : '') + '</small></div>';
+    h += '<small>' + F.help + (actOn() && /Threshold$/.test(F.k) ? ' ' + esc(ACT_WORDS.cut) : '') + '</small></div>' + (F.k === 'count' ? bigRow() : '');
   });
   if (MK.what === 'whole' && actOn()) h += '<div data-k="start" class="mk-f"><label for="mk-start">Seeding</label><select id="mk-start">' + [['whole', 'Whole brain'], ['gmwmi', 'Grey–white matter interface']].map(function (p) { return '<option value="' + p[0] + '"' + ((o.seedGmwmi ? 'gmwmi' : 'whole') === p[0] ? ' selected' : '') + '>' + p[1] + '</option>'; }).join('') + '</select><small>' + esc(ACT_WORDS.start) + '</small></div>';
   else if (MK.what === 'whole') h += '<div class="mk-f"><label>Seeding</label><output>Whole brain</output><small>Streamlines are seeded at random points in every voxel above the anisotropy threshold. To seed in, include, exclude or terminate in a chosen region, reconstruct the whole-brain set first, then add regions of interest.</small></div>';
@@ -12498,12 +12959,12 @@ function maker(stay) {
   if (actOn() && probOn()) h += '<div data-k="pft" class="mk-f"><label for="mk-pft">On invalid termination</label><select id="mk-pft">' + [['back', 'Backtracking'], ['pft', 'Particle filtering (PFT)']].map(function (p) { return '<option value="' + p[0] + '"' + ((o.pft ? 'pft' : 'back') === p[0] ? ' selected' : '') + '>' + p[1] + '</option>'; }).join('') + '</select><small>' + esc(ACT_WORDS.pft) + '</small></div>';
   if (at) h += '<div data-k="bend" class="mk-opt"><label id="mk-bend-l">' + BEND_WORDS.label + '</label>' + segButtons('mk-bend', 'mk-bend-l', !!o.bend, true) + '<small>' + esc(BEND_WORDS.help) + '</small></div>';
   h += '</section>' + foldGroup('Clean-up', 'Filtering applied after tracking.');
-  h += '<div data-k="prune" class="mk-opt"><label id="mk-prune-l">Remove outliers (CCI)</label>' + segButtons('mk-prune', 'mk-prune-l', o.prune && !probOn(), !probOn()) +
-    '<small>Removes streamlines with few close neighbours (low cluster confidence index; Jordan et al., 2018), the typical form of tracking errors. Systematic false pathways shared by many streamlines are not removed. Off by default, because on real scans it also thins valid pathways represented by few streamlines.' + (probOn() ? ' Not applied to probabilistic tracking: its streamlines are dispersed, so most lack close neighbours and would be removed.' : '') + '</small></div>';
-  if (at && MK.what === 'whole') h += '<div data-k="filter" class="mk-opt"><label id="mk-filter-l">Keep atlas tracts only</label>' + segButtons('mk-filter', 'mk-filter-l', o.filter, true) +
-    '<small>Registers this scan to the atlas of ' + at.bundles.length + ' tracts and retains only streamlines matching one of its tracts (bundle recognition, as in RecoBundles; Garyfallidis et al., 2018). Bundles connecting regions that no atlas tract connects are removed, as are true connections absent from the atlas and prematurely terminated streamlines. ' + FILTER_WORDS + '</small></div>';
-  if (MK.what === 'whole') h += '<div data-k="commit" class="mk-opt"><label id="mk-commit-l">Signal-based filtering (COMMIT2)</label>' + segButtons('mk-commit', 'mk-commit-l', o.commit, true) +
-    '<small>' + esc(COMMIT_WORDS.what) + ' ' + esc(COMMIT_WORDS.result) + ' ' + esc(COMMIT_WORDS.time(o.count)) + '</small></div>';
+  h += '<div data-k="prune" class="mk-opt"><label id="mk-prune-l">Remove outliers (CCI)</label>' + segButtons('mk-prune', 'mk-prune-l', o.prune && !probOn() && !bigOn(), !probOn() && !bigOn()) +
+    '<small>Removes streamlines with few close neighbours (low cluster confidence index; Jordan et al., 2018), the typical form of tracking errors. Systematic false pathways shared by many streamlines are not removed. Off by default, because on real scans it also thins valid pathways represented by few streamlines.' + (bigOn() ? ' ' + BIG_WORDS.off : probOn() ? ' Not applied to probabilistic tracking: its streamlines are dispersed, so most lack close neighbours and would be removed.' : '') + '</small></div>';
+  if (at && MK.what === 'whole') h += '<div data-k="filter" class="mk-opt"><label id="mk-filter-l">Keep atlas tracts only</label>' + segButtons('mk-filter', 'mk-filter-l', o.filter && !bigOn(), !bigOn()) +
+    '<small>' + (bigOn() ? BIG_WORDS.off + ' ' : '') + 'Registers this scan to the atlas of ' + at.bundles.length + ' tracts and retains only streamlines matching one of its tracts (bundle recognition, as in RecoBundles; Garyfallidis et al., 2018). Bundles connecting regions that no atlas tract connects are removed, as are true connections absent from the atlas and prematurely terminated streamlines. ' + FILTER_WORDS + '</small></div>';
+  if (MK.what === 'whole') h += '<div data-k="commit" class="mk-opt"><label id="mk-commit-l">Signal-based filtering (COMMIT2)</label>' + segButtons('mk-commit', 'mk-commit-l', o.commit && !bigOn(), !bigOn()) +
+    '<small>' + (bigOn() ? BIG_WORDS.off + ' ' : '') + esc(COMMIT_WORDS.what) + ' ' + esc(COMMIT_WORDS.result) + ' ' + esc(COMMIT_WORDS.time(Math.min(o.count, 100000))) + '</small></div>';
   if (!threePanel()) h += '</section>' + foldGroup('Research tools', CONN_WORDS.group) + '<div class="mk-opt"><label id="mk-research-l">Research tools</label>' + segButtons('mk-research', 'mk-research-l', RESEARCH.on, true) + '<small>' + esc(CONN_WORDS.research) + '</small></div>';   /* phone only: a computer has the header switch; no data-k, so presets and the fold's count leave it alone */
   h += '</section></div></details>';
   h += '<p class="hint">The scan stays on this device. ' + (SCAN.model.correction ? (SCAN.model.unwarp ? 'Head motion has been corrected, and ' + sinusDone(SCAN.model).replace(/ corrected/, ' has been corrected') : 'Head motion has been corrected. ' + sinusNote()) : canCorrect() ? (SCAN.correction && SCAN.correction.auto === 'skipped' ? 'Head motion was below the correction threshold. ' : MK.c.auto === 'check' ? 'Head motion is estimated at tractography and corrected if needed. ' : 'Head motion correction is available under More settings. ') + sinusNote() : 'This tool does not correct head motion or geometric distortion.') + ' ' + esc(DISCLAIMER) + '</p>';
@@ -12527,7 +12988,7 @@ function maker(stay) {
   if ($('mk-credraw')) $('mk-credraw').onchange = function () { MK.c.redraw = this.value; };
   if ($('mk-cplace')) $('mk-cplace').onchange = function () { MK.c.place = this.value; };
   if ($('mk-cslices')) $('mk-cslices').onchange = function () { MK.c.slices = this.value; };
-  wirePrep(); wireCorrection();
+  wireBig(); wireMask(); wirePrep(); wireCorrection();
   $('mk-words').onclick = function () { if ($('gloss').hidden) openGloss(this); else closeGloss(); };
   Array.prototype.forEach.call($('mk-pre').children, function (b) { b.onclick = function () { choosePreset(b.getAttribute('data-v')); }; });
   $('mk-reset').onclick = function () { resetSettings(); };
@@ -12546,6 +13007,7 @@ function microCard(m) {                                  /* the tract card's lin
 function foldGroup(name, what) { return '<section class="fold-g"><h3 class="label">' + name + '</h3><p class="hint">' + what + '</p>'; }
 /* What each setting in the fold starts as, so its label can say how many were changed. Settings on MK.o not listed here compare with MK.o0. */
 var CHANGED = {
+  mask: function () { return !!maskId(SCAN); },
   denoise: function () { return noiseUsed(SCAN) !== !!SCAN.noise.ok; },
   degibbs: function () { return ringUsed(SCAN); },
   robust: function () { return !!MK.robust; },
@@ -12568,9 +13030,9 @@ var CHANGED = {
   start: function () { return !!MK.o.seedGmwmi && actOn(); },
   pft: function () { return !!MK.o.pft && actOn() && probOn(); },
   act: function () { return actOn() !== !!(MK.what === 'named' ? MK.o0.actNamed : MK.o0.act); },
-  prune: function () { return !!MK.o.prune && !probOn(); },
-  filter: function () { return !!MK.o.filter; },
-  commit: function () { return !!MK.o.commit; }
+  prune: function () { return !!MK.o.prune && !probOn() && !bigOn(); },
+  filter: function () { return !!MK.o.filter && !bigOn(); },
+  commit: function () { return !!MK.o.commit && !bigOn(); }
 };
 function changed(k) { if (CHANGED[k]) return CHANGED[k](); var a = MK.o[k], b = MK.o0[k]; return typeof a === 'number' ? Math.abs(a - b) > 1e-9 : a !== b; }
 /* The fold's label: how many settings it holds (each counted once) and which were changed from where they started */
@@ -12637,7 +13099,7 @@ function choosePreset(name) {                            /* it only sets the val
 async function resetSettings() {
   if (MK.running || busy || !SCAN) return;
   Object.assign(MK.o, MK.o0); MK.last = false; MK.chosen = ''; MK.sdc = pairOk(); MK.c = { auto: 'check', model: 'eddy', pe: MK.pe0, redraw: 'cubic', place: 'auto', slices: 'auto' }; SCAN.flip = SCAN.check.use.slice(); SCAN.axes = SCAN.check.useAxes.slice();
-  MK.robust = false; MK.bias = false; MK.sl = TractEngine.FIT_DEFAULTS.samplingLength;
+  if (SCAN.mask) SCAN.mask.on = false; MK.robust = false; MK.bias = false; MK.sl = TractEngine.FIT_DEFAULTS.samplingLength;
   if (SCAN.model.correction) { MK.denoise = canDenoise(); MK.degibbs = false; await useOriginal(); }   /* the scan as it was: fitted again once, with noise on and ringing off */
   else { await setPrep('degibbs', false, 'mk-foot'); await setPrep('denoise', canDenoise(), 'mk-foot'); }
   maker('#mk-reset');
@@ -12661,7 +13123,7 @@ function cleanSettings(s, kind) {                        /* settings kept on thi
     var o = {}, ref = Object.assign({}, TractEngine.TRACK_DEFAULTS, { probAngle: 45, per: 300, prune: false, filter: false, commit: false, bend: false, act: true, actNamed: false, msmt: false, boot: false, dki: false, fw: false, seedGmwmi: false, pft: false });
     Object.keys(ref).forEach(function (k) {
       var v = s.o[k], t = typeof ref[k]; if (typeof v !== t || (t === 'number' && !isFinite(v)) || (t !== 'number' && t !== 'string' && t !== 'boolean')) return;
-      MK_F.forEach(function (F) { if (F.k === k && F.min !== undefined) v = Math.min(F.max, Math.max(F.min, v)); });
+      MK_F.forEach(function (F) { if (F.k === k && F.min !== undefined) v = Math.min(F.cap && threePanel() ? F.cap : F.max, Math.max(F.min, v)); });
       if (t === 'string' && ({ follow: ['tensor', 'gqi', 'csd'], tracking: ['det', 'prob'], method: ['euler', 'rk4'] }[k] || [v]).indexOf(v) < 0) return;
       o[k] = v;
     });
@@ -12673,7 +13135,7 @@ function cleanSettings(s, kind) {                        /* settings kept on thi
    with the atlas 3 to 4 s (5 s); SIFT2 with CSD 25 to 45 s for 20,000 lines (35 s); named tracts, measured and drawn, 25 s at 300 lines a tract and 33 to
    34 s at 500 in the page on three real scans (18 Nov 2026; it was 40 s for 300, while the movement check, the larger part, was half its real time). */
 function waitSeconds(what, s) {
-  var o = s.o, t = 0, per20k = o.count / 20000, multi = multiShell() && !!o.msmt, done = prepDone(), prepChange = s.denoise !== done.denoise || s.degibbs !== done.degibbs;
+  var o = s.o, t = 0, per20k = o.count / 20000, multi = multiShell() && !!o.msmt, done = prepDone(), prepChange = s.denoise !== done.denoise || s.degibbs !== done.degibbs || maskStale();
   if (autoCheckDue()) t += roughSeconds();               /* "Make tracts" first measures how far the head moved (runMaker), about as long as "Check and correct" */
   if (s.denoise && !done.denoise) t += noiseSeconds();
   if (s.degibbs && !done.degibbs) t += ringSeconds();
@@ -12696,7 +13158,7 @@ var RUNS = [], RUNS_MAX = 10;
 function settingValue(k) {                               /* a changed setting's value in words, for the log */
   var o = MK.o, F = MK_F.filter(function (f) { return f.k === k; })[0], on = function (b) { return b ? 'on' : 'off'; };
   if (F) return F.opts ? (F.opts.filter(function (p) { return p[0] === o[k]; })[0] || ['', ''])[1] : fieldText(F, o[k]);
-  return ({ follow: { tensor: 'One', gqi: 'Multi-fibre (GQI)', csd: 'Multi-fibre (CSD)' }[o.follow], tracking: probOn() ? 'Probabilistic' : 'Deterministic', msmt: on(msmtOn()), denoise: on(noiseUsed(SCAN)), degibbs: on(ringUsed(SCAN)), prune: on(o.prune && !probOn()), filter: on(!!o.filter), commit: on(!!o.commit), bend: on(!!o.bend), act: on(actOn()), corr: on(!!SCAN.model.correction), sdc: on(MK.sdc) })[k] || '';
+  return ({ follow: { tensor: 'One', gqi: 'Multi-fibre (GQI)', csd: 'Multi-fibre (CSD)' }[o.follow], tracking: probOn() ? 'Probabilistic' : 'Deterministic', msmt: on(msmtOn()), denoise: on(noiseUsed(SCAN)), degibbs: on(ringUsed(SCAN)), prune: on(o.prune && !probOn() && !bigOn()), filter: on(!!o.filter && !bigOn()), commit: on(!!o.commit && !bigOn()), bend: on(!!o.bend), act: on(actOn()), mask: SCAN.mask ? SCAN.mask.name + (SCAN.mask.grow ? ', ' + growText(SCAN.mask.grow) : '') : '', corr: on(!!SCAN.model.correction), sdc: on(MK.sdc) })[k] || '';
 }
 function logRun(kind, r) {
   var c = changedRows(), named = kind === 'named', total = named ? r.tracts.length + r.missing.length : 0;
@@ -12719,11 +13181,11 @@ function runsHtml() {
 function floatBytes(S) { return 4 * S.raw.vol.data.length; }                 /* one copy of the scan as float numbers */
 function noiseUsed(S) { return MK.denoise && !!S.noise && S.noise.ok; }
 function prepDone() { return { denoise: !!SCAN.model.denoising, degibbs: !!SCAN.model.ringing, robust: !!(SCAN.model.fit && SCAN.model.fit.robust), bias: !!(SCAN.model.fit && SCAN.model.fit.bias) }; }   /* what the scan was last prepared with (the fit came from it); the choices can be ahead of this until "Make tracts" */
-function prepStale() { var d = prepDone(); return noiseUsed(SCAN) !== d.denoise || ringUsed(SCAN) !== d.degibbs || !!MK.robust !== d.robust || !!MK.bias !== d.bias || slStale(); }
+function prepStale() { var d = prepDone(); return noiseUsed(SCAN) !== d.denoise || ringUsed(SCAN) !== d.degibbs || !!MK.robust !== d.robust || !!MK.bias !== d.bias || slStale() || maskStale(); }
 function gqiOk(m) { m = m || SCAN.model; return !!(m && m.gqi) && m.gqi.trusted !== false; }   /* GQI was worked out and its directions can be trusted on this scan (TractEngine.GQI_TRUST) */
 function gqiDistrust() { var g = SCAN.model.gqi; return g && g.trusted === false ? ' On this scan "Multi-fibre (GQI)" is disabled. In single-fibre voxels its principal orientation agrees with the tensor in only ' + Math.round(100 * g.agreesWithTensor) + '% of voxels (about 99% on a scan with 96 directions). This occurs with few gradient directions.' : ''; }
 function slStale() { return !!SCAN.model.gqi && SCAN.model.gqi.samplingLength !== MK.sl; }   /* the GQI sampling length chosen differs from the one the directions were worked out with */
-function fitOpts() { return Object.assign({ samplingLength: MK.sl }, MK.robust ? { robust: true } : {}, MK.bias ? { bias: true } : {}); }   /* the fit's options: GQI's sampling length, RESTORE-style outlier rejection and the bias field when chosen */
+function fitOpts(S) { return Object.assign({ samplingLength: MK.sl }, maskOpts(S || SCAN), MK.robust ? { robust: true } : {}, MK.bias ? { bias: true } : {}); }   /* the fit's options: GQI's sampling length, RESTORE-style outlier rejection and the bias field when chosen, and the person's own brain mask */
 function ringFrom(S) { return noiseUsed(S) ? 'clean' : 'raw'; }
 function held(S) { return (S.clean && S.clean.vol ? floatBytes(S) : 0) + (S.ring && S.ring.own ? floatBytes(S) : 0); }
 function ringPlan(S) {                                   /* from the noise-reduced copy it can work in place, so it needs no copy of its own */
@@ -12741,6 +13203,8 @@ function withPrep(S, model) {                            /* what was done, for t
   var ring = ringUsed(S) && S.ring && S.ring.from === ringFrom(S) ? S.ring : null;
   model.denoising = noiseUsed(S) && S.clean ? { text: S.clean.text, summary: S.clean.summary } : null;
   model.ringing = ring ? { text: ring.text, summary: ring.summary } : null;
+  model.maskId = maskId(S);                              /* which brain mask the fit used (0: the automatic one) */
+  if (S === SCAN && !model.maskId && !S.autoMask) S.autoMask = model.mask;
   return model;
 }
 /* Makes the copies the settings ask for, in order, with progress: show(stage, share done, 'brain' or 'images'). False if stopped. */
@@ -13058,9 +13522,9 @@ function wireCorrection() {
   plot.addEventListener('pointerdown', function (e) { if (e.pointerType !== 'mouse') { try { plot.setPointerCapture(e.pointerId); } catch (x) {} } show({ target: document.elementFromPoint(e.clientX, e.clientY) || e.target }); });
   plot.addEventListener('pointermove', function (e) { if (e.pointerType !== 'mouse') show({ target: document.elementFromPoint(e.clientX, e.clientY) || e.target }); });   /* a dragged finger stays captured by the chart: read the bar under it */
 }
-async function refit(vol, grad, label) {                  /* work out the maps again from a scan, with progress in the panel */
+async function refit(vol, grad, label, bent) {            /* work out the maps again from a scan, with progress in the panel; bent: the person's own mask after distortion correction */
   if (SCAN) SCAN.fitCheck = null;                        /* the fit check was of the scan as it was prepared before */
-  var job = (await bg('TractEngine', 'fitJob', [vol, grad, fitOpts()]));
+  var job = (await bg('TractEngine', 'fitJob', [vol, grad, bent ? Object.assign(fitOpts(), { mask: bent, maskText: TractOwn.maskText(Object.assign({ unwarped: true }, SCAN.mask)) }) : fitOpts()]));
   while (job.step(50) < 1) { if (MK.stop) return null; $('mk-prog').style.width = Math.round(100 * job.done / job.total) + '%'; $('mk-stage').textContent = stageText(label) + ': ' + Math.round(100 * job.done / job.total) + '%'; await pause(); }
   return job.model;
 }
@@ -13088,7 +13552,7 @@ async function correctFrom() {
     while (uj.step(60) < 1) { if (MK.stop) return false; $('mk-stage').textContent = pair ? 'Comparing the b = 0 images of opposite phase encoding' : 'Non-linear registration to the T1-weighted image'; await pause(); }
     un = uj.result; $('mk-stage').textContent = 'Resampling with motion and distortion correction'; await pause();
     var vol2 = Object.assign({}, res.vol, { data: TractCorrect.redraw(scanInput(), res.transforms, { stagger: res.summary.stagger, replace: res.replaced, redraw: res.summary.redraw, warp: { field: un.field, jacobian: un.jacobian, pe: un.pe } }).data });
-    res = Object.assign({}, res, { vol: vol2 }); model = await refit(vol2, res.grad, 'Estimating fibre orientations from the corrected scan');
+    res = Object.assign({}, res, { vol: vol2 }); model = await refit(vol2, res.grad, 'Estimating fibre orientations from the corrected scan', maskId(SCAN) ? TractOwn.unwarpMask(TractCorrect, SCAN.mask.mask, SCAN.raw.vol, un) : null);   /* an own mask was drawn on the scan as it came: it is bent with the images */
     if (!model) return false;
     if (tv) {                                            /* the T1 is lined up again with the corrected scan, so its tissues match it */
       t1 = await readT1(T.name, tv, model, SCAN.check, function (stage, name, frac) { $('mk-prog').style.width = Math.round(100 * (frac || 0)) + '%'; $('mk-stage').textContent = stage; }, function () { return MK.stop; });
@@ -13223,8 +13687,9 @@ function wire(ds, list, reg, named) {
   c.src = list.map(function (t) { return t.result; }); ds.nodes = nodes; SCAN.conn = c;
 }
 async function saveConnections() {                       /* one .zip: each table in its own file, and the methods paragraph, as the other saves give */
-  if (!SCAN || !SCAN.conn || !RESEARCH.on || busy || MK.running) return;
-  var c = SCAN.conn, used = SCAN.madeModel || SCAN.model, stem = baseName() + '_' + madeKind(), dens = c.src ? TractEngine.densityVolumes(c.src, used) : null;
+  var own = connAtlas();
+  if (!SCAN || !(own || (SCAN.conn && RESEARCH.on)) || busy || MK.running) return;
+  var c = own ? ownConn(own) : SCAN.conn, used = SCAN.madeModel || SCAN.model, stem = baseName() + '_' + madeKind(), dens = c.src ? TractEngine.densityVolumes(c.src, used) : null;
   var methods = (SCAN.shown === 'named' ? namedMethods(used, SCAN.named) : madeMethods(used, SCAN.result)) + ' ' + TractNamer.connectionsText(c) + (dens ? ' ' + TractEngine.densityText(dens.lines) : '');
   fileSay('Preparing the file'); await pause();
   try {
@@ -13256,7 +13721,7 @@ function againResult(a, res) {                            /* the whole-brain tab
 
 async function runMaker() {
   if (MK.running || busy || !SCAN) return;
-  var o = MK.o, named = MK.what === 'named', stage = function (t) { runAt('mk-foot'); runSay(t, true); }, used = { o: Object.assign({}, MK.o), what: MK.what, denoise: MK.denoise, degibbs: MK.degibbs, preset: MK.chosen || '' };   /* used: the settings of this run, for "Run again with new starting points" */
+  var o = MK.o, named = MK.what === 'named', big = bigOn(), stage = function (t) { runAt('mk-foot'); runSay(t, true); }, used = { o: Object.assign({}, MK.o), what: MK.what, denoise: MK.denoise, degibbs: MK.degibbs, preset: MK.chosen || '' };   /* used: the settings of this run, for "Run again with new starting points" */
   if (!MK.againNow) SCAN.again = null;                     /* any other run ends the comparison of two seeds */
   if (!named && o.maxLength <= o.minLength) { stage('The maximum length must exceed the minimum length.'); return; }
   MK.running = true; MK.stop = false; busy = true; runAt('mk-foot'); $('mk-go').disabled = true; $('mk-cancel').textContent = 'Stop'; MK.last = false; saveLast();
@@ -13275,15 +13740,16 @@ async function runMaker() {
       while (!job.result && !MK.stop) { p = job.step(60); $('mk-prog').style.width = Math.round(100 * p) + '%'; $('mk-stage').textContent = job.stage + (job.detail && !job.result ? ': ' + tractName(job.detail) : ''); await pause(); }
       if (!MK.stop) { res = job.result; if (res.error) err = res.error; else if (!res.tracts.length) err = 'No atlas tract could be traced in this scan with these settings.'; }
     } else {
-      job = (await bg('TractEngine', 'trackJob', [SCAN.model, trackOptions()]));
-      while (!job.result && !MK.stop) { p = job.step(60); $('mk-prog').style.width = Math.round(100 * p) + '%'; $('mk-stage').textContent = 'Tracking: ' + job.kept.toLocaleString() + ' of ' + o.count.toLocaleString() + ' streamlines, from ' + job.tried.toLocaleString() + ' seeds'; await pause(); }
-      if (!MK.stop) { res = job.result; if (!res.stats.kept) { err = noneKept(res); show = true; } }
-      if (res && !err && trackOptions().prune) {
+      if (big) res = await trackMany(SCAN.model, trackOptions(), function (k, t) { $('mk-prog').style.width = Math.round(100 * k / o.count) + '%'; $('mk-stage').textContent = 'Tracking: ' + k.toLocaleString() + ' of ' + o.count.toLocaleString() + ' streamlines, from ' + t.toLocaleString() + ' seeds'; });
+      else job = (await bg('TractEngine', 'trackJob', [SCAN.model, trackOptions()]));
+      while (!big && !job.result && !MK.stop) { p = job.step(60); $('mk-prog').style.width = Math.round(100 * p) + '%'; $('mk-stage').textContent = 'Tracking: ' + job.kept.toLocaleString() + ' of ' + o.count.toLocaleString() + ' streamlines, from ' + job.tried.toLocaleString() + ' seeds'; await pause(); }
+      if (MK.stop) res = null; else { if (!big) res = job.result; if (!res.stats.kept) { err = noneKept(res); show = true; } }
+      if (res && !err && !big && trackOptions().prune) {
         var pj = (await bg('TractNamer', 'pruneJob', [TractEngine, res]));
         while (pj.step(60) < 1 && !MK.stop) { $('mk-prog').style.width = Math.round(100 * pj.done / pj.total) + '%'; $('mk-stage').textContent = 'Removing outlier streamlines (CCI): ' + Math.round(100 * pj.done / pj.total) + '%'; await pause(); }
         res = MK.stop ? null : pj.result;
       }
-      if (res && !err && o.commit && MK.what === 'whole') {   /* keep the lines the scan's signal needs, bundle by bundle (COMMIT2, commit.js); before SIFT2 and the atlas */
+      if (res && !err && !big && o.commit && MK.what === 'whole') {   /* keep the lines the scan's signal needs, bundle by bundle (COMMIT2, commit.js); before SIFT2 and the atlas */
         var src = SCAN.model.moved;                            /* the scan the maps came from, as needCsd */
         if (!src && (await prepare(SCAN, function () { return MK.stop; }, showStep))) src = { vol: scanInput(), grad: SCAN.raw.grad };
         var cmj = src ? (await bg('TractCOMMIT', 'commitJob', [TractEngine, src.vol, src.grad, SCAN.model, res, { bundles: true }])) : null;
@@ -13292,7 +13758,7 @@ async function runMaker() {
       }
       if (res && !err && o.follow === 'csd' && TractSIFT2.worth(res.count)) {   /* SIFT2: each streamline weighed by the fibre it stands for, for the connection table; only with about a million lines or more (below that the weights mostly follow where lines started, so the table keeps plain counts) */
         try {                                                  /* no weights if it fails: the tracts are still shown, counted one each */
-          var sj = (await bg('TractSIFT2', 'sift2Job', [TractEngine, SCAN.model, res, { tissues: trackOptions().act }]));
+          var sj = (await bg('TractSIFT2', 'sift2Job', [TractEngine, TractEngine.trackModel(SCAN.model, 'csd'), res, { tissues: trackOptions().act }], BIG_COPY));
           while ((p = sj.step(60)) < 1 && !MK.stop) { $('mk-prog').style.width = Math.round(100 * p) + '%'; $('mk-stage').textContent = 'Computing streamline weights (SIFT2): ' + sj.stage.toLowerCase(); await pause(); }
           if (MK.stop) res = null; else { res.weights = sj.result.weights; res.sift2 = sj.result; }
         } catch (e) { /* e.g. no streamline passes through a fibre direction */ }
@@ -13304,7 +13770,7 @@ async function runMaker() {
           if (!MK.stop && aj.result.ok) res.reg = aj.result;
         } catch (e) { /* e.g. no voxel above the tensor's threshold */ }
       }
-      if (res && !err && o.filter && atlas()) {               /* keep only lines that match an atlas tract (after SIFT2: the weights go with them) */
+      if (res && !err && !big && o.filter && atlas()) {               /* keep only lines that match an atlas tract (after SIFT2: the weights go with them) */
         if (!res.reg) res.stats.filterNote = 'Registration to the atlas failed, so all streamlines were kept.';
         else {
           var fj = (await bg('TractNamer', 'filterJob', [TractEngine, res, atlas(), res.reg, SCAN.model]));
@@ -13402,7 +13868,7 @@ function madeNote(stay) {
   if (kind === 'whole' && st.commit) h += '<span>' + esc(COMMIT_WORDS.said(st.commit)) + '</span>';
   if (kind === 'whole') h += '<span>' + (fl !== 'tensor' ? 'Multiple fibre orientations per voxel, estimated with ' + fl.toUpperCase() + (r.settings.tracking === 'prob' ? ', with probabilistic tracking' : '') + '. ' + f.maskVoxels.toLocaleString() + ' voxels in the brain mask.' : 'One fibre orientation per voxel, from the diffusion tensor model. ' + f.maskVoxels.toLocaleString() + ' voxels in the brain mask' + (ts.left ? '. The model used the b = 0 volume and the ' + ts.nUsed + ' volumes at b = ' + ts.usedB + '. The ' + ts.nLeft + ' at ' + ts.leftB + ' were not used.' : ', and the scan has ' + f.directions + ' directions.')) + ' Colours encode direction: red left–right, green anterior–posterior, blue superior–inferior. This is one unsegmented tractogram. For named tracts, choose Make tracts from a scan again, then Named tracts. To isolate a pathway, add regions in the Regions box.</span><span id="mk-false">' + esc(FALSE_BUNDLE_WORDS) + '</span>';
   if (kind === 'whole' && SCAN.again && SCAN.again.result && SCAN.again.base === r) h += '<span id="mk-reseed">' + esc(CONN_WORDS.againSaid(SCAN.again.result)) + '</span>';
-  if (kind === 'whole' && r.sift2) h += '<span>Each streamline was also assigned a weight so that streamline density matches the fibre density of the FOD (SIFT2, Smith et al., 2015, as in MRtrix3), in ' + Math.round(r.sift2.stats.seconds) + ' s. The ' + wiringTab() + ' tab sums the weights, and the saved file includes them.</span>';
+  if (kind === 'whole' && r.sift2) h += '<span>Each streamline was also assigned a weight so that streamline density matches the fibre density of the FOD (SIFT2, Smith et al., 2015, as in MRtrix3), in ' + Math.round(r.sift2.stats.seconds) + ' s. "Save connections" sums the weights, and "Save tracts" includes them.</span>';
   if (st.handRemoved) h += '<span id="mk-hand">' + plural(st.handRemoved, 'streamline') + ' removed manually, so ' + (rf ? rf.base : r).count.toLocaleString() + ' are left' + (rf ? ' in the whole-brain set' : '') + '. The saved file, the measures and the ' + wiringTab() + ' tab use the remaining streamlines' + (r.sift2 ? ', each with its original weight (weights are not recomputed)' : '') + '.</span>';
   if (r.count > 8000) h += '<span>8,000 are displayed for smooth rendering. The saved file contains all ' + r.count.toLocaleString() + '.</span>';
   note(h + healthBox('res-health') + runsHtml(), false, false, stay); wireNote(madeMethods(SCAN.model, r));
@@ -13546,8 +14012,8 @@ function drawRegions() {
   if (!regionsOn() || !D.meta.ctr) { need = true; return; }
   REG.list.forEach(function (r, i) {
     var col = REG_ROLE[r.role][1];
-    if (r.label) {                                         /* a named region: its 2 mm voxels as soft see-through dots, drawn on top like a ball */
-      var pts = namedPoints(r.label); if (!pts) return;
+    if (r.label || r.own) {                                /* a named region, or one from a file: its voxels as soft see-through dots, drawn on top like a ball */
+      var pts = r.own ? ownPoints(r) : namedPoints(r.label); if (!pts) return;
       var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pts, 3));
       var dots = new THREE.Points(g, new THREE.PointsMaterial({ color: col, size: 4, transparent: true, opacity: 0.3, depthWrite: false, depthTest: false }));
       dots.renderOrder = 30; dots.userData.named = i; regionGroup.add(dots); return;
@@ -13564,37 +14030,39 @@ function regionRows() {
   var f = document.activeElement, was = f && $('rg-list').contains(f) ? f.tagName.toLowerCase() + '[data-i="' + f.getAttribute('data-i') + '"]' : null;   /* the control in use keeps the focus */
   $('rg-list').innerHTML = REG.list.map(function (r, i) {
     var job = '<select data-i="' + i + '" aria-label="What region ' + (i + 1) + ' does">' + Object.keys(REG_ROLE).map(function (k) { return '<option value="' + k + '"' + (k === r.role ? ' selected' : '') + '>' + REG_ROLE[k][0] + '</option>'; }).join('') + '</select>';
-    var what = r.label ? '<span class="rg-name" title="' + esc(REGIONS ? regionInfo(r.label).full : '') + '">' + esc(REGIONS ? regionInfo(r.label).short : '') + '</span>' : '<label for="rg-size-' + i + '">Size</label><input type="range" id="rg-size-' + i + '" data-i="' + i + '" min="3" max="30" step="1" value="' + r.radius + '" aria-label="Size of region ' + (i + 1) + '"><output>' + r.radius + ' mm</output>';
+    var what = r.own ? '<span class="rg-name" title="' + esc(ownName(r) + ' (' + r.own.name + ')') + '">' + esc(ownName(r)) + '</span><label class="rg-m" for="rg-size-' + i + '">Margin</label><input class="rg-m" type="range" id="rg-size-' + i + '" data-i="' + i + '" min="0" max="6" step="1" value="' + r.margin + '" aria-label="Margin around region ' + (i + 1) + '"><output class="rg-m">' + r.margin + ' mm</output>' : r.label ? '<span class="rg-name" title="' + esc(REGIONS ? regionInfo(r.label).full : '') + '">' + esc(REGIONS ? regionInfo(r.label).short : '') + '</span>' : '<label for="rg-size-' + i + '">Size</label><input type="range" id="rg-size-' + i + '" data-i="' + i + '" min="3" max="30" step="1" value="' + r.radius + '" aria-label="Size of region ' + (i + 1) + '"><output>' + r.radius + ' mm</output>';
     return '<div class="rg-row"><i style="background:' + cssHex(REG_ROLE[r.role][1]) + '"></i>' + job + what + '<button class="mini" type="button" data-i="' + i + '" aria-label="Remove region ' + (i + 1) + '">×</button></div>';
   }).join('');
   Array.prototype.forEach.call($('rg-list').querySelectorAll('select'), function (s) { s.onchange = function () { REG.list[+s.getAttribute('data-i')].role = s.value; regionsChanged(); }; });
   Array.prototype.forEach.call($('rg-list').querySelectorAll('input'), function (s) {
-    s.oninput = function () { var r = REG.list[+s.getAttribute('data-i')]; r.radius = +s.value; s.nextSibling.textContent = r.radius + ' mm'; drawRegions(); soon(true); };
+    s.oninput = function () { var r = REG.list[+s.getAttribute('data-i')]; r[r.own ? 'margin' : 'radius'] = +s.value; s.nextSibling.textContent = +s.value + ' mm'; drawRegions(); soon(true); };
     s.onchange = function () { filterNow(true); };      /* let go (or a key pressed): the card, measures and Connectome follow */
   });
   Array.prototype.forEach.call($('rg-list').querySelectorAll('button'), function (b) { b.onclick = function () { REG.list.splice(+b.getAttribute('data-i'), 1); regionsChanged(); }; });
+  ownRows();
   if (was && $('rg-list').querySelector(was)) $('rg-list').querySelector(was).focus({ preventScroll: true });
   regionState();
 }
 function regionState() {                                  /* the count, the buttons and the hint, without rebuilding the rows (a slider being dragged stays) */
   if (!regionsOn()) return;
-  var live = liveOn(), n = REG.list.length, ball = REG.list.some(function (r) { return !r.label; });
+  var live = liveOn(), n = REG.list.length, ball = REG.list.some(function (r) { return !r.label && !r.own; }), own = REG.list.some(function (r) { return r.own; });
   $('rg-add').setAttribute('aria-pressed', REG.placing); $('rg-add').textContent = REG.placing ? 'Click a tract on the model…' : 'Add sphere';
-  $('rg-track').hidden = !n; $('rg-all').hidden = live; $('rg-find').hidden = !namedOk();
+  $('rg-track').hidden = !n; $('rg-all').hidden = live; $('rg-find').hidden = !namedOk() && !ownAtlases().length;
   regionCount();
-  $('rg-hint').textContent = !n ? 'Add a sphere, then click a tract on the model to place it' + (namedOk() ? ', or type the name of a brain region' : '') + '. Each region has a role: include, exclude, seed, endpoint or terminate.'
-    : (live ? 'The whole-brain set is filtered as regions change, without re-tracking; remove a region to restore its streamlines.' + (ball ? ' Drag a sphere on the model to move it.' : '') : 'Regions filter the whole-brain set: "Back to the whole-brain set" shows the matching streamlines.') + ' "Track again" instead seeds new streamlines in the "Seed" region, or the first "Include" region.';
+  $('rg-hint').textContent = !n ? 'Add a sphere, then click a tract on the model to place it' + (namedOk() ? ', or type the name of a brain region' : '') + '. "Open region file" uses a mask or an atlas of your own. Each region has a role: include, exclude, seed, endpoint or terminate.'
+    : (live ? 'The whole-brain set is filtered as regions change, without re-tracking; remove a region to restore its streamlines.' + (ball ? ' Drag a sphere on the model to move it.' : '') + (own ? ' "Margin" extends a region into the adjacent white matter, where streamlines often terminate just short of grey matter.' : '') : 'Regions filter the whole-brain set: "Back to the whole-brain set" shows the matching streamlines.') + ' "Track again" instead seeds new streamlines in the "Seed" region, or the first "Include" region.';
 }
 function regionCount() { $('rg-count').textContent = REG.say ? REG.say : liveOn() && REG.kept ? plural(REG.kept.length, 'streamline') + ' of ' + SCAN.base.count.toLocaleString() + ' match the regions.' : ''; }
 function regionsChanged() { REG.say = ''; regionRows(); drawRegions(); filterNow(true); }
 function addRegion(center, role, radius) { if (REG.list.length >= 8) return null; var r = { role: role || 'pass', center: center.map(function (v) { return +v.toFixed(1); }), radius: radius || REG_START }; REG.list.push(r); REG.placing = false; regionsChanged(); return r; }
 function addNamed(label, role) { if (REG.list.length >= 8 || !namedOk() || !(label >= 1 && label <= REGIONS.names.length)) return null; var r = { role: role || 'pass', label: label }; REG.list.push(r); REG.placing = false; regionsChanged(); return r; }
-function regionList() { return REG.list.map(function (r) { return r.label ? { role: r.role, name: REGIONS ? regionInfo(r.label).full : String(r.label), region: REGIONS ? REGIONS.names[r.label - 1] : '' } : { role: r.role, center: r.center.slice(), radius: r.radius }; }); }
+function regionList() { return REG.list.map(function (r) { return r.own ? { role: r.role, name: ownName(r), own: r.own.name, space: r.own.space, margin: r.margin } : r.label ? { role: r.role, name: REGIONS ? regionInfo(r.label).full : String(r.label), region: REGIONS ? REGIONS.names[r.label - 1] : '' } : { role: r.role, center: r.center.slice(), radius: r.radius }; }); }
 /* which lines of the whole set pass through region r and end in it: worked out again only when the region or the set changes */
 function marksOf(r) {
-  var base = SCAN.base, key = r.label ? 'n' + r.label : r.center.join() + '/' + r.radius, m = REG_MARKS.get(r), t;
+  var base = SCAN.base, key = r.own ? ownKey(r) : r.label ? 'n' + r.label : r.center.join() + '/' + r.radius, m = REG_MARKS.get(r), t;
   if (m && m.base === base && m.key === key) return m.flags;
-  if (!r.label) { var s = TractNamer.sphereTest(r.center, r.radius); t = { inside: s, end: s }; }
+  if (r.own) { var g = ownRegion(r), w = g ? TractOwn.test(g) : function () { return false; }; t = { inside: w, end: w }; }   /* the same rule for passing through and ending: a point in one of its voxels, margin included */
+  else if (!r.label) { var s = TractNamer.sphereTest(r.center, r.radius); t = { inside: s, end: s }; }
   else t = namedOk() ? TractNamer.regionTest(REGIONS, base.reg.M, r.label, 4) : { inside: function () { return false; } };
   m = { base: base, key: key, flags: TractNamer.lineFlags(base, t.inside, t.end) }; REG_MARKS.set(r, m); return m.flags;
 }
@@ -13651,7 +14119,7 @@ function moveBall(e) {                                    /* the ball follows th
 async function trackRegions() {
   if (!regionsOn() || !REG.list.length || busy || MK.running) return;
   var o = MK.o, M = namedOk() ? SCAN.base.reg.M : null, m = SCAN.model;
-  var regs = REG.list.map(function (r) { return r.label ? { role: r.role, name: regionInfo(r.label).full, mask: M ? TractNamer.regionMask(REGIONS, M, r.label, 4, m.dims, m.affine) : new Uint8Array(m.dims[0] * m.dims[1] * m.dims[2]) } : { role: r.role, center: r.center.slice(), radius: r.radius }; });   /* a named region as the scan's tiny cubes in it */
+  var regs = REG.list.map(function (r) { var g = r.own && ownRegion(r); return r.own ? { role: r.role, name: ownName(r), mask: g ? g.mask : new Uint8Array(1), grid: g ? { dims: g.dims, affine: g.affine } : { dims: [1, 1, 1], affine: [1, 0, 0, 1e6, 0, 1, 0, 1e6, 0, 0, 1, 1e6] } } : r.label ? { role: r.role, name: regionInfo(r.label).full, mask: M ? TractNamer.regionMask(REGIONS, M, r.label, 4, m.dims, m.affine) : new Uint8Array(m.dims[0] * m.dims[1] * m.dims[2]) } : { role: r.role, center: r.center.slice(), radius: r.radius }; });   /* a named region as the scan's tiny cubes in it */
   var firstPass = regs.filter(function (r) { return r.role === 'pass'; })[0];
   if (!regs.some(function (r) { return r.role === 'seed'; }) && firstPass) regs.push(Object.assign({}, firstPass, { role: 'seed' }));   /* any streamline through a region can be grown from inside it */
   var want = Math.min(o.count, 5000), job, p = 0, err = null; MK.running = true; busy = true; REG.say = 'Tracking…'; regionCount();
@@ -13693,13 +14161,14 @@ function regionWords(typed) {
 }
 function findRegions() {
   var el = $('rg-opts'), typed = $('rg-q').value.trim(), words = regionWords(typed), h = '', g = null, gi = 0;
-  if (!words.length || !namedOk()) { el.hidden = true; el.innerHTML = ''; return; }
-  var hits = REG.list.length >= 8 ? null : regionChoices().filter(function (o) { return words.every(function (w) { return o.hay.indexOf(w) >= 0; }); });
+  if (!words.length || !(namedOk() || ownAtlases().length)) { el.hidden = true; el.innerHTML = ''; return; }
+  var full = REG.list.length >= 8, mine = full ? [] : ownChoices(typed.toLowerCase().split(/\s+/)), hits = full ? null : !namedOk() ? [] : regionChoices().filter(function (o) { return words.every(function (w) { return o.hay.indexOf(w) >= 0; }); });
   if (!hits) h = '<p class="hint">There are 8 regions, the most there can be. Remove one to add another.</p>';
-  else if (!hits.length) h = '<p class="hint">No region matches “' + esc(typed) + '”. ' + REG_WORDS.none + '</p>';
-  else hits.forEach(function (o) { if (o.group !== g) { h += (g === null ? '' : '</div>') + '<div role="group" aria-labelledby="rg-g' + (++gi) + '"><div class="label" id="rg-g' + gi + '">' + esc(o.group) + '</div>'; g = o.group; } h += '<button type="button" data-r="' + o.label + '" title="' + esc(o.full) + '"><span>' + esc(o.short) + '</span></button>'; });
+  else if (!hits.length && !mine.length) h = '<p class="hint">No region matches “' + esc(typed) + '”. ' + REG_WORDS.none + '</p>';
+  if (hits) hits.forEach(function (o) { if (o.group !== g) { h += (g === null ? '' : '</div>') + '<div role="group" aria-labelledby="rg-g' + (++gi) + '"><div class="label" id="rg-g' + gi + '">' + esc(o.group) + '</div>'; g = o.group; } h += '<button type="button" data-r="' + o.label + '" title="' + esc(o.full) + '"><span>' + esc(o.short) + '</span></button>'; });
+  mine.forEach(function (o, i) { if (!i || mine[i - 1].file !== o.file) { h += (g === null ? '' : '</div>') + '<div role="group" aria-labelledby="rg-g' + (++gi) + '"><div class="label" id="rg-g' + gi + '">' + esc(o.file.name) + '</div>'; g = o.file; } h += '<button type="button" data-o="' + i + '" title="' + esc(o.name) + '"><span>' + esc(o.name) + '</span></button>'; });
   el.innerHTML = h + (g === null ? '' : '</div>'); el.hidden = false;
-  Array.prototype.forEach.call(el.querySelectorAll('button'), function (b) { b.onclick = function () { pickRegion(+b.getAttribute('data-r')); }; });
+  Array.prototype.forEach.call(el.querySelectorAll('button'), function (b) { b.onclick = function () { var o = mine[+b.getAttribute('data-o')]; if (b.hasAttribute('data-o')) { if (addOwn(o.file, o.roi)) { $('rg-q').value = ''; findRegions(); $('rg-q').focus({ preventScroll: true }); } } else pickRegion(+b.getAttribute('data-r')); }; });
 }
 function pickRegion(label) { if (addNamed(label)) { $('rg-q').value = ''; findRegions(); $('rg-q').focus({ preventScroll: true }); } }
 if ($('rg-add')) {
@@ -13842,6 +14311,302 @@ $('pk-del').onclick = function () { pickApply('delete'); }; $('pk-keep').onclick
 $('pk-clear').onclick = function () { PK.sel = []; PK.msg = ''; lasso(null); pickDraw(); pickRows(); };
 $('pk-undo').onclick = pickUndo;
 
+/* ---------- files the person already has: a brain mask, regions, an atlas; and the fibre model saved for other programs ----------
+   The reading and the geometry are in ownfiles.js (TractOwn) and modelfiles.js (TractModelFiles); this is the page's side of them.
+   SCAN.mask: { id, name, base (the file on the scan's grid), grow, mask (base grown or shrunk), voxels, resampled, binary, on }. It is used at the
+   next "Make tracts" (prepStale), and SCAN.autoMask keeps the automatic one to compare with. Neither is carried to another scan.
+   SCAN.own: the region files opened, each { id, name, single, regions (TractOwn.loadLabels), space: 'scan' or 'mni', share, names }. A region in
+   use is an item of REG.list: { role, own: the file, roi: its number there, margin (mm) }. */
+var OWN_ID = 0;
+async function readImage(f) {
+  if (f.size > 1.5e9) throw new Error('The file is larger than 1.5 GB, which is more than a browser can hold.');
+  return TractEngine.readNifti(await TractEngine.gunzip(new Uint8Array(await f.arrayBuffer())));
+}
+function stemOf(name) { return name.replace(/\.nii(\.gz)?$/i, ''); }
+
+/* ---------- the brain mask ---------- */
+var MASK_WORDS = {
+  label: 'Brain mask',
+  what: 'Fibre orientations are estimated, and streamlines tracked, only inside this mask. "Automatic" derives it from the scan. "Own file" uses a mask made in other software, as a single-volume .nii or .nii.gz file.',
+  fits: 'It must be aligned with the first b = 0 volume of this scan. A mask on another voxel grid is resampled by its header position.',
+  own: 'The mask is used as given, without erosion. Denoising and motion correction derive their own mask from the scan.',
+  next: 'Applied at the next "Make tracts".',
+  used: 'In use for this scan.',
+  values: 'This file holds values between 0 and 1 or more than one label; every voxel above 0 is taken as brain.',
+  low: 'The two masks differ substantially. Check in the preview that the file belongs to this scan.'
+};
+function setMask(S, name, vol) {                         /* reads the file onto the scan's grid; throws with the reason if it cannot be used */
+  var m = TractOwn.maskOnGrid(vol, S.raw.vol.dims, S.raw.vol.affine);
+  S.mask = { id: ++OWN_ID, name: name, base: m.mask, grow: 0, mask: m.mask, voxels: m.voxels, resampled: m.resampled, binary: m.binary, on: true };
+}
+function growBy(S, n) {
+  var m = S.mask, g = n ? TractOwn.growMask(m.base, S.raw.vol.dims, n) : m.base, c = 0; for (var i = 0; i < g.length; i++) c += g[i];
+  if (!c) return false;
+  m.grow = n; m.mask = g; m.voxels = c; m.id = ++OWN_ID; return true;
+}
+function maskId(S) { return S.mask && S.mask.on ? S.mask.id : 0; }
+function maskOpts(S) { return S.mask && S.mask.on ? { mask: S.mask.mask, maskText: TractOwn.maskText(S.mask) } : {}; }
+function maskStale() { return maskId(SCAN) !== (SCAN.model.maskId || 0); }
+function voxelMl() { var v = SCAN.raw.vol.voxel; return v[0] * v[1] * v[2] / 1000; }
+function maskBlock() {
+  if (!SCAN.raw || typeof TractOwn === 'undefined') return '';
+  var m = SCAN.mask, on = !!(m && m.on), h = '<div class="mk-opt" id="mk-mask-box" data-k="mask"><label id="mk-mask-l">' + MASK_WORDS.label + '</label>';
+  h += '<div class="seg" id="mk-mask" role="group" aria-labelledby="mk-mask-l"><button type="button" data-v="auto" aria-pressed="' + !on + '">Automatic</button><button type="button" data-v="own" aria-pressed="' + on + '">Own file</button></div>';
+  h += '<small>' + esc(MASK_WORDS.what) + (on ? '' : ' ' + esc(MASK_WORDS.fits)) + '</small>';
+  if (on) {
+    h += '<div class="mk-f"><label for="mk-mask-grow">Dilate or erode</label><output id="mk-mask-grow-v">' + growText(m.grow) + '</output><input type="range" id="mk-mask-grow" min="-3" max="3" step="1" value="' + m.grow + '"><small id="mk-mask-said">' + maskSaid() + '</small></div>';
+    h += '<div class="own-view"><canvas id="mk-mask-view" role="img" aria-label="The b = 0 volume in axial, coronal and sagittal section, with the outline of the mask"></canvas><label for="mk-mask-at">Section</label><input type="range" id="mk-mask-at" min="0" max="100" step="1" value="' + (m.at == null ? 50 : m.at) + '">' +
+      '<div class="legend"><span><i class="own-key"></i>own file</span>' + (SCAN.autoMask ? '<span><i class="own-key auto"></i>automatic</span>' : '') + '</div></div>';
+    h += '<div class="row"><button class="mini" id="mk-mask-open" type="button">Choose another file</button></div>';
+  }
+  return h + '<p class="mk-warn" id="mk-mask-err" role="status" hidden></p><input type="file" id="mk-mask-pick" accept=".nii,.gz" hidden aria-label="Choose a brain mask file"></div>';
+}
+function growText(n) { return n ? (n > 0 ? '+' : '−') + Math.abs(n) + (Math.abs(n) === 1 ? ' voxel' : ' voxels') : 'as given'; }
+function maskSaid() {
+  var m = SCAN.mask, d = SCAN.autoMask ? TractOwn.dice(m.mask, SCAN.autoMask) : null;
+  return '<b>' + esc(m.name) + '</b>: ' + Math.round(m.voxels * voxelMl()).toLocaleString() + ' ml, ' + m.voxels.toLocaleString() + ' voxels.' + (m.resampled ? ' Resampled to the diffusion grid.' : '') + (d === null ? '' : ' Overlap with the automatic mask (Dice): ' + d.toFixed(2) + ', where 1 is identical.' + (d < 0.8 ? ' ' + esc(MASK_WORDS.low) : '')) +
+    (m.binary ? '' : ' ' + esc(MASK_WORDS.values)) + ' ' + esc(MASK_WORDS.own) + ' ' + esc(maskStale() ? MASK_WORDS.next : MASK_WORDS.used);
+}
+function maskErr(t) { var e = $('mk-mask-err'); if (!e) return; e.textContent = t || ''; e.hidden = !t; panelEdge(); }
+function wireMask() {
+  if (!$('mk-mask')) return;
+  var pick = $('mk-mask-pick'), open = function () { if (MK.running || busy) return; pick.value = ''; pick.click(); };
+  Array.prototype.forEach.call($('mk-mask').children, function (b) { b.onclick = function () {
+    if (MK.running || busy) return; var own = b.getAttribute('data-v') === 'own';
+    if (own && !SCAN.mask) return open();
+    if (SCAN.mask) SCAN.mask.on = own; maker('#mk-mask [data-v="' + b.getAttribute('data-v') + '"]');
+  }; });
+  pick.onchange = function () { if (pick.files.length) openMask(pick.files[0]); };
+  if ($('mk-mask-open')) $('mk-mask-open').onclick = open;
+  if (!$('mk-mask-grow')) return;
+  $('mk-mask-grow').onchange = $('mk-mask-grow').oninput = function () {
+    if (MK.running || busy) { this.value = SCAN.mask.grow; return; }
+    if (+this.value !== SCAN.mask.grow && !growBy(SCAN, +this.value)) { this.value = SCAN.mask.grow; maskErr('No voxel would be left.'); return; }
+    maskErr(''); $('mk-mask-grow-v').textContent = growText(SCAN.mask.grow); $('mk-mask-said').innerHTML = maskSaid(); drawMask();
+  };
+  $('mk-mask-at').oninput = function () { SCAN.mask.at = +this.value; drawMask(); };
+  drawMask();
+}
+async function openMask(f) {
+  if (!SCAN || MK.running || busy) return;
+  busy = true; maskErr(''); var S = SCAN, err = '';
+  try { setMask(S, f.name, await readImage(f)); } catch (e) { err = f.name + ' could not be used as a brain mask. ' + ((e && e.message) || 'It could not be read.'); }
+  busy = false; if (S !== SCAN) return;
+  maker('#mk-mask [data-v="' + (S.mask && S.mask.on ? 'own' : 'auto') + '"]'); maskErr(err);
+}
+/* Three sections of the b = 0 volume through the mask, left hemisphere on the left (as the 2D slices), with the mask's edge drawn between voxels */
+function drawMask() {
+  var c = $('mk-mask-view'); if (!c || !SCAN.mask) return;
+  var m = SCAN.mask.mask, au = SCAN.autoMask, s0 = SCAN.model.s0, d = SCAN.raw.vol.dims, vx = SCAN.raw.vol.voxel, A = SCAN.raw.vol.affine, ax = TractEngine.sliceAxes(SCAN.model), st = [1, d[0], d[0] * d[1]], q = c.getContext('2d');
+  var W = 300, side = W / 3, dpr = Math.min(3, window.devicePixelRatio || 1), css = getComputedStyle($('app')), at = (SCAN.mask.at == null ? 50 : SCAN.mask.at) / 100, lo = [1e9, 1e9, 1e9], hi = [-1, -1, -1], v = 0, i, j, k, smp = [];
+  c.width = W * dpr; c.height = side * dpr; q.scale(dpr, dpr); q.fillStyle = '#000'; q.fillRect(0, 0, W, side);
+  for (k = 0; k < d[2]; k++) for (j = 0; j < d[1]; j++) for (i = 0; i < d[0]; i++, v++) if (m[v]) { if (i < lo[0]) lo[0] = i; if (i > hi[0]) hi[0] = i; if (j < lo[1]) lo[1] = j; if (j > hi[1]) hi[1] = j; if (k < lo[2]) lo[2] = k; if (k > hi[2]) hi[2] = k; if (v % 7 === 0) smp.push(s0[v]); }
+  smp.sort(function (a, b) { return a - b; }); var top = smp[Math.floor(0.98 * smp.length)] || 1, big = Math.max(d[0] * vx[0], d[1] * vx[1], d[2] * vx[2]), sc = side / big;
+  var world = { x: ax.side, y: ax.front, z: ax.top }, up = function (a, row) { return A[4 * row + a] > 0; };   /* the image axis nearest each body axis, and whether it runs to the right, forwards, upwards */
+  [[world.z, world.x, 0, world.y, 1], [world.y, world.x, 0, world.z, 2], [world.x, world.y, 1, world.z, 2]].forEach(function (p, n) {
+    var a = p[0], h = p[1], w = p[3], nh = d[h], nw = d[w], f = Math.round(lo[a] + at * (hi[a] - lo[a])) * st[a], im = new ImageData(nh, nw), x, y, xr = n === 2 ? up(h, p[2]) : !up(h, p[2]);
+    /* sagittal: anterior on the left, so an axis running forwards is mirrored; the others: right on the right */
+    var X = function (x) { return xr ? nh - 1 - x : x; }, Y = function (y) { return up(w, p[4]) ? nw - 1 - y : y; }, idx = function (x, y) { return f + X(x) * st[h] + Y(y) * st[w]; };
+    for (y = 0; y < nw; y++) for (x = 0; x < nh; x++) { var g = Math.max(0, Math.min(255, 255 * s0[idx(x, y)] / top)), o = 4 * (y * nh + x); im.data[o] = im.data[o + 1] = im.data[o + 2] = g; im.data[o + 3] = 255; }
+    var t = document.createElement('canvas'); t.width = nh; t.height = nw; t.getContext('2d').putImageData(im, 0, 0);
+    var pw = vx[h] * sc, ph = vx[w] * sc, x0 = n * side + (side - nh * pw) / 2, y0 = (side - nw * ph) / 2; q.drawImage(t, x0, y0, nh * pw, nw * ph);
+    [[au, '#4aa3ff', 1.4], [m, css.getPropertyValue('--accent').trim() || '#f0b45c', 1.4]].forEach(function (e) {
+      if (!e[0]) return; q.strokeStyle = e[1]; q.lineWidth = e[2]; q.beginPath();
+      for (y = 0; y < nw; y++) for (x = 0; x < nh; x++) { var on = e[0][idx(x, y)];
+        if (on !== (x + 1 < nh ? e[0][idx(x + 1, y)] : 0)) { q.moveTo(x0 + (x + 1) * pw, y0 + y * ph); q.lineTo(x0 + (x + 1) * pw, y0 + (y + 1) * ph); }
+        if (on !== (y + 1 < nw ? e[0][idx(x, y + 1)] : 0)) { q.moveTo(x0 + x * pw, y0 + (y + 1) * ph); q.lineTo(x0 + (x + 1) * pw, y0 + (y + 1) * ph); } }
+      q.stroke();
+    });
+  });
+}
+
+/* ---------- regions and atlases ---------- */
+var OWN_WORDS = {
+  bad: function (n, why) { return n + ' could not be used. ' + why; },
+  space: 'Coordinate space of ',
+  scan: 'This scan', mni: 'MNI152',
+  miss: function (p) { return 'Only ' + p + '% of its labelled volume lies inside the brain mask. Check the coordinate space.'; },
+  bent: 'Regions in MNI152 space are placed by the linear registration only, without the non-linear step.',
+  noReg: 'MNI152 is available once the whole-brain set has been registered to the atlas.',
+  names: 'Names applied to ', noAtlas: 'A list of names needs an atlas: choose the atlas image as well.',
+  hint: 'A region is a mask (.nii or .nii.gz) on any voxel grid. An atlas is a label image; choose its list of names (.txt, .tsv or .csv) with it.'
+};
+function ownFiles() { return (SCAN && SCAN.own) || []; }
+function ownAtlases() { return ownFiles().filter(function (e) { return !e.single; }); }
+function ownM(e) { return e.space === 'mni' ? (namedOk() ? SCAN.base.reg.M : null) : [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]; }   /* scan mm -> the file's mm; null: not known (no registration) */
+function ownReady(r) { return !!ownM(r.own); }
+/* the region of a list item in scan mm, with its margin; kept until the file's space, the registration or the margin changes */
+function ownRegion(r) {
+  var M = ownM(r.own), c = r.cut; if (!M) return null;
+  if (!c || c.M !== M && r.own.space === 'mni' || c.space !== r.own.space) c = r.cut = { M: M, space: r.own.space, region: TractOwn.regionFromLabels(r.own.regions, r.roi, r.own.space === 'mni' ? M : null), at: {} };
+  if (!c.at[r.margin]) { c.at = {}; c.at[r.margin] = TractOwn.grown(c.region, r.margin); c.n = ++OWN_ID; }
+  return c.at[r.margin];
+}
+function ownKey(r) { var g = ownRegion(r); return 'own' + (g ? r.cut.n : 'none'); }
+function ownPoints(r) {                                   /* its voxels where they are drawn */
+  var g = ownRegion(r), k = D.meta.ctr; if (!g) return null;
+  var p = TractOwn.points(g, 12000), out = new Float32Array(p.length); for (var a = 0; a < p.length; a += 3) { out[a] = p[a] - k[0]; out[a + 1] = p[a + 2] - k[2]; out[a + 2] = -(p[a + 1] - k[1]); }
+  return out;
+}
+function ownName(r) { return r.own.regions.names[r.roi - 1]; }
+function addOwn(e, roi, role) {
+  if (REG.list.length >= 8 || !e.regions.names[roi - 1]) return null;
+  var r = { role: role || 'pass', own: e, roi: roi, margin: 0 }; REG.list.push(r); REG.placing = false; regionsChanged(); return r;
+}
+function ownShare(e) { var M = ownM(e), m = SCAN.madeModel || SCAN.model; e.share = M ? TractOwn.overlap(e.regions, M, m.mask, m.dims, m.affine) : null; }
+function setSpace(e, s) { e.space = s; e.regions.space = s; ownShare(e); }
+async function openOwn(fileList) {
+  var files = Array.prototype.slice.call(fileList || []), imgs = files.filter(function (f) { return /\.nii(\.gz)?$/i.test(f.name); }), lists = files.filter(function (f) { return imgs.indexOf(f) < 0; }), bad = [], names = null, S = SCAN, i, said = '';
+  if (!files.length || busy || MK.running || !regionsOn()) return;
+  busy = true; REG.say = 'Reading ' + files.map(function (f) { return f.name; }).join(' and ') + '…'; regionCount(); await pause();
+  if (lists.length > 1) bad.push('Choose one list of names at a time.');
+  else if (lists.length) try { names = TractOwn.parseNames(await lists[0].text()); } catch (e) { bad.push(OWN_WORDS.bad(lists[0].name, e.message)); }
+  for (i = 0; i < imgs.length; i++) try {
+    var vol = await readImage(imgs[i]), v = TractOwn.valuesOf(vol), e = { id: ++OWN_ID, name: imgs[i].name, single: v.kind === 'binary', list: '' }, nm = names;
+    if (e.single) {                                      /* one region: whatever its value, it is region 1 */
+      var one = new Uint8Array(vol.dims[0] * vol.dims[1] * vol.dims[2]); for (var q = 0; q < one.length; q++) one[q] = vol.data[q] * vol.slope + vol.inter > 0 ? 1 : 0;
+      vol = Object.assign({}, vol, { data: one, slope: 1, inter: 0 }); nm = new Map([[1, stemOf(e.name)]]);
+    } else if (names) e.list = lists[0].name;
+    e.regions = TractOwn.loadLabels(vol, nm, e.name);
+    S.own = ownFiles().filter(function (x) { return x.name !== e.name || REG.list.some(function (r) { return r.own === x; }); }).concat([e]);
+    setSpace(e, TractOwn.saysMni(vol) && namedOk() ? 'mni' : 'scan');
+    if (e.single && !addOwn(e, 1)) bad.push('There are 8 regions, the most there can be. Remove one, then open ' + e.name + ' again.');
+  } catch (x) { bad.push(OWN_WORDS.bad(imgs[i].name, (x && x.message) || 'It could not be read.')); }
+  if (names && !imgs.length) {                           /* a list alone: for the atlas opened last */
+    var at = ownAtlases().slice(-1)[0];
+    if (!at) bad.push(OWN_WORDS.noAtlas); else { TractOwn.rename(at.regions, names); at.list = lists[0].name; said = OWN_WORDS.names + at.name + '.'; }
+  }
+  busy = false; if (S !== SCAN) return;
+  REG.say = bad.join(' ') || said; regionRows(); drawRegions(); saveButtons(); findRegions(); REG.say = bad.join(' ') || said; regionCount();
+}
+function dropOwn(e) {
+  SCAN.own = ownFiles().filter(function (x) { return x !== e; }); var had = REG.list.length; REG.list = REG.list.filter(function (r) { return r.own !== e; });
+  if (had !== REG.list.length) regionsChanged(); else regionRows(); saveButtons(); findRegions();
+}
+/* the files opened: each with its space and what it holds */
+function ownRows() {
+  var box = $('rg-own'); if (!box) return; var L = regionsOn() ? ownFiles() : [], f = document.activeElement, was = f && box.contains(f) && f.id; box.hidden = !L.length;
+  box.innerHTML = L.map(function (e, i) {
+    var n = e.regions.names.length;
+    return '<div class="own-row"><b title="' + esc(e.name) + '">' + esc(e.name) + '</b><button class="mini" type="button" data-i="' + i + '" id="own-x-' + e.id + '" aria-label="Close ' + esc(e.name) + '">×</button><select id="own-s-' + e.id + '" data-i="' + i + '" aria-label="' + OWN_WORDS.space + esc(e.name) + '">' + ['scan', 'mni'].map(function (s) { return '<option value="' + s + '"' + (e.space === s ? ' selected' : '') + (s === 'mni' && !namedOk() ? ' disabled' : '') + '>' + OWN_WORDS[s] + '</option>'; }).join('') + '</select>' +
+      '<small>' + (e.single ? 'Region' : 'Atlas, ' + plural(n, 'region') + (e.regions.named === n ? '' : e.regions.named ? ', ' + e.regions.named + ' named' : ', no names')) + '.' + (e.share === null ? ' ' + esc(OWN_WORDS.noReg) : e.share < 0.5 ? ' <span class="own-bad">' + esc(OWN_WORDS.miss(Math.round(100 * e.share))) + '</span>' : '') + (e.space === 'mni' && SCAN.base && SCAN.base.reg && SCAN.base.reg.M.bend ? ' ' + esc(OWN_WORDS.bent) : '') + '</small></div>';
+  }).join('');
+  Array.prototype.forEach.call(box.querySelectorAll('select'), function (s) { s.onchange = function () { setSpace(L[+s.getAttribute('data-i')], s.value); regionsChanged(); }; });
+  Array.prototype.forEach.call(box.querySelectorAll('button'), function (b) { b.onclick = function () { dropOwn(L[+b.getAttribute('data-i')]); }; });
+  if (was && $(was)) $(was).focus({ preventScroll: true });
+}
+/* the own atlases' regions that match what was typed, for the list under the search box: [{ file, roi, name, group }] */
+function ownChoices(words) {
+  var out = []; ownAtlases().forEach(function (e) { e.regions.names.forEach(function (n, i) { var hay = (n + ' ' + e.regions.codes[i]).toLowerCase(); if (words.every(function (w) { return hay.indexOf(w) >= 0; })) out.push({ file: e, roi: i + 1, name: n }); }); }); return out;
+}
+
+/* the connection table on an own atlas, made when it is saved: a choice next to "Save connections" */
+var CONN_OF = 0;                                          /* the id of the own atlas chosen; 0: the page's own regions */
+function connAtlas() { return ownAtlases().filter(function (e) { return e.id === CONN_OF && ownM(e); })[0] || (SCAN && !SCAN.conn && ownAtlases().filter(function (e) { return ownM(e); })[0]) || null; }
+function connSelect() {
+  var s = $('sv-atlas'), L = SCAN && D && D.meta && D.meta.trackedHere && regionsOn() ? ownAtlases() : [], cur; if (!s) return; $('sv-atlas-row').hidden = !L.length; if (!L.length) return;
+  cur = connAtlas(); s.innerHTML = (SCAN.conn ? '<option value="0">Built-in regions</option>' : '') + L.map(function (e) { return '<option value="' + e.id + '"' + (cur === e ? ' selected' : '') + (ownM(e) ? '' : ' disabled') + '>' + esc(e.name) + '</option>'; }).join('');
+}
+function ownConn(e) {
+  var named = SCAN.shown === 'named', list = named ? SCAN.named.tracts : [{ id: D.bundles[0].id, result: SCAN.result }], c = TractNamer.connections(e.regions, ownM(e), list, 4);
+  c.named = named; c.src = list.map(function (t) { return t.result; }); return c;
+}
+if ($('rg-open')) {
+  $('rg-open').onclick = function () { if (busy || MK.running) return; $('rg-pick').value = ''; $('rg-pick').click(); };
+  $('rg-pick').onchange = function () { openOwn(this.files); };
+  $('sv-atlas').onchange = function () { CONN_OF = +this.value; };
+}
+
+/* ---------- the fibre model for MRtrix3 or DIPY ---------- */
+var MODEL_WORDS = {
+  fod: ['Fibre orientation distribution', 'as spherical harmonics'], tissues: ['Tissue compartments', 'grey matter and CSF from multi-tissue CSD'], peaks: ['Fibre directions', 'up to three per voxel'], tensor: ['Diffusion tensor', 'six values per voxel'], '5tt': ['Tissue map from the T1-weighted image', 'five tissue types'], mask: ['Brain mask', ''],
+  noFod: 'A fibre orientation distribution is available after reconstruction with Multi-fibre (CSD).',
+  conv: { mrtrix: 'MRtrix3', dipy: 'DIPY' }
+};
+var MODEL_PICK = { conv: 'mrtrix', off: {} };
+function modelPanel(open) {
+  var box = $('sv-model-box'); if (!box) return; box.hidden = !open; $('sv-model').setAttribute('aria-expanded', !!open); if (!open) return;
+  var m = SCAN.madeModel, res = SCAN.shown === 'named' ? SCAN.named.tracts[0].result : SCAN.result, list = TractModelFiles.choices(m, res.settings.follow, !!(SCAN.t1 && SCAN.t1.result));
+  box.innerHTML = '<div class="seg" id="sv-model-conv" role="group" aria-label="Program the files are for">' + ['mrtrix', 'dipy'].map(function (c) { return '<button type="button" data-v="' + c + '" aria-pressed="' + (MODEL_PICK.conv === c) + '">' + MODEL_WORDS.conv[c] + '</button>'; }).join('') + '</div>' +
+    list.map(function (c) { var w = MODEL_WORDS[c.k]; return '<label class="check"><input type="checkbox" data-k="' + c.k + '"' + (MODEL_PICK.off[c.k] ? '' : ' checked') + '> <span>' + w[0] + (w[1] ? '<small>' + w[1] + '</small>' : '') + '</span></label>'; }).join('') + (m.csd ? '' : '<p class="hint">' + MODEL_WORDS.noFod + '</p>') +
+    '<div class="row"><button class="mini" id="sv-model-go" type="button">Save files</button></div>';
+  Array.prototype.forEach.call($('sv-model-conv').children, function (b) { b.onclick = function () { MODEL_PICK.conv = b.getAttribute('data-v'); modelPanel(true); $('sv-model-conv').querySelector('[data-v="' + MODEL_PICK.conv + '"]').focus({ preventScroll: true }); }; });
+  Array.prototype.forEach.call(box.querySelectorAll('input'), function (i) { i.onchange = function () { MODEL_PICK.off[i.getAttribute('data-k')] = !i.checked; }; });
+  $('sv-model-go').onclick = function () { saveModel(list); }; box.scrollIntoView({ block: 'nearest' });
+}
+async function saveModel(list) {
+  if (busy || MK.running || !SCAN || !SCAN.madeModel) return;
+  var m = SCAN.madeModel, res = SCAN.shown === 'named' ? SCAN.named.tracts[0].result : SCAN.result, follow = res.settings.follow, want = {}, conv = MODEL_PICK.conv, stem = baseName(), files = [], tensor = null, S = SCAN, was = [MK.denoise, MK.degibbs], bytes;
+  list.forEach(function (c) { want[c.k] = !MODEL_PICK.off[c.k]; });
+  if (!list.some(function (c) { return want[c.k]; })) { fileSay('Select at least one file.'); return; }
+  busy = true; fileSay('Preparing the files'); await pause();
+  try {
+    if (want.tensor) {                                   /* the page keeps FA and the main direction, not the six numbers: the same fit again, inside the same mask */
+      var src = m.moved || { vol: scanInput(), grad: SCAN.raw.grad };
+      if (!m.moved) { MK.stop = false; MK.denoise = !!m.denoising; MK.degibbs = !!m.ringing;   /* prepared as it was for these tracts, whatever is chosen now for the next run */
+        if (!(await prepare(SCAN, function () { return false; }, function (s, f) { saySave('Preparing the files: ' + Math.round(100 * f) + '%'); }))) throw new Error('the scan could not be prepared'); src = { vol: scanInput(), grad: SCAN.raw.grad }; }
+      var job = await bg('TractEngine', 'fitJob', [src.vol, src.grad, Object.assign({}, m.fit.robust ? { robust: true } : {}, m.fit.bias ? { bias: true } : {}, { mask: m.mask, gqi: false, keepTensor: true })]);
+      while (job.step(50) < 1) { saySave('Fitting the tensor: ' + Math.round(100 * job.done / job.total) + '%'); await pause(); }
+      tensor = job.model.tensor; job = null;
+    }
+    var o = { conv: conv, fix: { flip: res.settings.flip, axes: res.settings.axes }, follow: follow, want: want, tensor: tensor, fiveTT: want['5tt'] ? TractT1.fiveTT(SCAN.t1.result, m) : null }, names = [], keys = Object.keys(want).filter(function (k) { return want[k]; }), i, j;
+    for (i = 0; i < keys.length; i++) {                  /* one kind at a time, packed before the next is made, so only one is held at full size */
+      var one = {}; one[keys[i]] = true; saySave('Packing the files: ' + (i + 1) + ' of ' + keys.length); await pause();
+      var vols = TractModelFiles.volumes(TractEngine, m, Object.assign({}, o, { want: one }));
+      for (j = 0; j < vols.length; j++) { names.push(vols[j].name); files.push({ name: stem + '_' + vols[j].name + '.nii.gz', data: await gzNifti(vols[j].vol) }); }
+    }
+    files.push({ name: 'how_to_open.txt', data: TractModelFiles.readme(m, o, stem, names) }, { name: 'methods.txt', data: (SCAN.shown === 'named' ? namedMethods(m, SCAN.named) : madeMethods(m, SCAN.result)) + '\n' });
+    bytes = TractEngine.zip(files);
+  } catch (e) { busy = false; fileSay('The files could not be made' + (e && e.message ? ' (' + e.message.replace(/\.$/, '') + ')' : '') + '. Select fewer files, or close other tabs, and try again.'); return; }
+  finally { MK.denoise = was[0]; MK.degibbs = was[1]; }
+  busy = false; if (S !== SCAN) return;
+  await offer(bytes, stem + '_fibre_model_' + (conv === 'dipy' ? 'dipy' : 'mrtrix3') + '.zip', ' It holds the selected images, how_to_open.txt with the commands that read them, and a methods paragraph.', fileSay);
+}
+if ($('sv-model')) $('sv-model').onclick = function () { if (SCAN && SCAN.madeModel) modelPanel($('sv-model-box').hidden); };
+/* ---------- large whole-brain sets ----------
+   Part of viewer_main.js (put back by build.py, as the other panels). Above 100,000 streamlines a set is tracked in parts of 50,000 in
+   several background workers at once (TractEngine.trackParts and joinParts: the set depends on its seed and size only, not on how many workers
+   there are). With CSD, a set of 1,000,000 is weighted with SIFT2 (runMaker). The clean-up steps are left out: outlier removal compares every
+   streamline with every other, and SIFT2 needs the set as it was tracked. */
+var BIG_WORDS = {
+  label: 'Large set',
+  sizes: [[0, 'Off'], [200000, '200,000'], [500000, '500,000'], [1000000, '1,000,000']],
+  help: 'For connectivity analysis. The streamlines are tracked in parallel on several processor cores. A set of 1,000,000 made with CSD is also weighted with SIFT2 (Smith et al., 2015), as in MRtrix3; smaller sets are not, because their weights depend mostly on where the streamlines were seeded.',
+  time: function (n, prob) { var m = Math.max(1, Math.round(n / 1e6 * (prob ? 15 : 3))); return 'Estimated time ' + m + (m === 1 ? ' minute' : ' minutes') + ' on a computer with 4 cores, and up to ' + (0.5 + n / 1e6 * 2).toFixed(1) + ' GB of memory. Close other tabs first.'; },
+  off: 'Not available for large sets.',
+  hint: 'The filters under Clean-up are not applied to large sets.'
+};
+var BIG_COPY = 2.5e9;                                       /* bytes a background worker may be sent for the weights (remote.js keeps smaller jobs to 0.9 GB): the streamlines of the largest set */
+function bigOn() { return MK.what === 'whole' && MK.o.count > TractEngine.PART_FROM; }
+function bigRow() {                                       /* the choice under "Number of streamlines"; computers only, as phones and tablets lack the memory */
+  if (MK.what !== 'whole' || !threePanel()) return '';
+  var n = bigOn() ? MK.o.count : 0;
+  return '<div data-k="big" class="mk-f"><label for="mk-big">' + BIG_WORDS.label + '</label><select id="mk-big">' + BIG_WORDS.sizes.map(function (s) { return '<option value="' + s[0] + '"' + (s[0] === n ? ' selected' : '') + '>' + s[1] + '</option>'; }).join('') + '</select><small>' + BIG_WORDS.help + (n ? ' ' + BIG_WORDS.time(n, probOn()) + ' ' + BIG_WORDS.hint : '') + '</small></div>';
+}
+function wireBig() {
+  var s = $('mk-big'); if (!s) return;
+  s.onchange = function () { var n = +s.value; if (!bigOn()) MK.small = MK.o.count; MK.o.count = n || MK.small || MK.o0.count; maker('#mk-big'); };
+  $('mk-count').addEventListener('change', function () { if (+s.value && !bigOn()) maker('#mk-count'); });   /* the slider was moved: the large set is off */
+}
+function bigWorkers(size) {                               /* one core is left for the page; each worker holds a copy of the fibre model, together at most 1 GB */
+  return Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 1, Math.floor(1e9 / Math.max(1, size))));
+}
+/* All parts of a large set, several at a time. Gives the joined result, or null when stopped. say(kept, tried) after each look. */
+async function trackMany(model, opt, say) {
+  var parts = TractEngine.trackParts(opt), m = TractEngine.trackModel(model, opt.follow), out = [], live = [], next = 0, kept = 0, tried = 0, i;
+  var most = bigWorkers(TractRemote.bytes([m, opt]));
+  while (out.filter(Boolean).length < parts.length) {
+    if (MK.stop) return null;                             /* workers nobody asks about close themselves (remote.js) */
+    while (live.length < most && next < parts.length) { i = next++; live.push({ i: i, job: await bg('TractEngine', 'trackJob', [m, parts[i]]) }); if (!live[live.length - 1].job.remote) most = 1; }   /* without workers: one part after another in the page */
+    var k = 0, t = 0;
+    live = live.filter(function (l) {
+      l.job.step(60); k += l.job.kept; t += l.job.tried; if (!l.job.result) return true;
+      out[l.i] = l.job.result; kept += l.job.kept; tried += l.job.tried; k -= l.job.kept; t -= l.job.tried; return false;
+    });
+    say(kept + k, tried + t); await pause();
+  }
+  return TractEngine.joinParts(out, opt);
+}
 /* ---------- slices of the scan: top, front and side cuts drawn as flat planes through the 3D brain ----------
    Only for tracts made here (the sample and opened files have no scan behind them). The 8-bit maps come from TractEngine.sliceMaps, made
    once per tracked scan; each plane is placed by the scan's own affine and toModel, the same steps that place the tracts. The planes are
@@ -14326,7 +15091,7 @@ function sceneNow() {
   var sc = { app: 'tract-explorer-scene', about: 'A Tract Explorer scene: how the view was set up, with the settings and the names of the files that were open. It holds no scan and no tracts.', version: 1, made: new Date().toISOString(), kind: k, view: viewNow(false) };
   if (k === 'scan') {
     sc.files = { scan: SCAN.name, with: SCAN.files.concat(SCAN.t1 && SCAN.t1.name ? [SCAN.t1.name] : []) }; sc.settings = settingsNow();
-    if (regionsOn() && REG.list.length) sc.regions = REG.list.map(function (r) { return r.label ? { role: r.role, label: r.label, name: REGIONS ? regionInfo(r.label).full : '' } : { role: r.role, center: r.center.slice(), radius: r.radius }; });
+    if (regionsOn() && REG.list.length) sc.regions = REG.list.filter(function (r) { return !r.own; }).map(function (r) { return r.label ? { role: r.role, label: r.label, name: REGIONS ? regionInfo(r.label).full : '' } : { role: r.role, center: r.center.slice(), radius: r.radius }; });
   } else if (k === 'files') { var seen = {}; sc.files = { tracts: D.bundles.map(function (b) { return b.src; }).filter(function (n) { return n && !seen[n] && (seen[n] = 1); }) }; }
   return sc;
 }
