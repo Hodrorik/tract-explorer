@@ -454,6 +454,7 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
 .gloss dd { margin: 0; color: var(--soft); font-size: 13px; }
 .gloss .gl-head dt { font: 500 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }   /* the start of a section in the word list */
 .htools { display: flex; align-items: center; gap: 4px; }
+#tabrow > #back-btn { align-self: center; margin: 0 2px 0 6px; flex: none; }   /* Back at the head of the section row */
 .ibtn { min-width: 28px; height: 28px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; font: 600 13px/1 var(--ui); }
 #gloss-open, #dhelp-open { font: italic 700 14px/1 Georgia, "Times New Roman", serif; }
 .head .htools { margin-top: 8px; }
@@ -1082,6 +1083,8 @@ body{overflow:auto;height:auto}#app.sg{height:auto;min-height:100%;display:block
   <section class="sg-sec" aria-labelledby="sg-learn">
     <h2 id="sg-learn" class="label">Learning Lab components (22 December 2026)</h2>
     <p class="fine">A named starting point, the zoom and lecture bar, the large name shown in lecture view, and a key for a drawing's colours. Shown here on the page's own background; in the room they sit over the 3D view.</p>
+    <p class="fine">Back (<code>#back-btn</code>) sits at the head of the section row, as an <code>.ibtn</code>, and shows only when there is a step to go back to. Each move to somewhere else is one step; turning the brain is not.</p>
+    <div class="sg-opts group"><button class="mini ibtn" type="button" title="Back" aria-label="Back: the step before this one">&#8249;</button><span class="fine">Back, as it sits in the section row</span></div>
     <div class="ls-jumps" style="max-width:560px">
       <button class="ls-jump" type="button"><b>Transmitter systems</b><span>Dopamine, serotonin, noradrenaline and acetylcholine, from the cells that make them to the areas they reach.</span></button>
       <button class="ls-jump" type="button"><b>Type a thought</b><span>Type a word such as fear, faces or sleep and see where studies report activity.</span></button>

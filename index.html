@@ -455,6 +455,7 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
 .gloss dd { margin: 0; color: var(--soft); font-size: 13px; }
 .gloss .gl-head dt { font: 500 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }   /* the start of a section in the word list */
 .htools { display: flex; align-items: center; gap: 4px; }
+#tabrow > #back-btn { align-self: center; margin: 0 2px 0 6px; flex: none; }   /* Back at the head of the section row */
 .ibtn { min-width: 28px; height: 28px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; font: 600 13px/1 var(--ui); }
 #gloss-open, #dhelp-open { font: italic 700 14px/1 Georgia, "Times New Roman", serif; }
 .head .htools { margin-top: 8px; }
@@ -820,7 +821,7 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
   <aside id="rail">
     <div class="head">
       <div class="eyebrow" id="eyebrow"></div>
-      <div class="htools" id="htools"><button class="mini ibtn" id="home-btn" type="button" aria-label="Home: the opening page" title="Home">⌂</button><button class="mini ibtn" id="theme-btn" type="button" aria-pressed="false" aria-label="Light mode" title="Light mode">☀</button><button class="mini ibtn" id="gloss-open" type="button" aria-expanded="false" aria-controls="gloss" aria-label="Information: terms and shortcuts" title="Information">i</button><button class="mini foldbtn" id="fold-l" type="button" aria-expanded="true" aria-controls="tracts-side" aria-label="Collapse the Tracts panel" title="Collapse the Tracts panel">‹</button></div>
+      <div class="htools" id="htools"><button class="mini ibtn" id="back-btn" type="button" aria-label="Back: the step before this one" title="Back" hidden>‹</button><button class="mini ibtn" id="home-btn" type="button" aria-label="Home: the opening page" title="Home">⌂</button><button class="mini ibtn" id="theme-btn" type="button" aria-pressed="false" aria-label="Light mode" title="Light mode">☀</button><button class="mini ibtn" id="gloss-open" type="button" aria-expanded="false" aria-controls="gloss" aria-label="Information: terms and shortcuts" title="Information">i</button><button class="mini foldbtn" id="fold-l" type="button" aria-expanded="true" aria-controls="tracts-side" aria-label="Collapse the Tracts panel" title="Collapse the Tracts panel">‹</button></div>
       <h1 id="room-name">Tract Explorer</h1>
       <div class="sub" id="sub"></div>
       <button class="mini" id="sheetbtn" type="button">Hide</button>
@@ -12643,10 +12644,12 @@ function brainOk() { return ROOM === 'learn' && !!(D && D.meta && D.meta.kind ==
 function brainData() { if (!BR.json) BR.json = JSON.parse($('brainref').textContent); return BR.json; }
 function brainMesh() {
   var J = brainData(), m = meshFrom({ v: J.v, f: J.f, pk: J.pk }, new THREE.MeshPhongMaterial({ color: 0xffffff, vertexColors: true, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide, shininess: 12 }));
-  m.userData.brain = true; m.userData.region = bytes(J.r); BR.named = false; m.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(3 * J.n), 3)); BR.sig = '';
+  m.userData.brain = true; m.userData.region = bytes(J.r); BR.named = false; BR.faces = null; BR.line = null;   /* a new surface: its triangles and its borders are built again */ m.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(3 * J.n), 3)); BR.sig = '';
   BR.over = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshPhongMaterial({ vertexColors: true, transparent: true, opacity: 0.65, depthWrite: false, side: THREE.DoubleSide, shininess: 12 }));
   BR.over.geometry.setAttribute('position', m.geometry.attributes.position); BR.over.geometry.setAttribute('normal', m.geometry.attributes.normal); BR.over.geometry.setAttribute('color', m.geometry.attributes.color);
-  BR.over.renderOrder = -1; m.add(BR.over);   /* the tinted regions again, more solid, so they read through the glass: both faces, so a region shows whole from every angle, not only where its surface faces the viewer (the glass writes no depth, so nothing of the brain hides it); depth-tested, so solid tracts stay in front of it */
+  BR.over.renderOrder = -1; m.add(BR.over);
+  BR.edge = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.85, depthWrite: false }));
+  BR.edge.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(0), 3)); BR.edge.renderOrder = 2; BR.edge.visible = false; m.add(BR.edge);   /* the outline along each tinted region's own border */   /* the tinted regions again, more solid, so they read through the glass: both faces, so a region shows whole from every angle, not only where its surface faces the viewer (the glass writes no depth, so nothing of the brain hides it); depth-tested, so solid tracts stay in front of it */
   return m;
 }
 /* The deep structures get their own look, so they never read as glass brain or tract: fine diagonal hatching fixed to the structure (it turns with it)
@@ -12689,9 +12692,18 @@ function brainTint() { if (exLike()) { exPaint(); return; } if (BR.ex) exLeave()
   var sig = DES.theme + '|' + hue + '|' + pick + '|' + JSON.stringify(tint);
   if (sig === BR.sig) return; BR.sig = sig;
   var base = new THREE.Color(T.shell), hot = new THREE.Color(hue || 0), one = new THREE.Color(0xffa834), c = new THREE.Color(), reg = shell.userData.region, col = shell.geometry.attributes.color;
-  var idx = shell.geometry.index.array, keep = [], low = S.mode === 'act' ? 0.1 : 0.45;   /* activity: weak responses stay close to the glass, so the size of the response can be read */
+  var keep = [], low = S.mode === 'act' ? 0.1 : 0.45;   /* activity: weak responses stay close to the glass, so the size of the response can be read */
   for (var i = 0; i < reg.length; i++) { var k = tint[reg[i]] || 0; c.copy(base).lerp(pick && reg[i] === pick ? one : hot, k ? low + (1 - low) * k : 0); col.array[3 * i] = c.r; col.array[3 * i + 1] = c.g; col.array[3 * i + 2] = c.b; }
-  for (i = 0; i < idx.length; i += 3) if (tint[reg[idx[i]]] && tint[reg[idx[i + 1]]] && tint[reg[idx[i + 2]]]) keep.push(idx[i], idx[i + 1], idx[i + 2]);
+  var F = brainFaces(), fr = faceRegions('region', reg), fc = F.col, lit = {}, r, e, o3;
+  for (i = 0; i < F.n; i++) {                             /* each triangle wears one region's tint whole, so a region never fades into its neighbour */
+    r = fr[i]; var k = tint[r] || 0; if (!k) continue;
+    if (!lit[r]) { c.copy(base).lerp(pick && r === pick ? one : hot, low + (1 - low) * k); lit[r] = '#' + c.getHexString(); }
+    c.set(lit[r]);
+    for (e = 0; e < 3; e++) { o3 = 9 * i + 3 * e; fc[o3] = c.r; fc[o3 + 1] = c.g; fc[o3 + 2] = c.b; }
+    keep.push(3 * i, 3 * i + 1, 3 * i + 2);
+  }
+  BR.over.geometry.attributes.color.needsUpdate = true;
+  regionOutline(fr, function (q) { return lit[q] || null; });   /* and the border itself is drawn, so each region ends in a clean outline */
   col.needsUpdate = true; shell.userData.tint = tint; BR.over.material.emissive.set(hue || 0).multiplyScalar(S.mode === 'act' ? 0.08 : 0.3);   /* lit from within, so a region seen through the glass or from behind reads as brightly as one facing the light */ BR.over.geometry.setIndex(keep); BR.over.visible = keep.length > 0;
   deep.children.forEach(function (m) {   /* a deep region tied to the words or the damage stands out, solid and lit, over the tracts; the others step back */
     if (m.userData.region === undefined) return; var k = tint[m.userData.region] || 0;
@@ -12699,6 +12711,79 @@ function brainTint() { if (exLike()) { exPaint(); return; } if (BR.ex) exLeave()
     var h = pick && m.userData.region === pick ? 0xffa834 : hue;   /* the chosen region of the Network and Activity tabs has its own colour */
     m.material.color.set(k ? h : 0xc9b8a6); if (k && S.mode === 'act' && m.userData.region !== pick) m.material.color.copy(base).lerp(hot, low + (1 - low) * k); m.material.emissive.set(k ? h : 0x000000).multiplyScalar(!k ? 0 : S.mode === 'act' ? 0.35 * k : 0.35); m.material.opacity = k ? 0.55 + 0.25 * k : 0.22; m.renderOrder = k ? 13 : 11;   /* drawn after the tracts and without depth (like an X-ray), so no tract hides them from any angle */   /* not tied to the words or damage: nearly clear, so the lit ones and the tracts show through */
   });
+}
+/* Every triangle of the brain surface as its own three corners, built once.
+   The surface's own corners are shared between triangles, so a corner on the border of two
+   regions can only have one colour and the two regions fade into each other across the
+   triangle between them. With a copy per triangle each triangle takes one region's colour
+   whole, and the border falls on the triangle's own edges: a part is followed, not faded out.
+   src says which corner of the surface each copy came from, so the shading of the folds and
+   anything that reads the surface still work. */
+function brainFaces() {
+  if (BR.faces) return BR.faces;
+  var g = shell.geometry, idx = g.index.array, pos = g.attributes.position.array, nor = g.attributes.normal.array;
+  var n = idx.length / 3, P = new Float32Array(n * 9), N = new Float32Array(n * 9), src = new Int32Array(n * 3), i, e, k = 0, v;
+  for (i = 0; i < idx.length; i += 3) for (e = 0; e < 3; e++, k += 3) {
+    v = idx[i + e]; src[k / 3] = v;
+    P[k] = pos[3 * v]; P[k + 1] = pos[3 * v + 1]; P[k + 2] = pos[3 * v + 2];
+    N[k] = nor[3 * v]; N[k + 1] = nor[3 * v + 1]; N[k + 2] = nor[3 * v + 2];
+  }
+  BR.faces = { n: n, src: src, col: new Float32Array(n * 9), reg: {} };
+  BR.over.geometry.setAttribute('position', new THREE.BufferAttribute(P, 3));
+  BR.over.geometry.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+  BR.over.geometry.setAttribute('color', new THREE.BufferAttribute(BR.faces.col, 3));
+  return BR.faces;
+}
+function faceRegions(key, of) {   /* the one region each triangle belongs to: the one two or three of its corners share, else its first corner's */
+  var F = brainFaces(); if (F.reg[key]) return F.reg[key];
+  var r = new Int32Array(F.n), s = F.src, i, a, b, c;
+  for (i = 0; i < F.n; i++) { a = of[s[3 * i]]; b = of[s[3 * i + 1]]; c = of[s[3 * i + 2]]; r[i] = b === c ? b : a; }
+  return (F.reg[key] = r);   /* no tidying of the border: where two parts interlock along a fold, that is what the atlas says, and the drawing says it too */
+}
+/* The border of a coloured region, drawn as a line that follows the folded surface.
+   Each triangle takes one region's colour whole (faceRegions), so a region's fill stops at
+   the edges of its own triangles; this line is laid along those edges, a quarter of a
+   millimetre out, so the border reads as an edge and not as a ragged row of triangles. The
+   line marks a real border in the data, not a sharper one: both sides come from the same
+   region map, and no triangle is moved to make the border look neater.
+   Which edges are borders depends only on which regions are coloured, not on how strongly,
+   so the line's shape is kept and only its colours are written again while a tint changes.
+   It is found again whenever the set of coloured regions changes, which in the Activity tab
+   means once for each region the wave reaches, not once a frame: a whole play of one region
+   rebuilt it once (23 Dec 2026). */
+function regionOutline(fr, colourOf) {
+  if (!BR.edge) return;
+  var g = shell.geometry, idx = g.index.array, pos = g.attributes.position.array, nor = g.attributes.normal.array;
+  var c = new THREE.Color(), i, f, e, u, v, key, had, mine, col, lit = [], eg = BR.edge.geometry, k, j;
+  var seen = {};                                          /* which regions have a colour: that alone decides where the border edges are */
+  for (i = 0; i < fr.length; i++) if (!seen[fr[i]]) { seen[fr[i]] = 1; if (colourOf(fr[i])) lit.push(fr[i]); }
+  var want = lit.sort(function (a, b) { return a - b; }).join(','), C = BR.line;
+  if (!C || C.key !== want) {                             /* the set of coloured regions changed: find the border edges again */
+    var side = {}, P = [], R = [];
+    for (i = 0, f = 0; i < idx.length; i += 3, f++) {     /* each edge is shared by two triangles: where their regions differ, that edge is a border */
+      for (e = 0; e < 3; e++) {
+        u = idx[i + e]; v = idx[i + (e + 1) % 3]; key = u < v ? u * 65536 + v : v * 65536 + u;
+        had = side[key];
+        if (had === undefined) { side[key] = fr[f]; continue; }
+        if (had === fr[f]) continue;                      /* the same region on both sides: inside it */
+        mine = colourOf(fr[f]); if (!mine && !colourOf(had)) continue;   /* neither side is coloured: nothing to outline */
+        R.push(mine ? fr[f] : had);
+        for (j = 0; j < 2; j++) { k = j ? v : u; P.push(pos[3 * k] + nor[3 * k] * 0.25, pos[3 * k + 1] + nor[3 * k + 1] * 0.25, pos[3 * k + 2] + nor[3 * k + 2] * 0.25); }
+      }
+    }
+    C = BR.line = { key: want, pos: new Float32Array(P), reg: R, col: new Float32Array(P.length) };
+    eg.setAttribute('position', new THREE.BufferAttribute(C.pos, 3));
+    eg.setAttribute('color', new THREE.BufferAttribute(C.col, 3));
+    eg.computeBoundingSphere();                           /* the new corners decide where the line is, or the view would drop it when the camera moves */
+  }
+  for (i = 0; i < C.reg.length; i++) {                    /* the region's own colour, darkened, so the border reads as a drawn outline */
+    col = colourOf(C.reg[i]); c.set(col || 0).multiplyScalar(0.55);
+    for (j = 0; j < 6; j += 3) { C.col[6 * i + j] = c.r; C.col[6 * i + j + 1] = c.g; C.col[6 * i + j + 2] = c.b; }
+  }
+  eg.attributes.color.needsUpdate = true; eg.attributes.position.needsUpdate = true;
+  eg.setDrawRange(0, C.pos.length / 3); BR.edge.userData.n = C.reg.length;
+  BR.edge.visible = C.reg.length > 0;                     /* the line is a child of the surface, so it is hidden with it already */
+  BR.edge.material.clippingPlanes = shell.material.clippingPlanes;   /* the cut takes the line with it */
 }
 function brainHit() {   /* regions with grey matter inside the damage ball: corners of the outer surface and of the deep regions within its radius */
   var out = {}, c = LAB.centre, r2 = LAB.r * LAB.r, reg = shell.userData.region, P = shell.geometry.attributes.position.array, i;
@@ -12750,7 +12835,7 @@ function cutApply() {   /* called by refresh: the plane, and what it cuts */
   }
   var whole = S.mode === 'quiz' || S.mode === 'explore';
   bundles.forEach(function (B) { B.line.material.clippingPlanes = whole || B.hi ? null : P; });
-  if (shell) { shell.material.clippingPlanes = P; if (BR.over) BR.over.material.clippingPlanes = P; }
+  if (shell) { shell.material.clippingPlanes = P; if (BR.over) BR.over.material.clippingPlanes = P; if (BR.edge) BR.edge.material.clippingPlanes = P; }   /* the outline is cut with the surface it follows */
   deep.children.concat(EX.meshes).forEach(function (m) { m.material.clippingPlanes = P; });
   cutFace(on);
 }
@@ -12878,7 +12963,7 @@ function exSig() { return [DES.theme, exGlass(), S.hemi, EX.colour, EX.colour ==
 function exDeepArt() { return EX.colour === 'artery' && EX.terr === 'len' && !EX.sel && !cutOn(); }   /* an artery whose parts all lie deep: they show inside the glass */
 function exGlass() { return EX.tracts || exDeepArt() || (EX.sel && exHidden(EX.sel) && !cutOn()); }   /* the brain steps back to glass when what was chosen lies inside it */
 function exPaint() {   /* brainTint hands over here while Explore is open */
-  if (!STR.vol) { shell.material.opacity = 0.9; BR.over.visible = false; BR.focus = false; deep.visible = false; return; }
+  if (!STR.vol) { shell.material.opacity = 0.9; BR.over.visible = false; if (BR.edge) BR.edge.visible = false; BR.focus = false; deep.visible = false; return; }
   var J = strData(), cor = STR.vol.corner, glass = exGlass(), O = BR.over.material, T = THEME[DES.theme] || THEME.studio, any = J.keys.some(function (k) { return !exOn(k) && !/ventricle/.test(k); });
   exLight(!glass); O = BR.over.material;
   var op = glass ? 0.12 : Math.max(0.03, EX.op / 100), solid = op > 0.985 || (EX.tracts && !exHidden(EX.sel));
@@ -12896,8 +12981,24 @@ function exPaint() {   /* brainTint hands over here while Explore is open */
     cols.forEach(function (c) { c.low = EX.colour === 'natural' && !EX.sel ? red : c.clone().multiplyScalar(0.42); });
     var art = EX.colour === 'artery' && !EX.sel ? exArteries(cor) : null, AK = TractTerritory.KEYS, ac = art && AK.map(function (k) { var c = new THREE.Color(TractTerritory.T[k][1]); if (EX.terr && EX.terr !== k) c.lerp(grey, 0.92); else if (EX.mono && EX.terr) c.set(EX_PICK); c.low = c.clone().multiplyScalar(0.42); return c; }), pale = new THREE.Color(0xfff4d8), mix = new THREE.Color();
     for (i = 0; i < cor.length; i++) { var c = art && cor[i] && show[cor[i]] && art.id[i] ? ac[art.id[i] - 1] : cols[cor[i]]; g = glass ? 0 : G[i]; d = c.low; if (art && art.edge[i] && !EX.terr) { var lw = d; c = mix.copy(c).lerp(pale, 0.55); d = lw; } col.array[3 * i] = c.r + (d.r - c.r) * g; col.array[3 * i + 1] = c.g + (d.g - c.g) * g; col.array[3 * i + 2] = c.b + (d.b - c.b) * g; }
-    for (i = 0; i < idx.length; i += 3) if (show[cor[idx[i]]] + show[cor[idx[i + 1]]] + show[cor[idx[i + 2]]] >= 2) keep.push(idx[i], idx[i + 1], idx[i + 2]);
-    col.needsUpdate = true; BR.over.geometry.setIndex(keep); BR.over.userData.n = keep.length / 3;
+    var F = brainFaces(), fr = faceRegions('part', cor), fc = F.col, src = F.src, e, v, r, fcol, lo;
+    for (i = 0; i < F.n; i++) {                           /* each triangle wears one part's colour whole, so a part is followed to its own border instead of fading into the next */
+      r = fr[i]; if (!show[r]) continue;
+      for (e = 0; e < 3; e++) {
+        v = src[3 * i + e]; fcol = art && r && art.id[v] ? ac[art.id[v] - 1] : cols[r]; lo = fcol.low;
+        if (art && art.edge[v] && !EX.terr) fcol = mix.copy(fcol).lerp(pale, 0.55);
+        g = glass ? 0 : G[v]; var o3 = 9 * i + 3 * e;
+        fc[o3] = fcol.r + (lo.r - fcol.r) * g; fc[o3 + 1] = fcol.g + (lo.g - fcol.g) * g; fc[o3 + 2] = fcol.b + (lo.b - fcol.b) * g;
+      }
+      keep.push(3 * i, 3 * i + 1, 3 * i + 2);
+    }
+    col.needsUpdate = true; BR.over.geometry.attributes.color.needsUpdate = true;
+    BR.over.geometry.setIndex(keep); BR.over.userData.n = keep.length / 3;
+    if (art) { if (BR.edge) BR.edge.visible = false; }     /* Arteries paints by artery, not by part, so a part's outline would not match what it bounds */
+    else (function () {                                    /* and the border itself is drawn, so each part ends in a clean outline */
+      var line = {}; for (var q = 0; q < show.length; q++) if (show[q]) line[q] = '#' + cols[q].getHexString();
+      regionOutline(fr, function (q) { return line[q] || null; });
+    })();
   }
   BR.over.visible = BR.over.userData.n > 0;
   EX.meshes.forEach(function (m) { var k = m.userData.key, s = exIsSel(k); m.visible = shell.visible && (s || (!glass && exOn(k)) || (glass && exDeepArt() && exOn(k) && TractTerritory.of(TractStructures.parse(k).base) === EX.terr)); var mb = TractStructures.parse(k).base, mc = s ? new THREE.Color(EX_PICK) : exColour(mb); if (!s && EX.sel) mc = mc.clone().lerp(new THREE.Color(0x8d99a6), 0.55); if (!s && EX.colour === 'artery' && EX.terr && TractTerritory.of(mb) !== EX.terr) mc = mc.clone().lerp(new THREE.Color(0x8d99a6), 0.92); else if (!s && EX.mono && EX.terr) mc = new THREE.Color(EX_PICK); m.material.color.copy(mc); });
@@ -12917,7 +13018,7 @@ function exArtKey() {   /* the key of the arteries, in the card's place while no
 function exArtGo(k) { $('ex-colour').querySelector('[data-v=artery]').click(); EX.terr = k === 'all' ? null : k; exCard(); refresh(); }
 function exArtWire() { Array.prototype.forEach.call(document.querySelectorAll('#ex-art [data-t]'), function (b) { b.onclick = function () { var k = b.getAttribute('data-t'); EX.terr = EX.terr === k ? null : k; exCard(); refresh(); document.querySelector('#ex-art [data-t="' + k + '"]').focus({ preventScroll: true }); }; }); }
 function exLeave() {   /* the brain goes back to glass for the other sections */
-  exLight(false); BR.ex = false; BR.sig = ''; var O = BR.over.material; O.transparent = true; O.opacity = 0.65; O.depthWrite = false; EX.meshes.forEach(function (m) { m.visible = false; });
+  exLight(false); BR.ex = false; BR.sig = ''; if (BR.edge) BR.edge.visible = false; var O = BR.over.material; O.transparent = true; O.opacity = 0.65; O.depthWrite = false; EX.meshes.forEach(function (m) { m.visible = false; });
 }
 function exHit(e) {   /* the named part under the pointer: on the cut face, the surface, or a deep structure seen through glass */
   if (!STR.vol) return null; var face = cutHit(e), soft = BR.over.material.opacity < 0.5, hs = [], h, o;
@@ -12929,7 +13030,8 @@ function exHit(e) {   /* the named part under the pointer: on the cut face, the 
   if (!hs.length && soft && BR.over.visible) { h = cast(e, [BR.over]); if (h) hs.push([h.distance, h]); }
   if (!hs.length) return null; o = hs[0][1];
   if (o.object.userData.key) return { key: o.object.userData.key };
-  var F = o.face, C = STR.vol.corner, a = C[F.a], b = C[F.b], c = C[F.c], l = b === c ? b : a; return l ? { key: strData().keys[l - 1] } : null;
+  var F = o.face, C = STR.vol.corner, S3 = o.object === BR.over && BR.faces ? BR.faces.src : null;   /* the overlay keeps a copy of each corner per triangle, so read the surface's own corner through src */
+  var a = C[S3 ? S3[F.a] : F.a], b = C[S3 ? S3[F.b] : F.b], c = C[S3 ? S3[F.c] : F.c], l = b === c ? b : a; return l ? { key: strData().keys[l - 1] } : null;
 }
 function exClick(e) { var w = exHit(e); if (!w) exPick(null); else if (w.key) { var p = TractStructures.parse(w.key); exPick(p.base, p.side === 'M' ? null : p.side); } }
 function exPick(base, side) {
@@ -13011,6 +13113,7 @@ function learnArrange(three) {
     var gap = document.createElement('span'); gap.className = 'tabgap'; gap.setAttribute('role', 'presentation'); gap.textContent = 'Connections';
     TABS.forEach(function (k) { if (k === 'map') $('tabs').appendChild(gap); $('tabs').appendChild($('tab-' + k)); });
     var st = document.createElement('button'); st.type = 'button'; st.className = 'tab'; st.id = 'to-start'; st.textContent = 'Start'; st.title = 'The start page: search everything, or choose a section'; st.onclick = function () { startPage(true); }; row.insertBefore(st, $('tabs'));
+    row.insertBefore($('back-btn'), st);                 /* Back sits at the head of the section row, which is on screen in every section */
   }
   if (three) { $('rail').insertBefore(row, $('rail').firstChild); det.insertBefore(hd, det.firstChild); hd.appendChild($('fold-r')); $('pane-tracts').appendChild($('ex-side')); $('view-bar').insertBefore($('g-ex'), $('g-save')); $('view-bar').insertBefore($('g-cut'), $('g-save')); }
   else { if (hd.parentNode) hd.parentNode.removeChild(hd); row.appendChild($('fold-r')); det.insertBefore(row, det.firstChild); $('pane-explore').appendChild($('ex-side')); $('ex-side').insertBefore($('g-ex'), $('ex-side').children[1]); $('ex-side').insertBefore($('g-cut'), $('ex-side').children[1]); }
@@ -13028,6 +13131,7 @@ function learnView(v) {
   if (SEC_LINK.indexOf(S.mode) >= 0) v.sec = S.mode;
   if (CUT.axis) v.cut = [CUT.axis, CUT.at[CUT.axis]].concat(CUT.flip ? [1] : []);
   if (S.mode === 'quiz' && (QZ.topic !== 'tracts' || QZ.how !== 'choose')) v.quiz = [QZ.topic, QZ.how];
+  if (S.mode === 'lab' && typeof SGN !== 'undefined' && SGN.i >= 0) v.cas = [SGN.i];   /* which case is open, so a step back closes it and a link opens it */
   if (S.mode === 'words' && TP.key) v.topic = TP.key;
   if (S.mode === 'dia') v.dia = [DIA.fig].concat(DIA.fig === 'cord' ? [DIA.level, DIA.cut] : DIA.fig === 'stem' ? [DIA.stem, DIA.stroke] : [DIA.nt, DIA.step]);
   if (S.mode !== 'explore') return;
@@ -13043,6 +13147,7 @@ function learnClean(v, o, num) {   /* only known sections, axes and parts pass *
   if (Array.isArray(v.dia) && typeof TractCord !== 'undefined') { var dk = { cord: [TractCord.LEVELS, TractCord.CUTS], stem: [TractStem.LEVELS, TractStem.CUTS], neuron: [TractNeuron.NT, [0, 1, 2, 3, 4]] }, has = Object.prototype.hasOwnProperty, df = v.dia[0]; if (typeof df === 'string' && has.call(dk, df) && dk[df].every(function (x, i) { var k = v.dia[i + 1]; return (typeof k === 'string' || typeof k === 'number') && has.call(x, k) && k !== 'length'; })) o.dia = v.dia.slice(0, 3); }
   if (Array.isArray(v.quiz) && typeof TractQuiz !== 'undefined' && TractQuiz.TOPICS.some(function (t) { return t[0] === v.quiz[0]; })) o.quiz = [v.quiz[0], v.quiz[1] === 'type' || (v.quiz[1] === 'find' && v.quiz[0] === 'parts') ? v.quiz[1] : 'choose'];
   if (typeof TractTopics !== 'undefined' && typeof v.topic === 'string' && TractTopics.get(v.topic)) o.topic = v.topic;
+  if (Array.isArray(v.cas) && typeof TractCases !== 'undefined') { var ci = Math.round(num(v.cas[0], 0, TractCases.LIST.length - 1, -1)); if (ci >= 0) o.cas = [ci]; }
   if (typeof TractTerritory !== 'undefined' && (v.art === 'all' || TractTerritory.KEYS.indexOf(v.art) >= 0)) o.art = v.art;
   if (Array.isArray(v.part) && own(v.part[0])) o.part = [v.part[0], v.part[1] === 'L' || v.part[1] === 'R' ? v.part[1] : 'B'].concat(+v.part[2] === 1 ? [1] : []);
   ['alone', 'without'].forEach(function (k) { if (Array.isArray(v[k])) { var on = v[k].filter(own).slice(0, SHARE_TICKS_MAX); if (on.length) o[k] = on; } });
@@ -13052,11 +13157,21 @@ function learnApply(v) {
   if (v.cut) cutSet(v.cut[0], v.cut[1], v.cut[2] === 1); else if (CUT.axis) cutSet(null);
   if (exOk()) { EX.off = {}; exBases().forEach(function (r) { if (v.alone ? v.alone.indexOf(r.base) < 0 : v.without && v.without.indexOf(r.base) >= 0) EX.off[r.base] = true; }); if (EX.sel && EX.off[EX.sel]) { EX.sel = EX.side = null; EX.tracts = false; } }
   if (v.dia) { DIA.fig = v.dia[0]; if (DIA.fig === 'cord') { DIA.level = v.dia[1]; DIA.cut = v.dia[2]; } else if (DIA.fig === 'stem') { DIA.stem = v.dia[1]; DIA.stroke = v.dia[2]; } else { DIA.nt = v.dia[1]; DIA.step = +v.dia[2]; } }
-  if (v.quiz && v.sec === 'quiz') qzSet(v.quiz[0], v.quiz[1]);
+  if (v.sec === 'quiz') {                                 /* a link that names no topic means the one the section opens with */
+    var qt = v.quiz ? v.quiz[0] : 'tracts', qh = v.quiz ? v.quiz[1] : 'choose';
+    if (qt !== QZ.topic || qh !== QZ.how) qzSet(qt, qh);  /* the same topic: the question in progress stays, because the step back was about something else */
+  }
   if (v.sec === 'words') TP.key = v.topic || null;
   if (v.sec) setMode(v.sec);
+  if (v.sec === 'lab' && typeof SGN !== 'undefined') { var ci = v.cas ? v.cas[0] : -1; if (ci !== SGN.i) { if (ci < 0) sgnLeave(); else sgnStart(ci); } }   /* the link says which case is open, if any */
   if (v.sec === 'explore' && exOk()) { if (v.art) exArtGo(v.art); else if (EX.colour === 'artery') $('ex-colour').querySelector('[data-v=natural]').click(); }
-  if (v.sec === 'explore' && v.part && exOk()) { exPick(v.part[0], v.part[1] === 'B' ? null : v.part[1]); if (v.part[2] === 1 && exEnds().length) { EX.tracts = true; exCard(); } }
+  if (v.sec === 'explore' && exOk()) {
+    if (v.part) {
+      exPick(v.part[0], v.part[1] === 'B' ? null : v.part[1]);
+      var want = v.part[2] === 1 && exEnds().length > 0;
+      if (want !== EX.tracts) { EX.tracts = want; exCard(); }   /* the link says whether this part's tracts are drawn: a step back takes them away again */
+    } else if (EX.sel) exPick(null);                     /* a link or a step back that names no part leaves none chosen */
+  }
 }
 /* the start page */
 var HEAD_WORDS = [['Scalp', '', 'scalp'], ['Skull', 'bone cranium', 'skull'], ['Dura mater', 'meninges', 'dura'], ['Falx cerebri', 'meninges', 'falx'], ['Tentorium cerebelli', 'meninges', 'tentorium'], ['Arachnoid mater', 'meninges', 'arachnoid'], ['Pia mater', 'meninges', 'pia'], ['Cerebrospinal fluid', 'csf subarachnoid space', 'fluid'], ['Cerebral arteries', 'blood supply vessels stroke circle of willis basilar vertebral carotid communicating anterior middle posterior', 'arteries'], ['Venous sinuses and cerebral veins', 'blood vessels sagittal sinus', 'veins,cveins'], ['Cortical layers and neurons', 'column pyramidal cell synapse'], ['Dopamine, serotonin, noradrenaline and acetylcholine', 'neurotransmitter pathways', 'da,ht,ne,ach']];
@@ -13110,6 +13225,7 @@ var START_JUMPS = [
 ];
 function startPage(on) {
   var el = $('lstart');
+  need = true; hashSoon();                                /* opening or leaving the start page is a step: ask for the redraw that writes it */
   if (!on) { if (el) el.hidden = true; return; }
   if (!el) {
     el = document.createElement('section'); el.id = 'lstart'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'ls-title');
@@ -13827,13 +13943,15 @@ function setMode(m) {
   if (m === 'net' && !netOk()) m = 'tracts';
   if (m === 'act' && !actOk()) m = 'tracts'; if (m !== 'act') actStop();
   if (m === 'explore' && !exOk()) m = 'tracts'; if (m === 'dia' && !diaOk()) m = 'tracts';
+  var was = S.mode === 'quiz' && m === 'quiz';                                  /* already in Test yourself: the question in progress stays */
   if (S.mode === 'quiz' && m !== 'quiz') qzLeave(); if (S.mode === 'words' && m !== 'words') exReturn();
   opacityFor(m);
   S.mode = m; if (m !== 'tracts' && PK.on) pickMode(false);
   if (m !== 'tracts' && V2.on) { view2D(false); sliceControls(); }   /* the Connectome and the quiz turn the brain: back to 3D */
   panes();
   $('card').hidden = true; offset();
-  if (m === 'quiz') quizNext(); else if (S.quiz) { S.quiz = null; setColour(S.colour); }
+  if (m === 'quiz') { if (!was || !(QZ.q || S.quiz)) quizNext(); }             /* already in Test yourself with a question: a step back leaves it to be answered */
+  else if (S.quiz) { S.quiz = null; setColour(S.colour); }
   if (m === 'lab') labOpen();
   if (m === 'words') wordsOpen();
   if (m === 'net') netOpen();
@@ -16420,8 +16538,25 @@ window.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (
    file is checked (cleanView, cleanSettings, cleanScene) before it is used. "Save picture" draws the 3D view again at the chosen size and
    adds the credit line, the disclaimer and, for colour by direction, the colour key. */
 var SHARE_TICKS_MAX = 12;                                 /* the most ticked tracts a link names; with more it says nothing about them (a scene holds them all) */
-var LINK_KEYS = ['src', 't', 'h', 'on', 'off', 'k', 'ly', 'so', 'm', 'c', 'flat', 'lay', 'show', 'sl', 'at', 'sec', 'cut', 'quiz', 'topic', 'art', 'part', 'alone', 'without', 'dia'];
+var LINK_KEYS = ['src', 't', 'h', 'on', 'off', 'k', 'ly', 'so', 'm', 'c', 'flat', 'lay', 'show', 'sl', 'at', 'sec', 'cut', 'quiz', 'topic', 'art', 'part', 'alone', 'without', 'dia', 'cas'];
 var PEND = null, HASH = { timer: 0, last: '' }, LASTPIC = null;
+/* Going back: the address bar already names the view, so each step that moves somewhere
+   (a section, a part, a tract, a topic, a figure, a case, the cut) gets its own entry in the
+   browser's history. Turning the brain, opacity and such change the same entry, so Back is
+   never spent on them. Back then goes one step back instead of leaving the page. */
+var NAV_KEYS = ['src', 'sec', 't', 'part', 'topic', 'dia', 'quiz', 'art', 'cut', 'cas', 'alone', 'without', 'flat', 'sl'];
+var NAV_HEAD = { cut: 1 };   /* cutting the brain is a move, but dragging the cut along is a setting: only the axis of the cut counts as a step */
+var STEP = { key: null, depth: 0, going: false };   /* depth: how many steps back there are to go; it travels in the history entry, so Forward restores it */
+function stepKey(h) {
+  return String(h || '').split('&').filter(function (kv) { var i = kv.indexOf('='); return i > 0 && NAV_KEYS.indexOf(kv.slice(0, i)) >= 0; })
+    .map(function (kv) { var i = kv.indexOf('='), k = kv.slice(0, i); return NAV_HEAD[k] ? k + '=' + kv.slice(i + 1).split(',').slice(0, NAV_HEAD[k]).join(',') : kv; }).join('&');
+}
+function startOpen() { var el = $('lstart'); return !!(el && !el.hidden); }
+function backButton() {
+  var b = $('back-btn'); if (!b) return;
+  b.hidden = STEP.depth < 1;
+}
+function goBack() { if (STEP.depth > 0) window.history.back(); }
 function sampleShown() { return !!(D && D === EMBED); }
 function viewKind() { return !D ? null : D === EMBED ? 'sample' : D.meta && D.meta.trackedHere ? 'scan' : 'files'; }
 function round(x, d) { var f = Math.pow(10, d); return Math.round(x * f) / f; }
@@ -16456,7 +16591,7 @@ function linkText(v) {                                    /* the "#" part, witho
   if (v.cam) put('c', v.cam);
   if (v.sec) put('sec', v.sec);
   if (v.cut) put('cut', v.cut);
-  if (v.quiz) put('quiz', v.quiz); if (v.topic) put('topic', v.topic); if (v.art) put('art', v.art); if (v.part) put('part', v.part);  if (v.dia) put('dia', v.dia);
+  if (v.quiz) put('quiz', v.quiz); if (v.topic) put('topic', v.topic); if (v.art) put('art', v.art); if (v.part) put('part', v.part);  if (v.dia) put('dia', v.dia); if (v.cas) put('cas', v.cas);
   if (v.alone) put('alone', v.alone); if (v.without) put('without', v.without);
   if (s) { if (s.dim === '2d') put('flat', s.plane); if (s.layer !== 4) put('lay', s.layer); if (s.show !== 'dec') put('show', s.show); if (s.on.length) put('sl', s.on); if (s.dim === '2d' || s.on.length) put('at', s.at); }
   return q.join('&');
@@ -16505,7 +16640,7 @@ function applySlices(s) {
 }
 function applyView(v) {                                   /* what cannot apply to what is open (a chosen tract of the sample, slices of a scan) is left out */
   if (!D || !v) return;
-  if (S.mode !== 'tracts') setMode('tracts');
+  if (S.mode !== 'tracts' && !(S.mode === 'quiz' && v.sec === 'quiz')) setMode('tracts');   /* a link back into Test yourself stays there, so the question being answered is not thrown away */
   DRAW = v.draw || DRAW_KEPT; drawRows();                              /* for this visit only: the choice kept on this browser is not changed by a link */
   var L = v.layers; $('l-shell').checked = L.shell; $('l-wm').checked = L.wm; $('l-deep').checked = L.deep; $('l-shell-op').value = L.shellOp;
   S.hemi = v.hemi; pressSeg('hemi', v.hemi);
@@ -16526,8 +16661,17 @@ function applyView(v) {                                   /* what cannot apply t
 function hashSoon() { if (!HASH.timer) HASH.timer = setTimeout(hashNow, 450); }
 function hashNow() {
   HASH.timer = 0; if (PEND && PEND.view) return;           /* a link waiting for its scan or files stays in the address bar until it has been used */
-  var v = viewNow(true), h = v ? linkText(v) : ''; if (h === HASH.last) return; HASH.last = h;
-  try { window.history.replaceState(null, '', window.location.pathname + window.location.search + (h ? '#' + h : '')); } catch (e) { /* a page held inside another one may not change its address */ }
+  var v = viewNow(true), h = v ? linkText(v) : '';
+  var open = startOpen(), k = (open ? 'start|' : '') + stepKey(h);               /* the start page is a step of its own, so Back reopens it */
+  if (h === HASH.last && k === STEP.key) return;                                /* the same place and the same start page: nothing to write */
+  HASH.last = h;
+  var step = STEP.key !== null && k !== STEP.key && !STEP.going;                 /* a move to somewhere else, not the same place seen from another angle */
+  STEP.key = k;
+  var to = window.location.pathname + window.location.search + (h ? '#' + h : '');
+  try {
+    if (step) { STEP.depth++; window.history.pushState({ start: open, depth: STEP.depth }, '', to); backButton(); }
+    else window.history.replaceState({ start: open, depth: STEP.depth }, '', to);
+  } catch (e) { /* a page held inside another one may not change its address */ }
 }
 function linkNow() { var v = viewNow(true); return window.location.href.split('#')[0] + (v ? '#' + linkText(v) : ''); }
 function copyLink() {
@@ -16687,6 +16831,21 @@ $('sv-link').onclick = copyLink;
 $('sv-scene').onclick = saveScene;
 $('sv-pic').onclick = savePicture;
 window.addEventListener('hashchange', function () { var v = parseLink(window.location.hash); if (v && window.location.hash.slice(1) !== HASH.last) openLink(v); });   /* a link pasted into this tab's address bar */
+window.addEventListener('popstate', function (e) {        /* the browser's own Back and Forward: one step inside the page */
+  var h = window.location.hash.slice(1), v = parseLink(window.location.hash), ours = !!(e && e.state && typeof e.state.depth === 'number');
+  if (!v && !ours) return;                               /* nothing of ours in the address or in the entry: the browser leaves the page itself */
+  var want = !!(e && e.state && e.state.start);
+  if (h === HASH.last && (want ? 'start|' : '') + stepKey(h) === STEP.key) return;   /* the same place and the same start page: not ours */
+  STEP.going = true; HASH.last = h; STEP.key = (want ? 'start|' : '') + stepKey(h);
+  STEP.depth = e && e.state && typeof e.state.depth === 'number' ? e.state.depth : Math.max(0, STEP.depth - 1);
+  try {
+    if (v) openLink(v);
+    else select(null);                                   /* our first entry named nothing, because nothing was chosen when the page opened */
+    if (want !== startOpen()) startPage(want);
+  } finally { STEP.going = false; backButton(); }
+});
+$('back-btn').onclick = goBack;
+backButton();
 
 arrange(); size(); build(EMBED); refresh(); frame();
 if (window.__PICKS) design(Object.assign({ repaint: true }, window.__PICKS));   /* a build can set the look it starts with (see PICKS.md) */
@@ -16837,9 +16996,10 @@ $('theme-btn').onclick = $('in-theme').onclick = function () { setTheme(!themeLi
 })();
 themeButtons();
 var TABLINK = /[?&]tab=(quiz|words|lab|map|net|act|explore)\b/.exec(window.location.search || '');   /* a tab named in the address, as the head page's links do */
+try { if (window.history.state && typeof window.history.state.depth === 'number') STEP.depth = window.history.state.depth; } catch (e) { }   /* a reload in the middle of a chain of steps keeps its place, so Back still shows */
 if (LINKED) openLink(LINKED, RELOADED); else if (TABLINK && ROOM === 'learn') setMode(TABLINK[1]); else if (introWanted()) showIntro(); else if (startWanted()) startPage(true);   /* the opening page: the growing tracts and the two sections */
 lecStart(); window.__ready = true; $('status').hidden = true;
-window.__model = { get lec() { return LEC; }, lecSet: lecSet, lecSubject: lecSubject, get tp() { return TP; }, tpGo: tpGo, get qz() { return QZ; }, qzSet: qzSet, qzNext: qzNext, quizNext: quizNext, exHit: exHit, get ex() { return EX; }, get cut() { return CUT; }, get str() { return STR; }, exPick: exPick, cutSet: cutSet, exEnds: exEnds, startFind: startFind, strAt: strAt, get amap() { return amapOk() ? amapModel() : null; }, get drawStart() { return DRAW0; }, get softGL() { return SOFT_GL; }, get words() { return WD; }, get net() { return NET; }, get lab() { return LAB; }, get act() { return ACT; }, actPick: actPick, get brain() { return { shell: shell, deep: deep, over: BR.over }; }, labMove: function (p) { labMove(p); }, S: S, prepareAgain: prepareAgain, get research() { return RESEARCH.on; }, setResearch: setResearch, runAgain: runAgain, get runs() { return RUNS; }, get bundles() { return bundles; }, get nodes() { return nodes; }, get data() { return D; }, setMode: setMode, select: select, pickNode: pickNode, goView: goView, setColour: setColour, openFiles: openFiles, get scan() { return SCAN; }, get mk() { return MK; }, maker: maker, runMaker: runMaker, saveMade: saveMade, runCorrection: runCorrection, useOriginal: useOriginal, get regions() { return REG; }, get slices() { return SL; }, get view2d() { return V2; }, set2D: function (on) { view2D(!!on && slicesOn()); sliceControls(); }, saveMaps: saveMaps, get pick() { return PK; }, pickMode: pickMode, pickLoop: pickLoop, pickApply: pickApply, pickUndo: pickUndo, get pickLine() { return pickLine; }, sliceGroup: sliceGroup, get regionMeshes() { return regionGroup.children; }, get shell() { return shell; }, get camera() { return camera; }, addRegion: addRegion, addNamed: addNamed, filterNow: filterNow, onlyRegions: onlyRegions, trackRegions: trackRegions, showAll: showAll, get regionsAtlas() { return REGIONS; }, atlas: atlas, toModel: toModel, design: design, startScreen: startScreen, showSystem: showSystem, get des() { return DES; }, cam: cam, refresh: refresh, size: size, detailsTab: detailsTab, fold: fold, get tab() { return curTab(); }, threePanel: threePanel, get draw() { return DRAW; }, setDraw: setDraw, get tubeMax() { return TUBE_MAX; }, set tubeMax(v) { TUBE_MAX = v; refresh(); }, get renderer() { return renderer; }, viewNow: viewNow, linkText: linkText, parseLink: parseLink, linkNow: linkNow, hashNow: hashNow, openLink: openLink, sceneNow: sceneNow, cleanScene: cleanScene, get pend() { return PEND; }, get lastPic() { return LASTPIC; }, get intro() { return { on: IN.on, max: IN.max, t: IN.mat ? IN.mat.uniforms.t.value : 0, seed: IN.seed, still: IN.still }; }, showIntro: showIntro, introLines: introLines, scanNeed: scanNeed, closeIntro: closeIntro, setTheme: setTheme };
+window.__model = { goBack: goBack, get step() { return STEP; }, get lec() { return LEC; }, lecSet: lecSet, lecSubject: lecSubject, get tp() { return TP; }, tpGo: tpGo, get qz() { return QZ; }, qzSet: qzSet, qzNext: qzNext, quizNext: quizNext, exHit: exHit, get ex() { return EX; }, get cut() { return CUT; }, get str() { return STR; }, exPick: exPick, cutSet: cutSet, exEnds: exEnds, startFind: startFind, strAt: strAt, get amap() { return amapOk() ? amapModel() : null; }, get drawStart() { return DRAW0; }, get softGL() { return SOFT_GL; }, get words() { return WD; }, get net() { return NET; }, get lab() { return LAB; }, get act() { return ACT; }, actPick: actPick, get brain() { return { shell: shell, deep: deep, over: BR.over, edge: BR.edge, faces: BR.faces }; }, labMove: function (p) { labMove(p); }, S: S, prepareAgain: prepareAgain, get research() { return RESEARCH.on; }, setResearch: setResearch, runAgain: runAgain, get runs() { return RUNS; }, get bundles() { return bundles; }, get nodes() { return nodes; }, get data() { return D; }, setMode: setMode, select: select, pickNode: pickNode, goView: goView, setColour: setColour, openFiles: openFiles, get scan() { return SCAN; }, get mk() { return MK; }, maker: maker, runMaker: runMaker, saveMade: saveMade, runCorrection: runCorrection, useOriginal: useOriginal, get regions() { return REG; }, get slices() { return SL; }, get view2d() { return V2; }, set2D: function (on) { view2D(!!on && slicesOn()); sliceControls(); }, saveMaps: saveMaps, get pick() { return PK; }, pickMode: pickMode, pickLoop: pickLoop, pickApply: pickApply, pickUndo: pickUndo, get pickLine() { return pickLine; }, sliceGroup: sliceGroup, get regionMeshes() { return regionGroup.children; }, get shell() { return shell; }, get camera() { return camera; }, addRegion: addRegion, addNamed: addNamed, filterNow: filterNow, onlyRegions: onlyRegions, trackRegions: trackRegions, showAll: showAll, get regionsAtlas() { return REGIONS; }, atlas: atlas, toModel: toModel, design: design, startScreen: startScreen, showSystem: showSystem, get des() { return DES; }, cam: cam, refresh: refresh, size: size, detailsTab: detailsTab, fold: fold, get tab() { return curTab(); }, threePanel: threePanel, get draw() { return DRAW; }, setDraw: setDraw, get tubeMax() { return TUBE_MAX; }, set tubeMax(v) { TUBE_MAX = v; refresh(); }, get renderer() { return renderer; }, viewNow: viewNow, linkText: linkText, parseLink: parseLink, linkNow: linkNow, hashNow: hashNow, openLink: openLink, sceneNow: sceneNow, cleanScene: cleanScene, get pend() { return PEND; }, get lastPic() { return LASTPIC; }, get intro() { return { on: IN.on, max: IN.max, t: IN.mat ? IN.mat.uniforms.t.value : 0, seed: IN.seed, still: IN.still }; }, showIntro: showIntro, introLines: introLines, scanNeed: scanNeed, closeIntro: closeIntro, setTheme: setTheme };
 })();
 </script>
 </body>
