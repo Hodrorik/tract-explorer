@@ -4,15 +4,18 @@
 |---|---|---|
 | HCP-1065 tract atlas (Yeh, 2022) | `prototype/atlas_sample.json`, `prototype/atlas_ref.json`, `testdata/yeh2022.trx` | CC BY-SA 4.0. Credit it wherever it is shown; anything built from it is shared under the same terms |
 | Atlas wiring map table (which regions each HCP-1065 atlas tract ends in), derived from the HCP-1065 tract atlas (Yeh, 2022) and the regions below | `prototype/atlas_wiring.json` (made by `prototype/make_wiring.js`), shown in the sample's Wiring map tab | CC BY-SA 4.0, as the atlas it is made from: shared under the same terms, with the credit "HCP-1065 tract atlas (Yeh, 2022), CC BY-SA 4.0" |
+| Connection table of the HCP-1065 atlas (how many of its streamlines join each pair of regions, tract by tract), derived from the HCP-1065 tract atlas (Yeh, 2022) and the regions below | `prototype/atlas_connections.json` (made by `prototype/make_connections.js`), used by the Learning Lab's Network and Activity tabs | CC BY-SA 4.0, as the atlas it is made from |
 | Schaefer 2018 cortical parcellation, 100 parcels, 7 networks (Schaefer et al., 2018, doi:10.1093/cercor/bhx179), from the CBIG repository | `prototype/regions_atlas.json` (labels 17 to 116, on the MNI152 2009c 2 mm grid; names rewritten in plain words by `prototype/make_regions.js`) | MIT (text below) |
 | Melbourne Subcortex Atlas, scale I (Tian et al., 2020, doi:10.1038/s41593-020-00711-6), combined with the Schaefer parcellation by its authors (github.com/yetianmed/subcortex) | `prototype/regions_atlas.json` (labels 1 to 16) | Public domain; publications using it cite Tian et al. (2020) |
 | Probabilistic atlas of the cerebellar lobules and deep nuclei (Diedrichsen et al., 2009, doi:10.1016/j.neuroimage.2009.01.045; Diedrichsen et al., 2011, doi:10.1016/j.neuroimage.2010.10.035), `atl-Anatom` in MNI152 2009c symmetric space from github.com/DiedrichsenLab/cerebellar_atlases (Diedrichsen_2009) | `prototype/regions_atlas.json` (labels 117 to 147). Changed: moved onto the 2 mm grid of the asymmetric template (each 2 mm voxel takes the part most of its eight 1 mm voxels hold), both fastigial nuclei and the vermis part of crus I left out as too small, voxels the cortical and deep regions already hold left to them, names rewritten in plain words (`prototype/make_regions.js`) | Creative Commons Attribution (CC BY), as the collection's README states for atlases whose paper says nothing else (no version stated; the current one is https://creativecommons.org/licenses/by/4.0/) |
 | Brainstem subdivision (midbrain, pons, medulla, superior cerebellar peduncle; Iglesias et al., 2015, doi:10.1016/j.neuroimage.2015.02.065), probability maps in ICBM 2009c symmetric space from FreeSurfer (https://surfer.nmr.mgh.harvard.edu/fswiki/SubfieldAtlasesICBMspace, Brainstem.zip) | `prototype/regions_atlas.json` (labels 148 to 151). Changed: each 2 mm voxel takes the part with the highest mean probability over its eight 1 mm voxels, if above that of none; laid on the asymmetric template's grid; names rewritten in plain words | FreeSurfer Software License, Part B (text below, and in `regions_atlas.json` as `terms`) |
 | NeuroQuery model data (Dockès, Poldrack, Primet, Gözükan, Yarkoni, Suchanek, Thirion and Varoquaux, 2020, eLife 9:e53385, doi:10.7554/eLife.53385; github.com/neuroquery/neuroquery_data): each term's predicted map of where brain-imaging studies using it reported activity | `prototype/words_atlas.json` (made by `prototype/make_words.py`: each term's map averaged inside the regions above, its 12 strongest regions kept), shown in the learning room's Words tab (`site/learn.html`) | BSD 3-Clause (text below) |
 | ICBM 2009a average brain (152 young adults; Fonov et al., 2009, doi:10.1016/S1053-8119(09)70884-5; Fonov et al., 2011, doi:10.1016/j.neuroimage.2010.07.033), its grey- and white-matter maps as copied in nilearn | `prototype/brain_icbm.json` (made by `prototype/make_brain.py`: the outer brain surface and the deep grey-matter regions, thinned), the learning room's brain | Copyright notice below; any use, including commercial, with the notice kept |
+| DKT31 cortical labels (the Desikan-Killiany-Tourville protocol, Klein and Tourville, 2012, doi:10.3389/fnins.2012.00171): Mindboggle's joint fusion atlas, as TemplateFlow holds it on the MNI152 2009c 2 mm grid. The atlas files are under CC BY 4.0 at their source (osf.io, Mindboggle data); the 2012 paper stated CC BY-NC-SA 3.0, so check again before selling | `prototype/brain_structures.json` (made by `prototype/make_structures.py`): the names of the cortex in Explore and on the cut faces. Changed: grown to fill the grey matter of the ICBM 2009a average, joined with the regions above, given to the corners of the brain surface. The file also holds the brainstem parts of Iglesias (2015), with their FreeSurfer licence text (`terms`), and the list of tracts that end in each part (`ends`), derived from the HCP-1065 tract atlas | CC BY 4.0, with the credit "DKT atlas (Klein and Tourville, 2012)"; the brainstem parts under the terms carried in the file; `ends` under CC BY-SA 4.0, with the credit "HCP-1065 tract atlas (Yeh, 2022), CC BY-SA 4.0" |
 | New York Head (ICBM-NY), the average head of the ICBM 152 adults segmented into skin, bone, fluid, grey and white matter and air (Huang et al., 2016, doi:10.1016/j.neuroimage.2015.12.019), 0.5 mm segmentation from parralab.org/nyhead | `prototype/head_layers.json` (made by `prototype/make_head.py`): scalp, skull, air spaces and the ventricles as thinned surfaces; the drawn layers (dura, arachnoid, the outer edge of the fluid, falx, tentorium) and the venous sinuses are made from its inner skull by rule | Copyright notice below; any use, including commercial, with the notice kept |
 | Artery atlas (Mouches and Forkert, 2019, doi:10.1038/s41597-019-0034-5), the share of 544 people with an artery in each 0.5 mm voxel, figshare record 7026179 | `prototype/head_layers.json`: the arteries, kept where at least 20% of the people had one, small pieces dropped, thinned | CC0 1.0 (no conditions) |
 | three.js r128 | `prototype/three.min.js` | MIT |
+| neurolib 0.6.2's Wilson-Cowan model (`neurolib/models/wc`: equations, default parameters and time step; Cakan et al., 2021, doi:10.1007/s12559-021-09931-9) | Written again in JavaScript in `prototype/activity.js` | MIT (text below) |
 | Albert Sans, Atkinson Hyperlegible, IBM Plex Mono | `prototype/fonts`, `site/fonts` | SIL Open Font License 1.1 (licence texts are in the fonts folder) |
 | Other files in `testdata/` | From the NiiVue project's demo images, except the three `synthetic_*.trk` files made for these tests | Check each file's own terms before this repository is made public |
 | DIPY's MP-PCA denoising (`dipy/denoise/localpca.py`: `genpca`, `mppca`, `_pca_classifier`) | Ported to JavaScript in `prototype/denoise.js` | BSD 3-Clause (text below) |
@@ -173,6 +176,30 @@ SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
 CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+### neurolib licence (for `prototype/activity.js`)
+
+MIT License
+
+Copyright (c) 2020 neurolib-dev
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 ### ICBM 152 average brain licence (for `prototype/brain_icbm.json`)
 
