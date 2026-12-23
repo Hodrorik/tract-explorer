@@ -12210,7 +12210,7 @@ function refresh() {
   if (shell) { var wire = DES.outline === 'wire' && !shell.userData.brain; shell.visible = $('l-shell').checked && DES.outline !== 'off'; shell.material.wireframe = wire; shell.material.opacity = Math.min(1, $('l-shell-op').value / 100 * T.shellK * (wire ? 0.45 : shell.userData.brain ? 0.9 : 1)); if (shell.userData.brain) { if (!exLike()) brainSolid(+$('l-shell-op').value); brainTint(); } }
   if (wm) wm.visible = $('l-wm').checked && S.mode !== 'quiz';
   if (!exLike()) deep.visible = (brainOk() && BR.focus ? true : $('l-deep').checked) && S.mode !== 'wiring';   /* the learning room shows the deep regions a process uses even with the box off */
-  wiring.visible = S.mode === 'wiring'; LAB.mesh.visible = S.mode === 'lab' && labOk() && !sgnOpen(); if (WD.dots) WD.dots.visible = S.mode === 'words' && !TP.key && wordsOk() && wordsMoving(); sliceGroup.visible = pickLine.visible = S.mode === 'tracts';   /* the slice controls are in the Tracts tab */
+  wiring.visible = S.mode === 'wiring'; LAB.mesh.visible = S.mode === 'lab' && labOk() && !sgnOpen(); if (WD.dots) WD.dots.visible = S.mode === 'words' && !TP.key && wordsOk() && wordsMoving(); if (NET.dots) NET.dots.visible = NET.arcs.visible = S.mode === 'net' && netMoving(); if (ACT.dots) ACT.dots.visible = ACT.arcs.visible = S.mode === 'act' && actMoving();   /* the Network tab's signals travel along its connections, as the Words tab's do along tracts */ sliceGroup.visible = pickLine.visible = S.mode === 'tracts';   /* the slice controls are in the Tracts tab */
   need = true; dockNav();
 }
 /* the quiz's tract in one neutral amber until the answer is given: the list beside it shows every tract's own colour */
@@ -12601,7 +12601,7 @@ function nodeCard() {
    (atlas_connections.json, carried in the page as #netref). The settings that decide the numbers, the region atlases and the limit for weak
    connections, stay beside them. The hubs are tinted on the brain (brainTint). A scan's measures are not shown: they go into the file that
    Save connections gives (saveConnections). */
-var NET = { json: null, W: null, R: 0, at: null, names: null, set: 'all', below: 0, start: 0, m: null, table: {}, sel: 0 };
+var NET = { json: null, W: null, R: 0, at: null, names: null, set: 'all', below: 0, start: 0, m: null, table: {}, sel: 0, lines: null, dots: null, arcs: null };
 var NET_SETS = [['all', 'All'], ['deep', 'Cortex, subcortex'], ['cortex', 'Cortex']], NET_LIMITS = [1, 5, 13, 25, 50];
 function netOk() { return ROOM === 'learn' && !!(D && D.meta && D.meta.kind === 'sample') && !!$('netref') && typeof TractGraph !== 'undefined'; }
 function netData() {
@@ -12648,13 +12648,14 @@ function netRun() {
     '<div class="label">Effect of the limit</div><table class="nt-t" id="nt-limits"><thead><tr><th scope="col">Minimum</th><th scope="col">Connections</th><th scope="col">Global eff.</th><th scope="col">Same hubs</th></tr></thead><tbody>' +
     lim.map(function (l) { return '<tr' + (l[0] === NET.below ? ' class="on"' : '') + '><th scope="row">' + l[0] + '</th><td>' + l[1] + '</td><td>' + netNum(l[3]) + '</td><td>' + l[4].filter(function (r) { return hubs.indexOf(r) >= 0; }).length + ' / ' + hubs.length + '</td></tr>'; }).join('') + '</tbody></table><p class="hint">' + esc(T.effect) + '</p>' +
     '<div class="label">Hubs (' + hubs.length + ')</div><p class="hint">' + esc(T.hub) + ' ' + esc(T.between) + ' Select a region to see it in amber on the brain, with the regions connected to it.</p>' +
+    '<p class="hint" id="nt-curves">The moving lights stand for signals passing between regions. Each curve joins the middle of one region to the middle of another: it shows that the two are connected, not the path the fibres take or which way signals go. Only the ' + NET_LINKS + ' strongest connections of the regions shown carry one.</p>' +
     (hubs.length ? '<div class="rank" id="nt-hubs">' + m.hubs.map(function (x) { var nm = netName(x.r), held = NET_LIMITS.filter(function (b, i) { return lim[i][4].indexOf(x.r) >= 0; }).length; return '<button type="button" data-r="' + x.r + '" aria-pressed="' + (NET.sel === x.r) + '" class="' + (NET.sel === x.r ? 'sel' : '') + '" title="' + esc(nm.full) + '"><span>' + esc(nm.short) + '<small>' + x.degree + ' connections, ' + x.strength.toLocaleString('en-GB') + ' streamlines, ' + Math.round(100 * x.between) + '% of shortest routes; hub at ' + held + ' of ' + NET_LIMITS.length + ' limits</small></span></button>'; }).join('') + '</div>' : '<p class="hint">No hub: no connection remains at this limit.</p>') +
     '<div id="nt-sel" aria-live="polite">' + netSelText() + '</div>' +
     '<div class="label">Left and right: streamline terminations</div><table class="nt-t" id="nt-sides"><thead><tr><th scope="col">Network or area</th><th scope="col">Left</th><th scope="col">Right</th><th scope="col">Index</th></tr></thead><tbody>' +
     m.sides.map(function (s) { return '<tr' + (s.name ? '' : ' class="on"') + '><th scope="row">' + esc(s.name === 'Deep regions' ? 'Subcortical' : s.name || 'All') + '<small>' + s.nL + ' and ' + s.nR + ' regions</small></th><td>' + s.L.toLocaleString('en-GB') + '</td><td>' + s.R.toLocaleString('en-GB') + '</td><td>' + (s.index === null ? 'none' : netNum(s.index)) + '</td></tr>'; }).join('') + '</tbody></table><p class="hint">' + esc(T.sides) + '</p><p class="hint">' + esc(T.sizes) + '</p>';
   $('nt-res').innerHTML = h;
   Array.prototype.forEach.call(document.querySelectorAll('#nt-hubs button'), function (b) { b.onclick = function () { var r = +b.getAttribute('data-r'); NET.sel = NET.sel === r ? 0 : r; netPick(); }; });
-  refresh();
+  netDots(); refresh();
 }
 function netSelText() {
   if (!NET.sel) return '';
@@ -12662,12 +12663,62 @@ function netSelText() {
 }
 function netPick() {
   Array.prototype.forEach.call(document.querySelectorAll('#nt-hubs button'), function (b) { var on = +b.getAttribute('data-r') === NET.sel; b.className = on ? 'sel' : ''; b.setAttribute('aria-pressed', on); });
-  $('nt-sel').innerHTML = netSelText(); refresh();
+  $('nt-sel').innerHTML = netSelText(); netDots(); refresh();   /* another region chosen: its own connections carry the signals */
+}
+/* Signals moving along the network's connections, the same pulse the Words tab draws.
+   A connection here is a count of streamlines between two regions, so a straight route between
+   their centres is a stand-in for the real path, not the path itself; it is drawn as a gentle
+   arc clear of the surface so the eye can follow it, and the pulse is schematic. */
+var NET_TAIL = 6, NET_GAP = 0.022, NET_LINKS = 28;
+function netCentre(r) { var c = wordsData().centres[r - 1]; return c ? TractDamage.fromMni(c) : null; }
+function netArc(a, b) {   /* 32 points from one centre to the other, bowed away from the middle of the brain */
+  var P = new Float32Array(96), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], d = Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2])), L = Math.sqrt(m[0] * m[0] + m[1] * m[1] + m[2] * m[2]) || 1, k, i, t, u;
+  for (k = 0; k < 3; k++) m[k] += m[k] / L * d * 0.28;
+  for (i = 0; i < 32; i++) { t = i / 31; u = 1 - t; for (k = 0; k < 3; k++) P[3 * i + k] = u * u * a[k] + 2 * u * t * m[k] + t * t * b[k]; }
+  return P;
+}
+function netPairs() {   /* which connections carry a pulse: the chosen region's, else each hub's strongest */
+  var out = [], seen = {}, add = function (p, q, w) { var k = Math.min(p, q) + '-' + Math.max(p, q); if (seen[k] || p === q) return; seen[k] = 1; out.push([p, q, w]); };
+  if (!NET.m) return out;
+  if (NET.sel) netLinks(NET.sel).slice(0, NET_LINKS).forEach(function (x) { add(NET.sel, x[0], x[1]); });
+  else NET.m.hubs.forEach(function (h) { netLinks(h.r).slice(0, Math.max(2, Math.round(NET_LINKS / Math.max(1, NET.m.hubs.length)))).forEach(function (x) { add(h.r, x[0], x[1]); }); });
+  return out.slice(0, NET_LINKS);
+}
+function netDots() {
+  if (NET.dots) { world.remove(NET.dots); NET.dots.geometry.dispose(); NET.dots.material.dispose(); NET.dots = null; }
+  if (NET.arcs) { world.remove(NET.arcs); NET.arcs.geometry.dispose(); NET.arcs.material.dispose(); NET.arcs = null; }
+  NET.lines = []; if (!netOk() || !NET.m) return;
+  var pairs = netPairs(), seg = [], i;
+  pairs.forEach(function (x) { var a = netCentre(x[0]), b = netCentre(x[1]); if (!a || !b) return; var P = netArc(a, b); NET.lines.push(P); for (i = 0; i < 31; i++) seg.push(P[3 * i], P[3 * i + 1], P[3 * i + 2], P[3 * i + 3], P[3 * i + 4], P[3 * i + 5]); });
+  if (!NET.lines.length) return;
+  var ag = new THREE.BufferGeometry(); ag.setAttribute('position', new THREE.BufferAttribute(new Float32Array(seg), 3));
+  NET.arcs = new THREE.LineSegments(ag, new THREE.LineBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.16, depthWrite: false, depthTest: false }));
+  NET.arcs.renderOrder = 16; NET.arcs.visible = false; world.add(NET.arcs);
+  var n = 2 * NET_TAIL * NET.lines.length, col = new Float32Array(3 * n), j, d, t, f, o;
+  for (j = 0; j < NET.lines.length; j++) for (d = 0; d < 2; d++) for (t = 0; t < NET_TAIL; t++) { f = (1 - t / NET_TAIL) * (1 - t / NET_TAIL); o = 3 * (2 * NET_TAIL * j + NET_TAIL * d + t); col[o] = f; col[o + 1] = f * 0.86; col[o + 2] = f * 0.58; }
+  var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * n), 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  NET.dots = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffe2a8, vertexColors: true, size: 3, transparent: true, opacity: 0.8, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
+  NET.dots.renderOrder = 17; NET.dots.visible = false; world.add(NET.dots); netPulse();
+}
+function netMoving() { return !REDUCE.matches && !!NET.lines && NET.lines.length > 0; }
+function netPulse() {
+  if (!NET.dots) return;
+  var now = performance.now() / 2200, a = NET.dots.geometry.attributes.position, o = 0;
+  NET.lines.forEach(function (L, j) {
+    var f = (now + j * 0.11) % 1;                         /* the connections start at different moments, so the network reads as many signals, not one */
+    [f, 1 - f].forEach(function (q, d) {
+      for (var i = 0; i < NET_TAIL; i++) {
+        var p = q + (d ? i : -i) * NET_GAP, x = Math.max(0, Math.min(1, p)) * 31, k0 = Math.min(30, Math.floor(x)), t = x - k0;
+        for (var k = 0; k < 3; k++) a.array[o++] = L[3 * k0 + k] + t * (L[3 * k0 + 3 + k] - L[3 * k0 + k]);
+      }
+    });
+  });
+  a.needsUpdate = true;
 }
 /* ---------- Activity simulation (activity.js), the Learning Lab only, on the sample's own connection table (#netref): a short stimulus to one region,
    chosen by a click on the brain or from the list, and its spread, played slowly as a tint on the brain. One tract can be removed: the same stimulus
    is run again and the differences are listed. Runs in the page; nothing is saved. */
-var ACT = { src: 0, cut: '', view: 'whole', K: 1, t: 0, on: false, last: 0, drawn: 0, whole: null, less: null, near: {}, touch: 'none' }, ACT_SLOW = 40, ACT_HUE = 0x4aa3ff;
+var ACT = { src: 0, cut: '', view: 'whole', K: 1, t: 0, on: false, last: 0, drawn: 0, whole: null, less: null, near: {}, touch: 'none', lines: null, at: null, dots: null, arcs: null }, ACT_SLOW = 40, ACT_HUE = 0x4aa3ff;
 function actOk() { return netOk() && brainOk() && typeof TractActivity !== 'undefined'; }
 function actNow() { return ACT.view === 'cut' && ACT.less ? ACT.less : ACT.whole; }
 function actNet(skip) { var N = netData(); ACT.way = ACT.way || TractActivity.ways(TractWords.flow, TractWords.reversed, N.names, wordsData().centres); return TractActivity.build(N.json, N.R, N.start, skip, ACT.way); }
@@ -12696,9 +12747,9 @@ function actPane() {
   $('ac-src').onchange = function () { actPick(+this.value); };
   $('ac-k').oninput = function () { $('ac-k-v').textContent = (+this.value).toFixed(2); }; $('ac-k').onchange = function () { ACT.K = +this.value; $('ac-k-v').textContent = ACT.K.toFixed(2); actRun(); };
   $('ac-play').onclick = function () { if (ACT.on) actStop(); else actStart(ACT.t >= TractActivity.P.show ? 0 : ACT.t, true); };
-  $('ac-t').oninput = function () { actStop(); ACT.t = +this.value; actTime(); refresh(); };
+  $('ac-t').oninput = function () { actStop(); ACT.t = +this.value; actTime(); actPulse(); refresh(); };   /* the pulses follow the slider, not only the playing */
   $('ac-cut').onchange = function () { ACT.cut = this.value; ACT.view = ACT.cut ? 'cut' : 'whole'; actRun(); };
-  Array.prototype.forEach.call($('ac-view').children, function (b) { b.onclick = function () { ACT.view = b.getAttribute('data-v'); actShow(); actStart(0); }; });
+  Array.prototype.forEach.call($('ac-view').children, function (b) { b.onclick = function () { ACT.view = b.getAttribute('data-v'); actDots(); actShow(); actStart(0); }; });   /* with and without the tract are two different runs, so the pulses are built again */
 }
 function actPick(r) {   /* another region: the removed tract stays removed only if it was chosen for this region */
   if (r === ACT.src) { if (r) actStart(0); return; }
@@ -12714,17 +12765,17 @@ function actRun() {
     $('ac-cut').innerHTML = '<option value="">None removed</option><optgroup label="Tracts ending in this region">' + ids.filter(function (id) { return ACT.near[id]; }).sort(by).map(opt).join('') + '</optgroup><optgroup label="Other tracts">' + ids.filter(function (id) { return !ACT.near[id]; }).map(opt).join('') + '</optgroup>';
     $('ac-cut').value = ACT.cut;
   }
-  actShow(); if (ACT.src) actStart(0);
+  actDots(); actShow(); if (ACT.src) actStart(0);
 }
 function actStart(t, asked) {   /* with reduced motion nothing plays by itself: the brain shows one moment, 30 ms in, and Play still works */
-  if (REDUCE.matches && !asked) { ACT.t = 30; actTime(); refresh(); return; }
+  if (REDUCE.matches && !asked) { ACT.t = 30; actTime(); actPulse(); refresh(); return; }
   ACT.t = t; ACT.on = true; ACT.last = performance.now(); ACT.drawn = 0; $('ac-play').textContent = 'Pause'; actTime(); refresh();
 }
 function actStop() { ACT.on = false; if ($('ac-play')) $('ac-play').textContent = 'Play'; }
 function actTick() {   /* each drawn frame while playing; the brain is recoloured at most 15 times a second */
   var now = performance.now(); ACT.t = Math.min(TractActivity.P.show, ACT.t + Math.min(250, now - ACT.last) / ACT_SLOW); ACT.last = now;
   if (now - ACT.drawn < 66 && ACT.t < TractActivity.P.show) return;
-  ACT.drawn = now; if (ACT.t >= TractActivity.P.show) actStop(); actTime(); brainTint(); need = true;
+  ACT.drawn = now; if (ACT.t >= TractActivity.P.show) actStop(); actTime(); brainTint(); actPulse(); need = true;
 }
 function actTime() { var ms = Math.round(ACT.t); $('ac-t').value = ms; $('ac-t').setAttribute('aria-valuetext', ms + ' milliseconds'); $('ac-t-v').textContent = ms + ' ms'; }
 function actShow() {
@@ -12744,10 +12795,55 @@ function actShow() {
     }
     if (others.length) h += '<div class="label">Order of arrival' + (ACT.cut ? (ACT.view === 'cut' ? ', without the tract' : ', with the tract') : '') + '</div><table class="nt-t" id="ac-order"><thead><tr><th scope="col">Region</th><th scope="col">Arrival</th><th scope="col">Peak rise</th></tr></thead><tbody>' + r.reached.slice(0, 11).map(function (q) { return '<tr' + (q === ACT.src ? ' class="on"' : '') + '><th scope="row">' + name(q) + '</th><td>' + r.at[q].toFixed(1) + ' ms</td><td>' + actPct(r.peak[q]) + '</td></tr>'; }).join('') + '</tbody></table><p class="hint">' + (others.length > 10 ? 'The first 10 of ' + others.length + ' regions. ' : '') + 'Peak rise is in percentage points of active excitatory neurons. Times are simulated, not measured.</p>';
   }
+  h += '<p class="hint" id="ac-curves">The moving lights stand for the signal spreading. Each one leaves the region you chose and arrives when this model says that region was reached, so the timing is the model\'s own. The curve joins the middle of one region to the middle of another: it shows that the two are connected, not the path the fibres take. The first ' + ACT_LINES + ' regions reached carry one.</p>';
   $('ac-res').innerHTML = h; $('ac-live').textContent = r ? netName(ACT.src).full + (ACT.cut ? (ACT.view === 'cut' ? ', without the tract' : ', with the tract') : '') + ': ' + (r.reached.length - 1) + ' other regions reached.' : ''; refresh();
 }
 function actRegion(e) { var h = shell && shell.visible ? cast(e, [shell]) : null; return h && h.face ? shell.userData.region[h.face.a] : 0; }   /* the region under the pointer; none while the Brain layer is off */
 function actClick(e) { var r = actRegion(e); if (r) actPick(r); }
+/* The signal travelling, not only the regions lighting up.
+   One pulse leaves the stimulated region for each region the model reaches, and arrives exactly
+   when the model says that region was reached (`at`, in milliseconds). The route is drawn as a
+   gentle arc between the two centres: diffusion MRI cannot say which path the signal takes, so
+   the arc stands for the connection and is not a path through the brain. */
+var ACT_TAIL = 6, ACT_GAP = 0.03, ACT_LINES = 24;
+function actDots() {
+  if (ACT.dots) { world.remove(ACT.dots); ACT.dots.geometry.dispose(); ACT.dots.material.dispose(); ACT.dots = null; }
+  if (ACT.arcs) { world.remove(ACT.arcs); ACT.arcs.geometry.dispose(); ACT.arcs.material.dispose(); ACT.arcs = null; }
+  ACT.lines = []; ACT.at = [];
+  var r = actNow(); if (!actOk() || !ACT.src || !r || typeof netCentre !== 'function') return;
+  var a = netCentre(ACT.src), seg = [], i;
+  if (!a) return;
+  r.reached.slice(0, ACT_LINES + 1).forEach(function (q) {
+    if (q === ACT.src || r.at[q] <= 0) return;
+    var b = netCentre(q); if (!b) return;
+    var P = netArc(a, b); ACT.lines.push(P); ACT.at.push(r.at[q]);
+    for (i = 0; i < 31; i++) seg.push(P[3 * i], P[3 * i + 1], P[3 * i + 2], P[3 * i + 3], P[3 * i + 4], P[3 * i + 5]);
+  });
+  if (!ACT.lines.length) return;
+  var ag = new THREE.BufferGeometry(); ag.setAttribute('position', new THREE.BufferAttribute(new Float32Array(seg), 3));
+  ACT.arcs = new THREE.LineSegments(ag, new THREE.LineBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.12, depthWrite: false, depthTest: false }));
+  ACT.arcs.renderOrder = 16; ACT.arcs.visible = false; world.add(ACT.arcs);
+  var n = ACT_TAIL * ACT.lines.length, g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * n), 3));
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(3 * n), 3));
+  ACT.dots = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffe2a8, vertexColors: true, size: 3.2, transparent: true, opacity: 0.85, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
+  ACT.dots.renderOrder = 17; ACT.dots.visible = false; world.add(ACT.dots); actPulse();
+}
+function actMoving() { return !!ACT.lines && ACT.lines.length > 0 && !(REDUCE.matches && !ACT.on); }   /* with reduced motion nothing travels unless the person pressed Play */
+function actPulse() {
+  if (!ACT.dots) return;
+  var ap = ACT.dots.geometry.attributes.position, ac = ACT.dots.geometry.attributes.color, o = 0, co = 0;
+  ACT.lines.forEach(function (L, j) {
+    var f = ACT.at[j] > 0 ? ACT.t / ACT.at[j] : 1, gone = f >= 1, i, k;   /* the head is where the signal has got to, by the model's own arrival time */
+    for (i = 0; i < ACT_TAIL; i++) {
+      var p = Math.max(0, Math.min(1, f - i * ACT_GAP)), x = p * 31, k0 = Math.min(30, Math.floor(x)), t = x - k0;
+      for (k = 0; k < 3; k++) ap.array[o++] = L[3 * k0 + k] + t * (L[3 * k0 + 3 + k] - L[3 * k0 + k]);
+      var b = gone ? 0 : (1 - i / ACT_TAIL) * (1 - i / ACT_TAIL);        /* once it has arrived the pulse is spent: the region's own colour carries on */
+      ac.array[co++] = b; ac.array[co++] = b * 0.86; ac.array[co++] = b * 0.58;
+    }
+  });
+  ap.needsUpdate = true; ac.needsUpdate = true;
+}
 /* ---------- the search box finds brain regions too (the Learning Lab, the sample only) ----------
    Typed words are matched against the names of the 151 grey-matter regions, their lobe and a few everyday names. Regions that differ only by their
    number are one result. A chosen region is lit on the brain, and its card lists the atlas tracts that end in it (from the connection table, at the
@@ -12814,7 +12910,7 @@ function brainOk() { return ROOM === 'learn' && !!(D && D.meta && D.meta.kind ==
 function brainData() { if (!BR.json) BR.json = JSON.parse($('brainref').textContent); return BR.json; }
 function brainMesh() {
   var J = brainData(), m = meshFrom({ v: J.v, f: J.f, pk: J.pk }, new THREE.MeshPhongMaterial({ color: 0xffffff, vertexColors: true, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide, shininess: 12 }));
-  m.userData.brain = true; m.userData.region = bytes(J.r); BR.named = false; BR.faces = null; BR.line = null;   /* a new surface: its triangles and its borders are built again */ m.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(3 * J.n), 3)); BR.sig = '';
+  m.userData.brain = true; m.userData.region = bytes(J.r); BR.named = false; BR.faces = null; BR.line = null; BR.split = null; if (BR.over) BR.over.userData.split = '';   /* a new surface: its triangles and its borders are built again */ m.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(3 * J.n), 3)); BR.sig = '';
   BR.over = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshPhongMaterial({ vertexColors: true, transparent: true, opacity: 0.65, depthWrite: false, side: THREE.DoubleSide, shininess: 12 }));
   BR.over.geometry.setAttribute('position', m.geometry.attributes.position); BR.over.geometry.setAttribute('normal', m.geometry.attributes.normal); BR.over.geometry.setAttribute('color', m.geometry.attributes.color);
   BR.over.renderOrder = -1; m.add(BR.over);
@@ -12864,7 +12960,7 @@ function brainTint() { if (exLike()) { exPaint(); return; } if (BR.ex) exLeave()
   var base = new THREE.Color(T.shell), hot = new THREE.Color(hue || 0), one = new THREE.Color(0xffa834), c = new THREE.Color(), reg = shell.userData.region, col = shell.geometry.attributes.color;
   var keep = [], low = S.mode === 'act' ? 0.1 : 0.45;   /* activity: weak responses stay close to the glass, so the size of the response can be read */
   for (var i = 0; i < reg.length; i++) { var k = tint[reg[i]] || 0; c.copy(base).lerp(pick && reg[i] === pick ? one : hot, k ? low + (1 - low) * k : 0); col.array[3 * i] = c.r; col.array[3 * i + 1] = c.g; col.array[3 * i + 2] = c.b; }
-  var F = brainFaces(), fr = faceRegions('region', reg), fc = F.col, lit = {}, r, e, o3;
+  var F = brainSplit('region', reg), fr = F.reg, fc = F.col, lit = {}, r, e, o3;
   for (i = 0; i < F.n; i++) {                             /* each triangle wears one region's tint whole, so a region never fades into its neighbour */
     r = fr[i]; var k = tint[r] || 0; if (!k) continue;
     if (!lit[r]) { c.copy(base).lerp(pick && r === pick ? one : hot, low + (1 - low) * k); lit[r] = '#' + c.getHexString(); }
@@ -12873,7 +12969,7 @@ function brainTint() { if (exLike()) { exPaint(); return; } if (BR.ex) exLeave()
     keep.push(3 * i, 3 * i + 1, 3 * i + 2);
   }
   BR.over.geometry.attributes.color.needsUpdate = true;
-  regionOutline(fr, function (q) { return lit[q] || null; });   /* and the border itself is drawn, so each region ends in a clean outline */
+  regionOutline(F, function (q) { return lit[q] || null; });   /* and the border itself is drawn, so each region ends in a clean outline */
   col.needsUpdate = true; shell.userData.tint = tint; BR.over.material.emissive.set(hue || 0).multiplyScalar(S.mode === 'act' ? 0.08 : 0.3);   /* lit from within, so a region seen through the glass or from behind reads as brightly as one facing the light */ BR.over.geometry.setIndex(keep); BR.over.visible = keep.length > 0;
   deep.children.forEach(function (m) {   /* a deep region tied to the words or the damage stands out, solid and lit, over the tracts; the others step back */
     if (m.userData.region === undefined) return; var k = tint[m.userData.region] || 0;
@@ -12882,77 +12978,128 @@ function brainTint() { if (exLike()) { exPaint(); return; } if (BR.ex) exLeave()
     m.material.color.set(k ? h : 0xc9b8a6); if (k && S.mode === 'act' && m.userData.region !== pick) m.material.color.copy(base).lerp(hot, low + (1 - low) * k); m.material.emissive.set(k ? h : 0x000000).multiplyScalar(!k ? 0 : S.mode === 'act' ? 0.35 * k : 0.35); m.material.opacity = k ? 0.55 + 0.25 * k : 0.22; m.renderOrder = k ? 13 : 11;   /* drawn after the tracts and without depth (like an X-ray), so no tract hides them from any angle */   /* not tied to the words or damage: nearly clear, so the lit ones and the tracts show through */
   });
 }
-/* Every triangle of the brain surface as its own three corners, built once.
+/* The coloured layer over the brain, built once for a way of labelling the surface (the named
+   parts, or the regions of the wiring map).
    The surface's own corners are shared between triangles, so a corner on the border of two
-   regions can only have one colour and the two regions fade into each other across the
-   triangle between them. With a copy per triangle each triangle takes one region's colour
-   whole, and the border falls on the triangle's own edges: a part is followed, not faded out.
-   src says which corner of the surface each copy came from, so the shading of the folds and
-   anything that reads the surface still work. */
-function brainFaces() {
-  if (BR.faces) return BR.faces;
-  var g = shell.geometry, idx = g.index.array, pos = g.attributes.position.array, nor = g.attributes.normal.array;
-  var n = idx.length / 3, P = new Float32Array(n * 9), N = new Float32Array(n * 9), src = new Int32Array(n * 3), i, e, k = 0, v;
-  for (i = 0; i < idx.length; i += 3) for (e = 0; e < 3; e++, k += 3) {
-    v = idx[i + e]; src[k / 3] = v;
-    P[k] = pos[3 * v]; P[k + 1] = pos[3 * v + 1]; P[k + 2] = pos[3 * v + 2];
-    N[k] = nor[3 * v]; N[k + 1] = nor[3 * v + 1]; N[k + 2] = nor[3 * v + 2];
-  }
-  BR.faces = { n: n, src: src, col: new Float32Array(n * 9), reg: {} };
-  BR.over.geometry.setAttribute('position', new THREE.BufferAttribute(P, 3));
-  BR.over.geometry.setAttribute('normal', new THREE.BufferAttribute(N, 3));
-  BR.over.geometry.setAttribute('color', new THREE.BufferAttribute(BR.faces.col, 3));
-  return BR.faces;
-}
-function faceRegions(key, of) {   /* the one region each triangle belongs to: the one two or three of its corners share, else its first corner's */
-  var F = brainFaces(); if (F.reg[key]) return F.reg[key];
-  var r = new Int32Array(F.n), s = F.src, i, a, b, c;
-  for (i = 0; i < F.n; i++) { a = of[s[3 * i]]; b = of[s[3 * i + 1]]; c = of[s[3 * i + 2]]; r[i] = b === c ? b : a; }
-  return (F.reg[key] = r);   /* no tidying of the border: where two parts interlock along a fold, that is what the atlas says, and the drawing says it too */
-}
-/* The border of a coloured region, drawn as a line that follows the folded surface.
-   Each triangle takes one region's colour whole (faceRegions), so a region's fill stops at
-   the edges of its own triangles; this line is laid along those edges, a quarter of a
-   millimetre out, so the border reads as an edge and not as a ragged row of triangles. The
-   line marks a real border in the data, not a sharper one: both sides come from the same
-   region map, and no triangle is moved to make the border look neater.
-   Which edges are borders depends only on which regions are coloured, not on how strongly,
-   so the line's shape is kept and only its colours are written again while a tint changes.
-   It is found again whenever the set of coloured regions changes, which in the Activity tab
-   means once for each region the wave reaches, not once a frame: a whole play of one region
-   rebuilt it once (23 Dec 2026). */
-function regionOutline(fr, colourOf) {
-  if (!BR.edge) return;
-  var g = shell.geometry, idx = g.index.array, pos = g.attributes.position.array, nor = g.attributes.normal.array;
-  var c = new THREE.Color(), i, f, e, u, v, key, had, mine, col, lit = [], eg = BR.edge.geometry, k, j;
-  var seen = {};                                          /* which regions have a colour: that alone decides where the border edges are */
-  for (i = 0; i < fr.length; i++) if (!seen[fr[i]]) { seen[fr[i]] = 1; if (colourOf(fr[i])) lit.push(fr[i]); }
-  var want = lit.sort(function (a, b) { return a - b; }).join(','), C = BR.line;
-  if (!C || C.key !== want) {                             /* the set of coloured regions changed: find the border edges again */
-    var side = {}, P = [], R = [];
-    for (i = 0, f = 0; i < idx.length; i += 3, f++) {     /* each edge is shared by two triangles: where their regions differ, that edge is a border */
-      for (e = 0; e < 3; e++) {
-        u = idx[i + e]; v = idx[i + (e + 1) % 3]; key = u < v ? u * 65536 + v : v * 65536 + u;
-        had = side[key];
-        if (had === undefined) { side[key] = fr[f]; continue; }
-        if (had === fr[f]) continue;                      /* the same region on both sides: inside it */
-        mine = colourOf(fr[f]); if (!mine && !colourOf(had)) continue;   /* neither side is coloured: nothing to outline */
-        R.push(mine ? fr[f] : had);
-        for (j = 0; j < 2; j++) { k = j ? v : u; P.push(pos[3 * k] + nor[3 * k] * 0.25, pos[3 * k + 1] + nor[3 * k + 1] * 0.25, pos[3 * k + 2] + nor[3 * k + 2] * 0.25); }
-      }
+   parts can only have one colour, and the two parts fade into each other across the triangle
+   between them. Keeping or dropping whole triangles instead would make the border zig-zag by
+   a triangle, about 2 to 3 mm. So every triangle whose corners do not agree is cut along the
+   line where the parts meet: each piece gets its own corners and wears one part's colour
+   whole, and the border falls where the labels change, not on the nearest triangle edge.
+   src and src2 say which corners of the surface each piece's corner came from (two for a
+   corner made halfway along an edge), so the shading of the folds still works.
+   seg holds the cut lines themselves, with the part on each side: the drawn outline is laid
+   along them, so it follows the same smooth border as the colour. */
+function brainLabels(of, nv, idx) {   /* a corner no part claims takes a neighbour's part only where every neighbour it has names the same one, which removes a speck inside a part without naming surface the atlas leaves unnamed */
+  var lab = new Int32Array(nv), only = new Int32Array(nv), i, t, j, k, a, b;
+  for (i = 0; i < nv; i++) lab[i] = of[i] || 0;
+  for (i = 0; i < idx.length; i += 3) for (j = 0; j < 3; j++) {
+    a = idx[i + j]; if (lab[a]) continue;
+    for (k = 1; k < 3; k++) {
+      b = lab[idx[i + (j + k) % 3]]; if (!b) continue;
+      if (only[a] === 0) only[a] = b; else if (only[a] !== b) only[a] = -1;   /* two parts disagree: the corner keeps no part */
     }
-    C = BR.line = { key: want, pos: new Float32Array(P), reg: R, col: new Float32Array(P.length) };
+  }
+  for (i = 0; i < nv; i++) if (!lab[i] && only[i] > 0) lab[i] = only[i];
+  return lab;
+}
+function brainSplit(key, of) {
+  BR.split = BR.split || {};
+  if (BR.split[key]) { brainUse(BR.split[key]); return BR.split[key]; }
+  var g = shell.geometry, idx = g.index.array, pos = g.attributes.position.array, nor = g.attributes.normal.array;
+  var lab = brainLabels(of, pos.length / 3, idx), i, a, b, c, ra, rb, rc, n = 0, m = 0;
+  for (i = 0; i < idx.length; i += 3) {                   /* how many pieces and cut lines: whole, cut in three, or cut in six */
+    ra = lab[idx[i]]; rb = lab[idx[i + 1]]; rc = lab[idx[i + 2]];
+    if (ra === rb && rb === rc) n += 1;
+    else if (ra === rb || rb === rc || ra === rc) { n += 3; m += 1; }
+    else { n += 6; m += 3; }
+  }
+  var P = new Float32Array(n * 9), N = new Float32Array(n * 9), S1 = new Int32Array(n * 3), S2 = new Int32Array(n * 3), R = new Int32Array(n);
+  var SP = new Float32Array(m * 6), SA = new Int32Array(m), SB = new Int32Array(m), vi = 0, ti = 0, si = 0, e;
+  function at(o, u, v, w) {                               /* a corner of the surface, the point halfway along an edge, or the middle of a triangle */
+    for (e = 0; e < 3; e++) {
+      P[o + e] = w !== undefined ? (pos[3 * u + e] + pos[3 * v + e] + pos[3 * w + e]) / 3 : v !== undefined ? (pos[3 * u + e] + pos[3 * v + e]) / 2 : pos[3 * u + e];
+      N[o + e] = w !== undefined ? (nor[3 * u + e] + nor[3 * v + e] + nor[3 * w + e]) / 3 : v !== undefined ? (nor[3 * u + e] + nor[3 * v + e]) / 2 : nor[3 * u + e];
+    }
+    S1[o / 3] = u; S2[o / 3] = w !== undefined ? -2 : v === undefined ? -1 : v;   /* -1: a corner of the surface itself; -2: the middle of a triangle; otherwise the other end of the edge this corner sits halfway along */
+  }
+  function piece(r, v0, v1, v2) {                         /* one piece of a triangle, with its own three corners */
+    R[ti++] = r; [v0, v1, v2].forEach(function (d) { at(3 * vi, d[0], d[1], d[2]); vi++; });
+  }
+  function point(u, v, w) {                               /* where a cut line's end sits, a quarter of a millimetre out from the surface */
+    var q = [0, 0, 0], k;
+    for (k = 0; k < 3; k++) {
+      q[k] = w !== undefined ? (pos[3 * u + k] + pos[3 * v + k] + pos[3 * w + k]) / 3 : (pos[3 * u + k] + pos[3 * v + k]) / 2;
+      q[k] += 0.25 * (w !== undefined ? (nor[3 * u + k] + nor[3 * v + k] + nor[3 * w + k]) / 3 : (nor[3 * u + k] + nor[3 * v + k]) / 2);
+    }
+    return q;
+  }
+  function line(p0, p1, r0, r1) { var o = 6 * si, k; for (k = 0; k < 3; k++) { SP[o + k] = p0[k]; SP[o + 3 + k] = p1[k]; } SA[si] = r0; SB[si] = r1; si++; }
+  for (i = 0; i < idx.length; i += 3) {
+    a = idx[i]; b = idx[i + 1]; c = idx[i + 2]; ra = lab[a]; rb = lab[b]; rc = lab[c];
+    if (ra === rb && rb === rc) { piece(ra, [a], [b], [c]); continue; }
+    if (ra === rb || rb === rc || ra === rc) {            /* two corners agree: cut the odd one off along the two edges that cross the border */
+      var p0 = a, p1 = b, od = c, rp = ra, ro = rc;       /* p0 and p1 agree; od is the odd corner */
+      if (rb === rc) { p0 = b; p1 = c; od = a; rp = rb; ro = ra; }
+      else if (ra === rc) { p0 = c; p1 = a; od = b; rp = rc; ro = rb; }
+      piece(rp, [p0], [p1], [p1, od]); piece(rp, [p0], [p1, od], [p0, od]); piece(ro, [p0, od], [p1, od], [od]);
+      line(point(p0, od), point(p1, od), rp, ro);
+      continue;
+    }
+    piece(ra, [a], [a, b], [a, b, c]); piece(ra, [a], [a, b, c], [c, a]);   /* three different parts: each corner keeps its own quarter */
+    piece(rb, [b], [b, c], [a, b, c]); piece(rb, [b], [a, b, c], [a, b]);
+    piece(rc, [c], [c, a], [a, b, c]); piece(rc, [c], [a, b, c], [b, c]);
+    line(point(a, b), point(a, b, c), ra, rb); line(point(b, c), point(a, b, c), rb, rc); line(point(c, a), point(a, b, c), rc, ra);
+  }
+  var S = { n: n, key: key, lab: lab, P: P, N: N, src: S1, src2: S2, reg: R, col: new Float32Array(n * 9), seg: { pos: SP, a: SA, b: SB, n: m } };
+  BR.split[key] = S; brainUse(S); return S;
+}
+function brainUse(S) {   /* the overlay draws this way of labelling the surface */
+  if (BR.over.userData.split === S.key) return;
+  BR.over.userData.split = S.key;   /* not userData.key, which names a mesh that can be clicked */ BR.faces = S; BR.line = null;
+  BR.over.geometry.setAttribute('position', new THREE.BufferAttribute(S.P, 3));
+  BR.over.geometry.setAttribute('normal', new THREE.BufferAttribute(S.N, 3));
+  BR.over.geometry.setAttribute('color', new THREE.BufferAttribute(S.col, 3));
+  BR.over.geometry.computeBoundingSphere();
+}
+
+/* The border of a coloured part, drawn as a line that follows the folded surface.
+   The lines come straight from the split above (S.seg), so the line and the edge of the
+   colour are the same border: it runs where the labels change, not along the nearest triangle
+   edge. The line marks a real border in the data, not a sharper one: both sides come from the
+   same map, and nothing is moved to make it look neater.
+   Which lines are borders depends only on which parts are coloured, not on how strongly, so
+   the shape is kept and only the colours are written again while a tint changes. It is
+   gathered again whenever the set of coloured parts changes, which in the Activity tab means
+   once for each region the wave reaches, not once a frame. */
+function regionOutline(S, colourOf) {
+  if (!BR.edge) return;
+  var c = new THREE.Color(), i, j, k, col, G = S.seg, lit = {}, want = [], eg = BR.edge.geometry, C = BR.line;
+  for (i = 0; i < G.n; i++) {                             /* a line is drawn where at least one of its two sides is coloured */
+    if (lit[G.a[i]] === undefined) lit[G.a[i]] = colourOf(G.a[i]) || null;
+    if (lit[G.b[i]] === undefined) lit[G.b[i]] = colourOf(G.b[i]) || null;
+  }
+  Object.keys(lit).forEach(function (q) { if (lit[q]) want.push(+q); });
+  var sig = S.key + '|' + want.sort(function (x, y) { return x - y; }).join(',');
+  if (!C || C.key !== sig) {
+    var P = [], R = [];
+    for (i = 0; i < G.n; i++) {
+      var ca = lit[G.a[i]], cb = lit[G.b[i]]; if (!ca && !cb) continue;
+      R.push(ca ? G.a[i] : G.b[i]);
+      for (j = 0; j < 6; j++) P.push(G.pos[6 * i + j]);
+    }
+    C = BR.line = { key: sig, pos: new Float32Array(P), reg: R, col: new Float32Array(P.length) };
     eg.setAttribute('position', new THREE.BufferAttribute(C.pos, 3));
     eg.setAttribute('color', new THREE.BufferAttribute(C.col, 3));
     eg.computeBoundingSphere();                           /* the new corners decide where the line is, or the view would drop it when the camera moves */
   }
-  for (i = 0; i < C.reg.length; i++) {                    /* the region's own colour, darkened, so the border reads as a drawn outline */
-    col = colourOf(C.reg[i]); c.set(col || 0).multiplyScalar(0.55);
-    for (j = 0; j < 6; j += 3) { C.col[6 * i + j] = c.r; C.col[6 * i + j + 1] = c.g; C.col[6 * i + j + 2] = c.b; }
+  for (i = 0; i < C.reg.length; i++) {                    /* the part's own colour, darkened, so the border reads as a drawn outline */
+    col = lit[C.reg[i]]; c.set(col || 0).multiplyScalar(0.55);
+    for (k = 0; k < 6; k += 3) { C.col[6 * i + k] = c.r; C.col[6 * i + k + 1] = c.g; C.col[6 * i + k + 2] = c.b; }
   }
   eg.attributes.color.needsUpdate = true; eg.attributes.position.needsUpdate = true;
   eg.setDrawRange(0, C.pos.length / 3); BR.edge.userData.n = C.reg.length;
-  BR.edge.visible = C.reg.length > 0;                     /* the line is a child of the surface, so it is hidden with it already */
+  BR.edge.visible = C.reg.length > 0;
   BR.edge.material.clippingPlanes = shell.material.clippingPlanes;   /* the cut takes the line with it */
 }
 function brainHit() {   /* regions with grey matter inside the damage ball: corners of the outer surface and of the deep regions within its radius */
@@ -13151,27 +13298,28 @@ function exPaint() {   /* brainTint hands over here while Explore is open */
     cols.forEach(function (c) { c.low = EX.colour === 'natural' && !EX.sel ? red : c.clone().multiplyScalar(0.42); });
     var art = EX.colour === 'artery' && !EX.sel ? exArteries(cor) : null, AK = TractTerritory.KEYS, ac = art && AK.map(function (k) { var c = new THREE.Color(TractTerritory.T[k][1]); if (EX.terr && EX.terr !== k) c.lerp(grey, 0.92); else if (EX.mono && EX.terr) c.set(EX_PICK); c.low = c.clone().multiplyScalar(0.42); return c; }), pale = new THREE.Color(0xfff4d8), mix = new THREE.Color();
     for (i = 0; i < cor.length; i++) { var c = art && cor[i] && show[cor[i]] && art.id[i] ? ac[art.id[i] - 1] : cols[cor[i]]; g = glass ? 0 : G[i]; d = c.low; if (art && art.edge[i] && !EX.terr) { var lw = d; c = mix.copy(c).lerp(pale, 0.55); d = lw; } col.array[3 * i] = c.r + (d.r - c.r) * g; col.array[3 * i + 1] = c.g + (d.g - c.g) * g; col.array[3 * i + 2] = c.b + (d.b - c.b) * g; }
-    var F = brainFaces(), fr = faceRegions('part', cor), fc = F.col, src = F.src, e, v, r, fcol, lo;
-    for (i = 0; i < F.n; i++) {                           /* each triangle wears one part's colour whole, so a part is followed to its own border instead of fading into the next */
+    var F = brainSplit('part', cor), fr = F.reg, fc = F.col, src = F.src, s2 = F.src2, e, v, w, r, fcol, lo;
+    for (i = 0; i < F.n; i++) {                           /* each piece wears one part's colour whole, and a piece ends where the parts meet, not at the nearest triangle edge */
       r = fr[i]; if (!show[r]) continue;
       for (e = 0; e < 3; e++) {
-        v = src[3 * i + e]; fcol = art && r && art.id[v] ? ac[art.id[v] - 1] : cols[r]; lo = fcol.low;
+        v = src[3 * i + e]; w = s2[3 * i + e]; fcol = art && r && art.id[v] ? ac[art.id[v] - 1] : cols[r]; lo = fcol.low;
         if (art && art.edge[v] && !EX.terr) fcol = mix.copy(fcol).lerp(pale, 0.55);
-        g = glass ? 0 : G[v]; var o3 = 9 * i + 3 * e;
+        g = glass ? 0 : (w >= 0 ? (G[v] + G[w]) / 2 : G[v]);   /* a corner made halfway along an edge takes the shading of both its ends */
+        var o3 = 9 * i + 3 * e;
         fc[o3] = fcol.r + (lo.r - fcol.r) * g; fc[o3 + 1] = fcol.g + (lo.g - fcol.g) * g; fc[o3 + 2] = fcol.b + (lo.b - fcol.b) * g;
       }
       keep.push(3 * i, 3 * i + 1, 3 * i + 2);
     }
     col.needsUpdate = true; BR.over.geometry.attributes.color.needsUpdate = true;
     BR.over.geometry.setIndex(keep); BR.over.userData.n = keep.length / 3;
-    if (art) { if (BR.edge) BR.edge.visible = false; }     /* Arteries paints by artery, not by part, so a part's outline would not match what it bounds */
+    if (art || glass) { if (BR.edge) BR.edge.visible = false; }   /* Arteries paints by artery, not by part, so a part's outline would not match what it bounds; and a glass brain is not painted by part at all, so its borders would only be a web of lines over whatever is inside it */
     else (function () {                                    /* and the border itself is drawn, so each part ends in a clean outline */
       var line = {}; for (var q = 0; q < show.length; q++) if (show[q]) line[q] = '#' + cols[q].getHexString();
-      regionOutline(fr, function (q) { return line[q] || null; });
+      regionOutline(F, function (q) { return line[q] || null; });
     })();
   }
   BR.over.visible = BR.over.userData.n > 0;
-  EX.meshes.forEach(function (m) { var k = m.userData.key, s = exIsSel(k); m.visible = shell.visible && (s || (!glass && exOn(k)) || (glass && exDeepArt() && exOn(k) && TractTerritory.of(TractStructures.parse(k).base) === EX.terr)); var mb = TractStructures.parse(k).base, mc = s ? new THREE.Color(EX_PICK) : exColour(mb); if (!s && EX.sel) mc = mc.clone().lerp(new THREE.Color(0x8d99a6), 0.55); if (!s && EX.colour === 'artery' && EX.terr && TractTerritory.of(mb) !== EX.terr) mc = mc.clone().lerp(new THREE.Color(0x8d99a6), 0.92); else if (!s && EX.mono && EX.terr) mc = new THREE.Color(EX_PICK); m.material.color.copy(mc); });
+  EX.meshes.forEach(function (m) { var k = m.userData.key, s = exIsSel(k); m.visible = !!(shell.visible && (s || (!glass && exOn(k)) || (glass && exDeepArt() && exOn(k) && TractTerritory.of(TractStructures.parse(k).base) === EX.terr)));   /* a real true or false: three.js hides a part only when this is exactly false, so anything else would leave it drawn inside the glass brain */ var mb = TractStructures.parse(k).base, mc = s ? new THREE.Color(EX_PICK) : exColour(mb); if (!s && EX.sel) mc = mc.clone().lerp(new THREE.Color(0x8d99a6), 0.55); if (!s && EX.colour === 'artery' && EX.terr && TractTerritory.of(mb) !== EX.terr) mc = mc.clone().lerp(new THREE.Color(0x8d99a6), 0.92); else if (!s && EX.mono && EX.terr) mc = new THREE.Color(EX_PICK); m.material.color.copy(mc); });
   deep.visible = false;
 }
 function exArteries(cor) {   /* the artery of every corner of the surface (1 up, in TractTerritory.KEYS), and which corners lie within about 5 mm of another main artery of the cortex */
@@ -13200,8 +13348,12 @@ function exHit(e) {   /* the named part under the pointer: on the cut face, the 
   if (!hs.length && soft && BR.over.visible) { h = cast(e, [BR.over]); if (h) hs.push([h.distance, h]); }
   if (!hs.length) return null; o = hs[0][1];
   if (o.object.userData.key) return { key: o.object.userData.key };
-  var F = o.face, C = STR.vol.corner, S3 = o.object === BR.over && BR.faces ? BR.faces.src : null;   /* the overlay keeps a copy of each corner per triangle, so read the surface's own corner through src */
-  var a = C[S3 ? S3[F.a] : F.a], b = C[S3 ? S3[F.b] : F.b], c = C[S3 ? S3[F.c] : F.c], l = b === c ? b : a; return l ? { key: strData().keys[l - 1] } : null;
+  var F = o.face, C = STR.vol.corner, S = o.object === BR.over && BR.faces ? BR.faces : null, l;
+  if (S && S.key === 'part') l = S.reg[(F.a / 3) | 0];     /* each piece of the overlay belongs to one part: that is what was clicked */
+  else {                                                   /* otherwise read the surface's own corners, which src names for a piece of the overlay */
+    var a = C[S ? S.src[F.a] : F.a], b = C[S ? S.src[F.b] : F.b], c = C[S ? S.src[F.c] : F.c]; l = b === c ? b : a;
+  }
+  return l ? { key: strData().keys[l - 1] } : null;
 }
 function exClick(e) { var w = exHit(e); if (!w) exPick(null); else if (w.key) { var p = TractStructures.parse(w.key); exPick(p.base, p.side === 'M' ? null : p.side); } }
 function exPick(base, side) {
@@ -13503,17 +13655,26 @@ function wordsDots() {   /* the moving dots: up to 8 lines of each drawn tract, 
     }
   });
   if (!WD.lines.length) return;
-  var g = new THREE.BufferGeometry(), col = new Float32Array(6 * WD.lines.length);
-  WD.ways.forEach(function (w, j) { var back = w === 'both' ? 1 : w === 'main' ? 0.35 : 0; for (var k = 0; k < 3; k++) { col[6 * j + k] = 1; col[6 * j + 3 + k] = back; } });   /* the second dot runs back: full on two-way tracts, faint on mostly-one-way, none (black adds nothing) on one-way */
-  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6 * WD.lines.length), 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  WD.dots = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffe2a8, vertexColors: true, size: 2.4, transparent: true, opacity: 0.7, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
+  var g = new THREE.BufferGeometry(), np = 2 * WD_TAIL * WD.lines.length, col = new Float32Array(3 * np);
+  WD.ways.forEach(function (w, j) {   /* each signal is a short pulse, not one dot: a bright head with a tail that fades behind it, so the eye sees it travelling */
+    var back = w === 'both' ? 1 : w === 'main' ? 0.35 : 0;
+    for (var d = 0; d < 2; d++) for (var i = 0; i < WD_TAIL; i++) { var f = (1 - i / WD_TAIL) * (1 - i / WD_TAIL) * (d ? back : 1), o = 3 * (2 * WD_TAIL * j + WD_TAIL * d + i); col[o] = f; col[o + 1] = f; col[o + 2] = f; }
+  });
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * np), 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  WD.dots = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffe2a8, vertexColors: true, size: 2.6, transparent: true, opacity: 0.75, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
   WD.dots.renderOrder = 17; WD.dots.visible = false; world.add(WD.dots); wordsPulse();
 }
+var WD_TAIL = 7, WD_GAP = 0.022;                          /* points in one pulse, and how far apart they sit along the tract */
 function wordsPulse() {
   var now = performance.now() / 2600, a = WD.dots.geometry.attributes.position, o = 0;
   WD.lines.forEach(function (L, j) {
     var n = L.length / 3, f = (now * WD.speeds[j]) % 1;   /* each tract at its own relative speed (TractWords.speed) */
-    [f, 1 - f].forEach(function (q) { var x = q * (n - 1), i = Math.min(n - 2, Math.floor(x)), t = x - i; for (var k = 0; k < 3; k++) a.array[o++] = L[3 * i + k] + t * (L[3 * i + 3 + k] - L[3 * i + k]); });
+    [f, 1 - f].forEach(function (q, d) {
+      for (var i = 0; i < WD_TAIL; i++) {                 /* the head, then its tail laid back along the tract it came down */
+        var p = q + (d ? i : -i) * WD_GAP, x = Math.max(0, Math.min(1, p)) * (n - 1), k0 = Math.min(n - 2, Math.floor(x)), t = x - k0;
+        for (var k = 0; k < 3; k++) a.array[o++] = L[3 * k0 + k] + t * (L[3 * k0 + 3 + k] - L[3 * k0 + k]);
+      }
+    });
   });
   a.needsUpdate = true;
 }
@@ -16693,6 +16854,8 @@ function frame() {
   if (S.mode === 'dia') { if (need) { need = false; hashSoon(); } requestAnimationFrame(frame); return; }   /* a drawing covers the 3D view: nothing of it is drawn, which saves a phone's battery */
   if (S.spin && D) { cam.theta += 0.0022; need = true; }
   if (S.mode === 'words' && WD.dots && WD.dots.visible) { wordsPulse(); need = true; }
+  if (S.mode === 'net' && NET.dots && NET.dots.visible) { netPulse(); need = true; }
+  if (S.mode === 'act' && ACT.dots && ACT.dots.visible && ACT.on) { actPulse(); need = true; }
   if (S.mode === 'act' && ACT.on) actTick();
   if (need) {
     need = false; place(); camera.updateMatrixWorld(); tubeDepth(); renderer.render(scene, camera);
