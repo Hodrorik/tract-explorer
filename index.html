@@ -4068,7 +4068,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
 
   /* A compressed file can unpack to far more than a browser tab holds (a 2 MB file of zeros unpacks to 2 GB). The size the file
      says it unpacks to is checked first (the gzip trailer, which wraps at 4 GB), then the unpacking stops as soon as it passes the limit. */
-  var UNPACK_LIMIT = 1.5e9;
+  var UNPACK_LIMIT = typeof process !== 'undefined' && process.versions && process.versions.node && typeof window === 'undefined' ? 8e9 : 1.5e9;   /* the command line is not a browser tab */
   function tooBig(bytes) { return new Error('This file unpacks to ' + (bytes / 1e9 > 4 ? 'more than 4' : (bytes / 1e9).toFixed(1)) + ' GB, more than a browser tab can hold (' + (UNPACK_LIMIT / 1e9) + ' GB). Use a smaller file, or keep only the required diffusion volumes.'); }
   async function gunzip(u8, limit) {
     if (!(u8.length > 2 && u8[0] === 0x1f && u8[1] === 0x8b)) return u8;
@@ -4283,7 +4283,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
       s = A[j * n + j]; for (k = 0; k < j; k++) s -= A[j * n + k] * A[j * n + k];
       if (!(s > 1e-300)) return false;
       var d = Math.sqrt(s); A[j * n + j] = d;
-      for (i = j + 1; i < n; i++) { s = A[i * n + j]; for (k = 0; k < j; k++) s -= A[i * n + k] * A[j * n + k]; A[i * n + j] = s / d; }
+      /* four rows side by side: each sum is worked out in the same order as on its own, so the answer is the same to the last bit; about twice as quick */
+      for (i = j + 1; i + 3 < n; i += 4) {
+        var r0 = i * n, r1 = r0 + n, r2 = r1 + n, r3 = r2 + n, rj = j * n, s0 = A[r0 + j], s1 = A[r1 + j], s2 = A[r2 + j], s3 = A[r3 + j];
+        for (k = 0; k < j; k++) { var g = A[rj + k]; s0 -= A[r0 + k] * g; s1 -= A[r1 + k] * g; s2 -= A[r2 + k] * g; s3 -= A[r3 + k] * g; }
+        A[r0 + j] = s0 / d; A[r1 + j] = s1 / d; A[r2 + j] = s2 / d; A[r3 + j] = s3 / d;
+      }
+      for (; i < n; i++) { s = A[i * n + j]; for (k = 0; k < j; k++) s -= A[i * n + k] * A[j * n + k]; A[i * n + j] = s / d; }
     }
     for (i = 0; i < n; i++) { s = r[i]; for (k = 0; k < i; k++) s -= A[i * n + k] * r[k]; r[i] = s / A[i * n + i]; }
     for (i = n - 1; i >= 0; i--) { s = r[i]; for (k = i + 1; k < n; k++) s -= A[k * n + i] * r[k]; r[i] = s / A[i * n + i]; }
@@ -4432,10 +4438,17 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
        apart (177 and 273 ml on two TractoInferno scans; job lead-recognition). Only when the mask above is too small for an adult brain
        (under 800 ml, the scan check's own limit) while a fifth or more of the grid is exactly 0 and the rest is the size of one brain
        (800 to 2,400 ml; its largest piece at least 95% of it), that rest is the mask. Every other scan keeps the mask above. */
-    var mm3 = voxel[0] * voxel[1] * voxel[2] / 1000, stripped = false;
-    if (countOnes(mask) * mm3 < 800) {
-      var nonzero = new Uint8Array(nvox), nzc = 0; for (v = 0; v < nvox; v++) if (s0[v] !== 0) { nonzero[v] = 1; nzc++; }
-      if (nzc <= 0.8 * nvox && nzc * mm3 >= 800 && nzc * mm3 <= 2400) { var piece = largestComponent(nonzero, nx, ny, nz); if (countOnes(piece) >= 0.95 * nzc) { mask = piece; stripped = true; } }
+    var mm3 = voxel[0] * voxel[1] * voxel[2] / 1000, stripped = false, nonzero = new Uint8Array(nvox), nzc = 0; for (v = 0; v < nvox; v++) if (s0[v] !== 0) { nonzero[v] = 1; nzc++; }
+    if (nzc <= 0.8 * nvox && nzc * mm3 >= 800 && nzc * mm3 <= 2400 && (countOnes(mask) * mm3 < 800 || (dwiMean && holed()))) { var piece = largestComponent(nonzero, nx, ny, nz); if (countOnes(piece) >= 0.95 * nzc) { mask = piece; stripped = true; } }
+    /* The same failure can leave a mask above 800 ml that still lacks much of the white matter (879 ml of 1,575 on TractoInferno sub-1050,
+       22 Dec 2026: the atlas could not be lined up). Its sign: more than 3% of the voxels at least 10 mm inside the outline are missing, and
+       they are as bright in the weighted image as the rest (at least 0.6 times its median). In a head that still has its skull, what the
+       mask leaves out is skull, fluid and scalp, dark in that image. Working masks of stripped scans lack 0.4 to 0.9%. */
+    function holed() {
+      var deep = nonzero, lacks = [], has = [], q; for (q = 0; q < Math.max(1, Math.round(10 / ((voxel[0] + voxel[1] + voxel[2]) / 3))); q++) deep = erode(deep, nx, ny, nz);
+      for (q = 0; q < nvox; q++) if (deep[q]) (mask[q] ? has : lacks).push(dwiMean[q]);
+      function mid(a) { return Float32Array.from(a).sort()[a.length >> 1]; }
+      return has.length > 0 && lacks.length > 0.03 * (has.length + lacks.length) && mid(lacks) >= 0.6 * mid(has);
     }
     return { mask: mask, threshold: threshold, stripped: stripped };
   }
@@ -4744,6 +4757,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
     return out;
   }
 
+  /* A matrix (rows x K) times a vector, four rows side by side: each row's sum is added up in the usual order, so it is the same to the last bit,
+     about three times quicker. sideBySide lays the matrix out for it; out needs room for 3 more than rows; only the first m columns count. */
+  function sideBySide(B, rows, K) { var o = new Float64Array(4 * K * Math.ceil(rows / 4)); for (var d = 0; d < rows; d++) for (var e = 0; e < K; e++) o[4 * (K * (d >> 2) + e) + (d & 3)] = B[d * K + e]; return o; }
+  function sums4(B4, rows, K, m, c, b, out) {
+    for (var d = 0; d < rows; d += 4) {
+      var p0 = 0, p1 = 0, p2 = 0, p3 = 0, q = d * K; for (var e = 0; e < m; e++, q += 4) { var g = c[b + e]; p0 += B4[q] * g; p1 += B4[q + 1] * g; p2 += B4[q + 2] * g; p3 += B4[q + 3] * g; }
+      out[d] = p0; out[d + 1] = p1; out[d + 2] = p2; out[d + 3] = p3;
+    }
+  }
+
   var CSD_TAU = 0.1, CSD_LAMBDA = 1, CSD_FA = 0.7, CSD_MIN_VOXELS = 100, CSD_ITERATIONS = 50;   /* DIPY's defaults; at least 100 voxels for the response */
 
   /* Where the response voxels are looked for, as DIPY: a cube 21 voxels wide (here at the centre of the brain mask, DIPY's at the centre of
@@ -4797,7 +4820,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
   /* Works out CSD for a model made by fitJob from the same scan. Returns a job: call job.step(ms) until it returns 1; model.csd is then set.
      model.csd holds, per voxel, up to 3 peaks (sphere index and FOD amplitude, like model.gqi) and the whole FOD as spherical harmonic
      coefficients (sh, K per brain voxel, row shRow[voxel]), so that it can be sampled later. options.msmt: true for multi-tissue CSD on a scan
-     with two or more shells (otherwise one shell is used). */
+     with two or more shells (otherwise one shell is used).
+     Each voxel is fitted on its own, so the voxels can be shared out over several jobs side by side (one shell only): job.share(i, n) gives the
+     inputs of csdJob for the i-th of n runs of brain voxels, as a small scan holding only those (with options.known, the response function
+     found here); job.take(i, n, its model, its job) puts that job's answers in place; once all are in, job.step() finishes as if it had
+     fitted every voxel itself. The answer is the same to the last bit.
+     options.plain, for checks only: every sum one term after another, as first written; slower, the same answer (test_csdshare.js). */
   function csdJob(vol, grad, model, options) {
     var o = Object.assign({ maxPeaks: FIT_DEFAULTS.maxPeaks, peakRel: FIT_DEFAULTS.peakRel, peakSep: FIT_DEFAULTS.peakSep }, options || {});
     var nx = vol.dims[0], ny = vol.dims[1], nz = vol.dims[2], nt = vol.dims[3], nvox = nx * ny * nz, data = vol.data, slope = vol.slope, inter = vol.inter, gn = gainOf(model, nvox), notes = [], t0 = now(), i, j, k, t, v;
@@ -4820,8 +4848,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
     var K = (lmax + 1) * (lmax + 2) / 2, sp = sphere(), nd = sp.n;
 
     /* response function: one straight bundle, as DIPY's auto_response_ssst (wmResponseVoxels), a prolate tensor fitted on this shell */
-    var cube = responseCube(model), cen = cube.cen, lo3 = cube.lo, hi3 = cube.hi, wmSel = wmResponseVoxels(model, cube, notes), sel = wmSel.sel, faAbove = wmSel.faAbove;
-    var nsel = sel.length, pr = prolateResponse(vol, grad, sel, b0, dw, shellB, false, gn), l1 = pr.l1, l2 = pr.l2, S0r = pr.S0;
+    var known = o.known || response(), cen = known.cen, lo3 = known.lo, hi3 = known.hi, faAbove = known.faAbove, nsel = known.voxels, l1 = known.l1, l2 = known.l2, S0r = known.S0;
+    function response() { var cube = responseCube(model), wm = wmResponseVoxels(model, cube, notes), pr = prolateResponse(vol, grad, wm.sel, b0, dw, shellB, false, gn); return { cen: cube.cen, lo: cube.lo, hi: cube.hi, faAbove: wm.faAbove, voxels: wm.sel.length, l1: pr.l1, l2: pr.l2, S0: pr.S0, dhs: null }; }
 
     /* the response in spherical harmonics (least squares on this scan's directions), then its rotational harmonics */
     var Bdw = new Float64Array(ndw * K), Sr = new Float64Array(ndw), BtB = new Float64Array(K * K), r = new Float64Array(K), c, q;
@@ -4832,8 +4860,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
     for (c = 0; c < K; c++) for (q = 0; q < K; q++) rsh[c] += BtBi[c * K + q] * r[q];
     for (j = 0, k = 0; k <= lmax; k += 2) for (var m = -k; m <= k; m++, j++) { lOf[j] = k; if (m === 0) rrh[k / 2] = rsh[j] / Math.sqrt((2 * k + 1) / (4 * Math.PI)); }
     /* o.response 'dhollander': the single-fibre white-matter response of this shell from Dhollander's method (dhollander.js) instead */
-    var dhs = null;
-    if (o.response === 'dhollander') { try { dhs = dhollander(vol, grad, model, gn); } catch (err) { if (!err.what) throw err; notes.push('The single-fibre response could not be estimated by the standard method (' + err.what + '). So it comes from the voxels with the highest FA.'); } }
+    var dhs = known.dhs;
+    if (o.response === 'dhollander' && !o.known) { try { dhs = dhollander(vol, grad, model, gn); } catch (err) { if (!err.what) throw err; notes.push('The single-fibre response could not be estimated by the standard method (' + err.what + '). So it comes from the voxels with the highest FA.'); } }
     if (dhs) for (k = 0; k <= lmax; k += 2) rrh[k / 2] = (dhs.wm[best + 1][k / 2] || 0) / Math.sqrt((2 * k + 1) / (4 * Math.PI));
     for (c = 0; c < K; c++) R[c] = rrh[lOf[c] / 2];
 
@@ -4849,14 +4877,26 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
     var Kp = K * (K + 1) / 2, OT = new Float64Array(nd * Kp), Pp = new Float64Array(Kp), Ap = new Float64Array(Kp), Q = new Float64Array(Kp);
     for (i = 0; i < nd; i++) for (c = 0, k = i * Kp; c < K; c++) for (q = 0; q <= c; q++, k++) { OT[k] = Breg[i * K + c] * Breg[i * K + q]; Ap[k - i * Kp] += OT[k]; }
     for (c = 0, k = 0; c < K; c++) for (q = 0; q <= c; q++, k++) Pp[k] = Pm[c * K + q];
-    function addRow(row) { for (var e = 0, b = row * Kp; e < Kp; e++) Q[e] += OT[b + e]; }
-    function subRow(row) { for (var e = 0, b = row * Kp; e < Kp; e++) Q[e] -= OT[b + e]; }
+    /* rows to add to Q or take from it, noted by addRow and subRow and worked in by flush, eight at a time: every number of Q gets them in the
+       order they were noted, as one at a time would give, so it is the same to the last bit */
+    var due = new Int32Array(nd), sign = new Float64Array(nd), nDue = 0;
+    function addRow(row) { due[nDue] = row * Kp; sign[nDue++] = 1; if (o.plain) flush(); }
+    function subRow(row) { due[nDue] = row * Kp; sign[nDue++] = -1; if (o.plain) flush(); }
+    function flush() {
+      var i = 0, e;
+      for (; i + 7 < nDue; i += 8) {
+        var a0 = due[i], a1 = due[i + 1], a2 = due[i + 2], a3 = due[i + 3], a4 = due[i + 4], a5 = due[i + 5], a6 = due[i + 6], a7 = due[i + 7], g0 = sign[i], g1 = sign[i + 1], g2 = sign[i + 2], g3 = sign[i + 3], g4 = sign[i + 4], g5 = sign[i + 5], g6 = sign[i + 6], g7 = sign[i + 7];
+        for (e = 0; e < Kp; e++) Q[e] = Q[e] + g0 * OT[a0 + e] + g1 * OT[a1 + e] + g2 * OT[a2 + e] + g3 * OT[a3 + e] + g4 * OT[a4 + e] + g5 * OT[a5 + e] + g6 * OT[a6 + e] + g7 * OT[a7 + e];
+      }
+      for (; i < nDue; i++) { var b = due[i], g = sign[i]; for (e = 0; e < Kp; e++) Q[e] += g * OT[b + e]; }
+      nDue = 0;
+    }
 
     var list = []; for (v = 0; v < nvox; v++) if (model.mask[v]) list.push(v);
     var P3 = Math.max(1, Math.min(5, o.maxPeaks | 0)), dir = new Int16Array(P3 * nvox).fill(-1), amp = new Float32Array(P3 * nvox), sh = new Float32Array(K * list.length), shRow = new Int32Array(nvox).fill(-1);
     var sig = new Float64Array(ndw), z = new Float64Array(K), fod = new Float64Array(nd), small = new Uint8Array(nd), cand = new Int16Array(nd), cosSep = Math.cos(o.peakSep * Math.PI / 180);
     var pos = 0, iterSum = 0, notConverged = 0;
-    function evalFod(n) { for (var d = 0; d < nd; d++) { var s3 = 0, b = d * K; for (var e = 0; e < n; e++) s3 += Breg[b + e] * f[e]; fod[d] = s3; } }
+    var Breg4 = sideBySide(Breg, nd, K), fod4 = new Float64Array(nd + 3); function evalFod(n) { if (o.plain) { for (var d0 = 0; d0 < nd; d0++) { var s3 = 0; for (var e0 = 0; e0 < n; e0++) s3 += Breg[d0 * K + e0] * f[e0]; fod[d0] = s3; } return; } sums4(Breg4, nd, K, n, f, 0, fod4); for (var d = 0; d < nd; d++) fod[d] = fod4[d]; }
     function solve() { for (var c2 = 0, e = 0; c2 < K; c2++) for (var q2 = 0; q2 <= c2; q2++, e++) W[c2 * K + q2] = Q[e]; f.set(z); return cholSolve(W, f, K); }
 
     /* DIPY's csdeconv for one voxel: a first answer without the constraint, then add the directions where the FOD dips below 10% of its
@@ -4876,9 +4916,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
       if (ns) {
         if (2 * ns <= nd) { for (d = 0; d < nd; d++) if (small[d]) addRow(d); }
         else { for (c = 0; c < Kp; c++) Q[c] += Ap[c]; for (d = 0; d < nd; d++) if (!small[d]) subRow(d); }
+        flush();
         for (it = 1; it <= CSD_ITERATIONS; it++) {
           solve(); evalFod(K);
           var changed = 0; for (d = 0; d < nd; d++) { var now2 = fod[d] < thr ? 1 : 0; if (now2 !== small[d]) { changed++; small[d] = now2; if (now2) addRow(d); else subRow(d); } }
+          flush();
           if (!changed) break;
         }
         if (it > CSD_ITERATIONS) { if (row >= 0) notConverged++; it = CSD_ITERATIONS; }
@@ -4891,12 +4933,27 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
       return kept;
     }
 
+    function cutAt(i, n) { return Math.floor(i * list.length / n); }
     var job = {
-      total: list.length, done: 0, csd: null,
+      total: list.length, done: 0, csd: null, iterations: 0, notConverged: 0,
+      /* the same fit for another signal; ready before any step, so a model that came from another thread (which cannot carry a function) can have it again */
+      refit: function (full, dirOut, ampOut, base, fodOut) { for (var a2 = 0; a2 < ndw; a2++) sig[a2] = full[dw[a2]]; var n2 = csdSig(-1, dirOut, ampOut, base || 0); if (fodOut) fodOut.set(fod); return n2; },
+      share: function (i, n) {
+        var from = cutAt(i, n), m = cutAt(i + 1, n) - from, d = new data.constructor(m * nt), core = new Uint8Array(m), fa = new Float32Array(m), F = model.bias && model.bias.field, fld = F ? new F.constructor(m) : null, q, tt;
+        for (q = 0; q < m; q++) { var w = list[from + q]; core[q] = model.core[w]; fa[q] = model.fa[w]; if (F) fld[q] = F[w]; }
+        for (tt = 0; tt < nt; tt++) for (q = 0; q < m; q++) d[tt * m + q] = data[tt * nvox + list[from + q]];
+        return [{ dims: [m, 1, 1, nt], voxel: vol.voxel, affine: vol.affine, det: vol.det, data: d, slope: slope, inter: inter }, grad, { dims: [m, 1, 1], mask: new Uint8Array(m).fill(1), core: core, fa: fa, flipX: model.flipX, bias: F ? { field: fld } : null },
+          Object.assign({}, options, { msmt: false, known: Object.assign({}, known, { dhs: dhs }) })];
+      },
+      take: function (i, n, part, its) {
+        var from = cutAt(i, n), m = cutAt(i + 1, n) - from, C = part.csd; sh.set(C.sh, from * K);
+        for (var q = 0; q < m; q++) { var w = list[from + q]; shRow[w] = from + q; for (var e = 0; e < P3; e++) { dir[P3 * w + e] = C.dir[P3 * q + e]; amp[P3 * w + e] = C.amp[P3 * q + e]; } }
+        iterSum += its.iterations; notConverged += its.notConverged; job.done += m; if (job.done >= list.length) pos = list.length;
+      },
       step: function (ms) {
         var until = now() + (ms || 1e12);
         while (pos < list.length) { shRow[list[pos]] = pos; csdOne(list[pos], pos); pos++; if ((pos & 63) === 0 && now() > until) break; }
-        job.done = pos;
+        job.done = pos; job.iterations = iterSum; job.notConverged = notConverged;
         if (pos >= list.length && !job.csd) {
           var lv = fodLevels(model, list, amp, P3), level = lv.level, c1n = lv.c1, c2n = lv.c2, c3n = lv.c3;
           job.csd = model.csd = { peaks: P3, dir: dir, amp: amp, sphere: Float32Array.from(sp.dirs), otsu: level, lmax: lmax, basis: 'descoteaux07 (legacy), as DIPY', sh: sh, shRow: shRow,
@@ -4904,7 +4961,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
             peakRel: o.peakRel, peakSep: o.peakSep, voxelsAbove: c1n, voxelsTwo: c2n, voxelsThree: c3n, meanIterations: list.length ? iterSum / list.length : 0, notConverged: notConverged, notes: notes, seconds: (now() - t0) / 1000 };
           /* the same fit for another signal (the direction-uncertainty bootstrap, bootstrap.js): full holds one value per volume of the scan;
              the peaks go into dirOut and ampOut from base, and the FOD on the sphere into fodOut if given. Not saved with the model. */
-          Object.defineProperty(job.csd, 'refit', { enumerable: false, value: function (full, dirOut, ampOut, base, fodOut) { for (var a2 = 0; a2 < ndw; a2++) sig[a2] = full[dw[a2]]; var n2 = csdSig(-1, dirOut, ampOut, base || 0); if (fodOut) fodOut.set(fod); return n2; } });
+          Object.defineProperty(job.csd, 'refit', { enumerable: false, value: job.refit });
         }
         return list.length ? pos / list.length : 1;
       }
@@ -5198,20 +5255,25 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
     follow: 'auto',         /* 'tensor' = one direction per voxel, 'gqi' or 'csd' = up to three (crossing fibres; CSD needs csdJob first), 'auto' = tensor */
     tracking: 'det',        /* 'det' = follow the fibre direction closest to the heading; 'prob' = draw each step at random from the FOD (CSD only; no Runge-Kutta) */
     method: 'euler',        /* 'euler' or 'rk4' */
-    faThreshold: 0.2,       /* tensor, and CSD too: stop where FA falls to this or below. With CSD it marks where white matter ends, as in DIPY's
-                               stopping-criterion example (CSD directions, FA 0.2): on b = 1000 scans the FOD alone reaches most of the grey matter */
+    faThreshold: 0.2,       /* tensor and GQI: stop where FA falls to this or below (CSD starts from csdFa; a faThreshold that is given is used by every model) */
+    csdFa: 0.1,             /* CSD's own starting FA threshold. 0.2, DIPY's example, cut lines short of the cortex: on b = 1000 scans the FOD alone
+                               reaches grey matter, so some FA stop stays, but 0.2 covered 43% of the true bundles on the ISMRM 2015 scan where MRtrix3
+                               covered 64%. With 0.1 and fodThreshold 0.3: 63%, F1 52 to 56 (docs/validation/level.md). With 0 it got worse on real scans */
     qaThreshold: 0.4,       /* GQI: stop where QA falls to this many times the scan's own white-matter level (Otsu); DSI Studio's default is 0.6 */
     drawnStop: true,        /* probabilistic CSD: never draw a direction whose FOD amplitude is under drawnCut x the stop level, and stop when none is left
                                (as MRtrix's iFOD checks the direction followed); DIPY only checks the voxel, so 9.2% of its steps followed amplitudes under 0.1 */
     drawnCut: 1,            /* the same stop level as the voxel rule */
+    fullSphere: false,      /* probabilistic CSD, for checks only: work out the whole FOD at every step (the slow reference; test_fastdraw.js). The streamlines are the same */
+    drawMemory: 96e6,       /* probabilistic CSD: at most this many bytes of FOD values kept from step to step (speed only; the streamlines do not depend on it) */
     gqiFa: true,            /* GQI: also stop where FA falls below faThreshold, as CSD does. Raw QA follows brightness, so QA alone let
                                51% of pure fluid through on UCLA and 99% of cortex on AOMIC; with FA 0.2 and QA 0.4: 8.5% and 7.3% of fluid, 92% and 98% of white matter */
     crossGap: 0,            /* GQI or CSD without a T1: mm a streamline may run where FA is at or below faThreshold (but above crossFa, with the
                                model's own stop passed), if FA rises above faThreshold again within that distance; if not, it is cut back to where FA
                                fell. At crossings FA drops (two directions average out), so the FA rule stopped lines there (Fiber Cup). 0 = off */
     crossFa: 0.1,           /* the lowest FA allowed inside such a stretch */
-    fodThreshold: 0.6,      /* CSD: stop where the FOD amplitude falls to this many times the scan's own white-matter level (Otsu), the rule GQI uses.
-                               Not MRtrix's fixed 0.1: on b = 1000 scans the noise lobes in fluid are higher than that, and the scale changes with the order */
+    fodThreshold: 0.3,      /* CSD: stop where the FOD amplitude falls to this many times the scan's own white-matter level (Otsu), the rule GQI uses.
+                               Not MRtrix's fixed 0.1: the scale of the FOD differs between scans and with the order. It was 0.6 until 22 Dec 2026, too
+                               strict (see csdFa); 0.15 let too much through on three real scans (docs/validation/level.md) */
     maxAngle: 0,            /* sharpest turn per step, degrees. 0 = 60 when following the strongest direction (as DIPY's EuDX and MRtrix's SD_STREAM),
                                45 for probabilistic tracking. On the ISMRM 2015 scan 60 rather than 45 gave 2 to 3 points more right streamlines
                                with every model; probabilistic tracking did a little worse with 60 (README, "Accuracy on a scan with a known answer") */
@@ -5271,8 +5333,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
     return { count: count, points: points, offsets: offsets, lengths: lengths, stats: st, settings: Object.assign({}, first.settings, { count: Math.round(o.count), seed: o.seed, maxSeeds: o.maxSeeds > 0 ? o.maxSeeds : Math.round(o.count) * 200 }), voxel: first.voxel, dims: first.dims, affine: first.affine };
   }
 
+  function faStart(follow) { return String(follow).toLowerCase() === 'csd' ? TRACK_DEFAULTS.csdFa : TRACK_DEFAULTS.faThreshold; }   /* the FA threshold a model starts from */
+  function trackSettings(options) { var o = Object.assign({}, TRACK_DEFAULTS, options || {}); if (!options || options.faThreshold === undefined) o.faThreshold = faStart(o.follow); return o; }
   function trackJob(model, options) {
-    var o = Object.assign({}, TRACK_DEFAULTS, options || {}), nx = model.dims[0], ny = model.dims[1], nz = model.dims[2], nxy = nx * ny, nvox = nxy * nz;
+    var o = trackSettings(options), nx = model.dims[0], ny = model.dims[1], nz = model.dims[2], nxy = nx * ny, nvox = nxy * nz;
     var vs = model.voxel, step = o.stepSize > 0 ? o.stepSize : 0.5 * Math.min(vs[0], vs[1], vs[2]), prob = String(o.tracking).toLowerCase() === 'prob', turn = o.maxAngle > 0 ? o.maxAngle : prob ? 45 : 60, cosMax = Math.cos(Math.min(90, Math.max(1, turn)) * Math.PI / 180);
     var core = model.core, fx = o.flip[0], fy = o.flip[1], fz = o.flip[2], ax = o.axes || [0, 1, 2], a0 = ax[0], a1 = ax[1], a2 = ax[2], v, k, j;
     var follow = String(o.follow).toLowerCase(), useGqi = follow === 'gqi', useCsd = follow === 'csd', pk = useGqi ? model.gqi : useCsd ? model.csd : null;
@@ -5356,7 +5420,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
     var PR = null, drawnCut = prob && useCsd && o.drawnStop, drawnStops = 0, DRAWN_CUT = o.drawnCut;
     if (prob) { var cs = pk, Kc = (cs.lmax + 1) * (cs.lmax + 2) / 2, sp = sphere(), Bs = new Float64Array(sp.n * Kc); for (k = 0; k < sp.n; k++) shBasis(cs.lmax, sp.dirs[3 * k], sp.dirs[3 * k + 1], sp.dirs[3 * k + 2], Bs, k * Kc);
       PR = { K: Kc, B: Bs, n: sp.n, d: sp.dirs, sh: cs.sh, row: cs.shRow, co: new Float64Array(Kc), pmf: new Float64Array(sp.n) }; }
-    function sample(px, py, pz, dx, dy, dz) {
+    /* The draw as written above, every direction worked out: the reference the quick draw below must equal (option fullSphere). */
+    function sampleAll(px, py, pz, dx, dy, dz) {
       var x0 = Math.floor(px), y0 = Math.floor(py), z0 = Math.floor(pz), tx = px - x0, ty = py - y0, tz = pz - z0, tw = 0, K = PR.K, co = PR.co, sh = PR.sh, c, e, d;
       for (e = 0; e < K; e++) co[e] = 0;
       for (c = 0; c < 8; c++) {
@@ -5376,6 +5441,86 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
       var r = rand() * total; for (d = 0; d < n - 1 && pmf[d] <= r; d++);
       var ox = D[3 * d + a0] * fx, oy = D[3 * d + a1] * fy, oz = D[3 * d + a2] * fz, sg = ox * dx + oy * dy + oz * dz < 0 ? -1 : 1;
       out[0] = sg * ox; out[1] = sg * oy; out[2] = sg * oz; return true;
+    }
+    var draws = { quick: 0, close: 0, noRoom: 0, sphere: 0 };   /* how the steps were worked out, for the checks: from the kept values, again because a decision was close, without kept values, and with the largest value over the whole sphere */
+    var sample = !prob ? null : o.fullSphere ? sampleAll : quickDraw(Math.max(1, o.drawMemory));
+    /* The same draw, quicker. Only directions within the turn limit can be drawn, so only those are worked out, from FOD values kept per voxel
+       (filled in when a streamline first comes near) instead of from the coefficients. Interpolating those values adds the same numbers in
+       another order, so it is off by rounding: err is a bound on that. Every decision (is a direction above the cut, which one does the
+       random number fall on) is taken only when it holds by more than the bound; any closer, the step is worked out again as sampleAll does,
+       with the same random number. So the direction drawn is always sampleAll's, and as it is one of the sphere's, so is every point.
+       The FOD's largest value over the whole sphere matters only if 10% of it can exceed the stop level: it is at most the
+       interpolated largest values of the voxels, and is worked out only when that does not settle it. */
+    function quickDraw(memory) {
+      var K = PR.K, n = PR.n, B = PR.B, D = PR.d, sh = PR.sh, row = PR.row, pmf = PR.pmf, co = PR.co, nRows = sh.length / K, floor = drawnCut ? DRAWN_CUT * thr : 0, i;
+      var X = new Float64Array(n), Y = new Float64Array(n), Z = new Float64Array(n), bMax = 0;
+      for (i = 0; i < n; i++) { X[i] = D[3 * i + a0] * fx; Y[i] = D[3 * i + a1] * fy; Z[i] = D[3 * i + a2] * fz; }
+      for (i = 0; i < n * K; i++) bMax = Math.max(bMax, Math.abs(B[i]));
+      /* slot 0 is a row of zeros, for corners outside the brain; T holds n values per slot, top the largest value of a voxel and off its error bound */
+      var most = Math.max(1, Math.min(nRows + 1, Math.floor(memory / (4 * n)))), size = Math.min(most, 2048), used = 1, T = new Float32Array(size * n), slot = new Int32Array(nRows), top = new Float64Array(nRows), off = new Float64Array(nRows), known = new Uint8Array(nRows);
+      var W = new Float64Array(8), S = new Int32Array(8), rows = new Int32Array(8), cone = new Array(n), coneN = new Int32Array(n), last = -1, own = new Int16Array(n), pick = new Int16Array(n), cum = new Float64Array(n);
+      var all = new Float64Array(n + 3), B4 = sideBySide(B, n, K); function sphereSums(c, b) { sums4(B4, n, K, K, c, b, all); }   /* the FOD of the coefficients c[b..] in every direction, each sum as sampleAll's */
+      function look(r) {                                    /* voxel row r's FOD on the sphere: kept if there is room, its largest value and error bound always */
+        var b = r * K, m = 0, a = 0, sum = 0, e, d, s, keepIt = used < most, at = 0;
+        if (keepIt) { if (used === size) { size = Math.min(most, 2 * size); var bigger = new Float32Array(size * n); bigger.set(T); T = bigger; } at = used * n; }
+        for (e = 0; e < K; e++) sum += Math.abs(sh[b + e]);
+        sphereSums(sh, b); for (d = 0; d < n; d++) { s = all[d]; if (s > m) m = s; if (s > a) a = s; else if (-s > a) a = -s; if (keepIt) T[at + d] = s; }
+        top[r] = m; off[r] = 1.3e-7 * a + 1e-12 * bMax * sum + 1e-30;   /* single precision rounds by at most 6e-8 of the value; sums of up to 45 x 8 products in double by far less than 1e-12 of their terms */
+        known[r] = 1; if (keepIt) slot[r] = used++;
+      }
+      function within(dx, dy, dz, to) { var m = 0; for (var d = 0; d < n; d++) if (!(Math.abs(X[d] * dx + Y[d] * dy + Z[d] * dz) < cosMax)) to[m++] = d; return m; }
+      function go(d, dx, dy, dz) { var sg = X[d] * dx + Y[d] * dy + Z[d] * dz < 0 ? -1 : 1; last = d; out[0] = sg * X[d]; out[1] = sg * Y[d]; out[2] = sg * Z[d]; return true; }
+      /* sampleAll's own sums, for the directions within the turn limit; the others only if the largest value could matter (bound: at least that value). u < 0: no random number drawn yet */
+      function exact(m, near, L, bound, u, dx, dy, dz) {
+        var c, e, d, i, s, b, w, r, max = 0, total = 0;
+        for (e = 0; e < K; e++) co[e] = 0;
+        for (c = 0; c < m; c++) for (e = 0, w = W[c], r = rows[c] * K; e < K; e++) co[e] += w * sh[r + e];
+        for (i = 0; i < L; i++) { d = near[i]; for (e = 0, s = 0, b = d * K; e < K; e++) s += B[b + e] * co[e]; pmf[i] = s; if (s > max) max = s; }
+        if (!(0.1 * bound * (1 + 1e-12) <= floor)) { sphereSums(co, 0); for (d = 0; d < n; d++) if (all[d] > max) max = all[d]; }
+        var cut = Math.max(0.1 * max, floor);
+        for (i = 0; i < L; i++) { if (pmf[i] < cut) pmf[i] = 0; total += pmf[i]; pmf[i] = total; }
+        if (!(total > 0)) { if (drawnCut) drawnStops++; return false; }
+        r = (u < 0 ? rand() : u) * total; for (i = 0; i < L - 1 && pmf[i] <= r; i++);
+        return go(near[i], dx, dy, dz);
+      }
+      return function (px, py, pz, dx, dy, dz) {
+        var x0 = Math.floor(px), y0 = Math.floor(py), z0 = Math.floor(pz), tx = px - x0, ty = py - y0, tz = pz - z0, tw = 0, m = 0, c, d, i, r, kept = true, err = 0, bound = 0;
+        for (c = 0; c < 8; c++) {
+          var ix = x0 + (c & 1), iy = y0 + ((c >> 1) & 1), iz = z0 + (c >> 2);
+          if (ix < 0 || iy < 0 || iz < 0 || ix >= nx || iy >= ny || iz >= nz) continue;
+          var w = ((c & 1) ? tx : 1 - tx) * (((c >> 1) & 1) ? ty : 1 - ty) * ((c >> 2) ? tz : 1 - tz), v = ix + nx * iy + nxy * iz;
+          if (w <= 0) continue;
+          if (an[P * v] > thr) tw += w;
+          if ((r = row[v]) >= 0) { W[m] = w; rows[m++] = r; }
+        }
+        if (tw < 0.5) return false;
+        for (c = 0; c < m; c++) { r = rows[c]; if (!known[r]) look(r); if (!slot[r]) kept = false; S[c] = slot[r] * n; bound += W[c] * top[r]; err += W[c] * off[r]; }
+        bound += err;
+        /* the directions within the turn limit: the same for every step that follows direction 'last', either way along it */
+        var near, L;
+        if (last >= 0 && ((dx === X[last] && dy === Y[last] && dz === Z[last]) || (dx === -X[last] && dy === -Y[last] && dz === -Z[last]))) { near = cone[last]; if (!near) { L = within(dx, dy, dz, own); near = cone[last] = own.slice(0, L); } L = near.length; }
+        else { near = own; L = within(dx, dy, dz, own); }
+        if (!kept) { draws.noRoom++; return exact(m, near, L, bound, -1, dx, dy, dz); }
+        for (c = m; c < 8; c++) { W[c] = 0; S[c] = 0; }
+        var w0 = W[0], w1 = W[1], w2 = W[2], w3 = W[3], w4 = W[4], w5 = W[5], w6 = W[6], w7 = W[7], s0 = S[0], s1 = S[1], s2 = S[2], s3 = S[3], s4 = S[4], s5 = S[5], s6 = S[6], s7 = S[7], t = T, lo = floor, hi = floor, max, s, h = 0, total = 0;
+        if (!(0.1 * bound * (1 + 1e-12) <= floor)) {        /* the largest value over the sphere may set the cut */
+          draws.sphere++; for (d = 0, max = 0; d < n; d++) { s = w0 * t[s0 + d] + w1 * t[s1 + d] + w2 * t[s2 + d] + w3 * t[s3 + d] + w4 * t[s4 + d] + w5 * t[s5 + d] + w6 * t[s6 + d] + w7 * t[s7 + d]; if (s > max) max = s; }
+          lo = Math.max(floor, 0.1 * (max - err) * (1 - 1e-12)); hi = Math.max(floor, 0.1 * (max + err) * (1 + 1e-12));
+        }
+        lo -= err; hi += err;
+        for (i = 0; i < L; i++) {
+          d = near[i]; s = w0 * t[s0 + d] + w1 * t[s1 + d] + w2 * t[s2 + d] + w3 * t[s3 + d] + w4 * t[s4 + d] + w5 * t[s5 + d] + w6 * t[s6 + d] + w7 * t[s7 + d];
+          if (s < lo) continue;
+          if (!(s > hi)) { draws.close++; return exact(m, near, L, bound, -1, dx, dy, dz); }
+          total += s; pick[h] = d; cum[h++] = total;
+        }
+        if (!h) { draws.quick++; if (drawnCut) drawnStops++; return false; }
+        var u = rand(), at = u * total, slack = 2 * h * err + 1e-12 * total;
+        for (i = 0; i < h - 1 && cum[i] <= at; i++);
+        if ((i < h - 1 && !(cum[i] - at > slack)) || (i > 0 && !(at - cum[i - 1] > slack))) { draws.close++; return exact(m, near, L, bound, u, dx, dy, dz); }
+        draws.quick++;
+        return go(pick[i], dx, dy, dz);
+      };
     }
     function inStop(px, py, pz) {
       var wx = A[0] * px + A[1] * py + A[2] * pz + A[3], wy = A[4] * px + A[5] * py + A[6] * pz + A[7], wz = A[8] * px + A[9] * py + A[10] * pz + A[11];
@@ -5478,7 +5623,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
     function put(x, y, z, w) { world[w] = A[0] * x + A[1] * y + A[2] * z + A[3]; world[w + 1] = A[4] * x + A[5] * y + A[6] * z + A[7]; world[w + 2] = A[8] * x + A[9] * y + A[10] * z + A[11]; }
 
     var job = {
-      result: null, kept: 0, tried: 0,
+      result: null, kept: 0, tried: 0, draws: draws,
       step: function (ms) {
         var until = now() + (ms || 1e12);
         while (tried < maxSeeds && (explicit || kept < want)) {
@@ -5834,7 +5979,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
 
   return { VERSION: VERSION, PURPOSE: PURPOSE, GQI_TRUST: GQI_TRUST, gunzip: gunzip, readNifti: readNifti, writeNifti: writeNifti, trFromJson: trFromJson, parseGradients: parseGradients, pickGradients: pickGradients, writeGradients: writeGradients, shellGroups: shellGroups, fitJob: fitJob, fit: fit, csdJob: csdJob, trackJob: trackJob, trackParts: trackParts, trackModel: trackModel, joinParts: joinParts, PART_FROM: PART_FROM, track: track, flipCheck: flipCheck, flipText: flipText, fixGradients: fixGradients, fixName: fixName, UNPACK_LIMIT: UNPACK_LIMIT,
     select: select, subset: subset, prepareRegions: prepareRegions, sphere: sphere, decColour: decColour, sliceAxes: sliceAxes, sliceMaps: sliceMaps, sliceImage: sliceImage, slicesText: slicesText, measureMaps: measureMaps, microMaps: microMaps, mapVolumes: mapVolumes, mapsText: mapsText, densityVolumes: densityVolumes, densityText: densityText, coneMap: coneMap,
-    toTractogram: toTractogram, writeTck: writeTck, zip: zip, methodsText: methodsText, modelText: modelText, trackingText: trackingText, actText: actText, pruneText: pruneText, closingText: closingText, FIT_DEFAULTS: FIT_DEFAULTS, TRACK_DEFAULTS: TRACK_DEFAULTS,
+    toTractogram: toTractogram, writeTck: writeTck, zip: zip, methodsText: methodsText, modelText: modelText, trackingText: trackingText, actText: actText, pruneText: pruneText, closingText: closingText, FIT_DEFAULTS: FIT_DEFAULTS, TRACK_DEFAULTS: TRACK_DEFAULTS, faStart: faStart,
     _: { peaksOf: peaksOf, gainOf: gainOf, brainMask: brainMask, eig3: eig3, otsu: otsu, invert: invert, cholSolve: cholSolve, shBasis: shBasis, ldpNnls: ldpNnls, ldpWork: ldpWork, qpSolver: qpSolver, largestComponent: largestComponent, erode: erode, rng: rng, flipDecision: flipDecision } };
 });
 
@@ -6691,7 +6836,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
   var ALIGN_DEFAULTS = { quick: 8000, seed: 1, image: false, bend: false };
   function alignJob(engine, model, atlas, trackOptions, options) {
     var o = Object.assign({}, ALIGN_DEFAULTS, options || {}), regJob = null, red = null, pr = 0, straight = null, bj = null;
-    var quickJob = engine.trackJob(model, Object.assign({}, trackOptions || {}, { follow: 'tensor', tracking: 'det', count: o.quick, maxSeeds: 20 * o.quick, seed: o.seed, minLength: 40, maxLength: 300, regions: null, seeds: null, seedMask: null, accept: null, act: null }));   /* a whole brain needs about 2 starting points per long streamline; a scan with few long ones gives up quickly */
+    var axesOf = {}; ['flip', 'axes'].forEach(function (k) { if (trackOptions && trackOptions[k] !== undefined) axesOf[k] = trackOptions[k]; });   /* only how the directions are read: the lining-up must not depend on the settings chosen for tracking, so the page and the command line place the atlas alike */
+    var quickJob = engine.trackJob(model, Object.assign(axesOf, { follow: 'tensor', tracking: 'det', count: o.quick, maxSeeds: 20 * o.quick, seed: o.seed, minLength: 40, maxLength: 300, regions: null, seeds: null, seedMask: null, accept: null, act: null }));   /* a whole brain needs about 2 starting points per long streamline; a scan with few long ones gives up quickly */
     var job = { result: null, stage: 'Preliminary whole-brain tracking', quick: quickJob, step: function (ms) {
       var until = now() + (ms || 1e12);
       while (!job.result) {
@@ -6709,20 +6855,29 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
   }
 
   /* ---------- the whole job: line up, then track every tract asked for ---------- */
-  var JOB_DEFAULTS = { quick: 8000, tracts: null, count: 300, found: 20, bend: false, image: false };
-  /* job.step(ms) -> 0..1; job.stage says what it is doing; job.result = { reg, tracts: [{ id, result, covered }], missing: [{ id, why }], error } */
+  var JOB_DEFAULTS = { quick: 8000, tracts: null, count: 300, found: 20, bend: false, image: false, large: 5 };
+  /* Tracts that fill a large part of the brain get more streamlines with probabilistic tracking (large times count): with as many as a small
+     tract, most of the voxels they pass are never reached. The list is every tract (except the middle cerebellar peduncle, a small rise in one person) whose overlap with the TractoInferno reference rose on
+     both sides, in each of the three tuning people who had a reference for it (one person only, for some), between 1,000 and 5,000 streamlines (docs/validation/level.md). */
+  var LARGE = /^(CC|CST_[LR]|CPT_[FPO]_[LR]|IFOF_[LR]|FAT_[LR])$/;
+  function linesFor(id, count, trackOptions, large) { return (trackOptions || {}).tracking === 'prob' && LARGE.test(id) ? count * (large || JOB_DEFAULTS.large) : count; }
+  function linesIn(atlas, count, trackOptions, large) { return atlas.bundles.reduce(function (a, B) { return a + linesFor(B.id, count, trackOptions, large); }, 0); }
+  /* job.step(ms) -> 0..1; job.stage says what it is doing; job.result = { reg, tracts: [{ id, result, covered }], missing: [{ id, why }], error }
+     options.reg: the lining-up, if it is worked out already (the result's reg of an earlier job with the same options; "tracts": [] gives only that).
+     Each tract is tracked on its own, from the same random seed, so the tracts can be shared out over several jobs side by side (nameParts) and
+     put together again (joinNamed): the result is the same as one job's, in the same order, however many there are. */
   function nameJob(engine, model, atlas, trackOptions, options) {
     var o = Object.assign({}, JOB_DEFAULTS, options || {}), t0 = now(), base = Object.assign({}, trackOptions || {});
-    var aj = alignJob(engine, model, atlas, base, { quick: o.quick, registration: o.registration, bend: o.bend, image: o.image }), local = null, list = null, at = 0, cur = null, tracts = [], missing = [], reg = null;
-    var job = { result: null, stage: aj.stage, detail: '', step: function (ms) {
+    var aj = o.reg ? null : alignJob(engine, model, atlas, base, { quick: o.quick, registration: o.registration, bend: o.bend, image: o.image }), local = null, list = null, at = 0, cur = null, tracts = [], missing = [], reg = null;
+    var job = { result: null, stage: aj ? aj.stage : 'Tracking named tracts', detail: '', step: function (ms) {
       var until = now() + (ms || 1e12);
       while (!job.result) {
-        if (!reg) { var pa = aj.step(Math.max(5, until - now())); job.stage = aj.stage; job.aligned = pa; if (pa < 1) break; reg = aj.result;
+        if (!reg) { if (aj) { var pa = aj.step(Math.max(5, until - now())); job.stage = aj.stage; job.aligned = pa; if (pa < 1) break; } reg = aj ? aj.result : o.reg;
           if (reg.error) { job.result = { error: reg.error, tracts: [], missing: [] }; break; }
           if (!reg.ok) { job.result = { error: 'The scan could not be registered to the atlas: ' + reg.why + '.', reg: reg, tracts: [], missing: [] }; break; }
           local = localAtlas(atlas, model, reg); list = (o.tracts || atlas.bundles.map(function (B) { return B.id; })).map(function (id) { return atlas.byId[id]; }).filter(function (b) { return b !== undefined; }); job.stage = 'Tracking named tracts'; }
         else if (at < list.length) {
-          if (!cur) cur = guideJob(engine, model, reg, local, list[at], base, { count: o.count, distance: o.distance === undefined ? GUIDE_DEFAULTS.distance : o.distance, margin: o.margin === undefined ? GUIDE_DEFAULTS.margin : o.margin });
+          if (!cur) cur = guideJob(engine, model, reg, local, list[at], base, { count: linesFor(atlas.bundles[list[at]].id, o.count, base, o.large), distance: o.distance === undefined ? GUIDE_DEFAULTS.distance : o.distance, margin: o.margin === undefined ? GUIDE_DEFAULTS.margin : o.margin });
           job.detail = atlas.bundles[list[at]].id;
           if (cur.step(Math.max(5, until - now())) < 1) break;
           if (base.prune && !cur.prune) cur.prune = pruneJob(engine, cur.result);   /* each tract's own streamlines, as in DIPY's example on one bundle */
@@ -6732,13 +6887,26 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
           if (r.stats.kept >= o.found) tracts.push({ id: B.id, result: r, covered: B.covered });
           else missing.push({ id: B.id, kept: r.stats.kept, covered: B.covered, why: r.stats.note || (B.covered < 0.85 ? 'partly outside the field of view' : r.stats.kept ? 'only ' + r.stats.kept + ' matching streamlines' : 'no matching streamlines') });
           cur = null; at++;
-        } else job.result = { reg: reg, tracts: tracts, missing: missing, seconds: (now() - t0) / 1000, settings: { quick: o.quick, count: o.count, complete: GUIDE_DEFAULTS.complete, distance: o.distance === undefined ? GUIDE_DEFAULTS.distance : o.distance, margin: o.margin === undefined ? GUIDE_DEFAULTS.margin : o.margin, atlas: atlas.source } };
+        } else job.result = { reg: reg, tracts: tracts, missing: missing, seconds: (now() - t0) / 1000, settings: { quick: o.quick, count: o.count, countLarge: base.tracking === 'prob' ? o.count * (o.large || JOB_DEFAULTS.large) : o.count, complete: GUIDE_DEFAULTS.complete, distance: o.distance === undefined ? GUIDE_DEFAULTS.distance : o.distance, margin: o.margin === undefined ? GUIDE_DEFAULTS.margin : o.margin, atlas: atlas.source } };
         if (now() > until) break;
       }
       if (job.result) return 1;
       return Math.min(0.999, !reg ? 0.25 * (job.aligned || 0) : 0.25 + 0.75 * (at / Math.max(1, list.length)));   /* 1 only once the result exists */
     } };
     return job;
+  }
+
+  /* The atlas tracts (or the ones asked for) in at most n runs of neighbours, for nameJob's "tracts". */
+  function nameParts(atlas, tracts, n) {
+    var ids = (tracts || atlas.bundles.map(function (B) { return B.id; })).filter(function (id) { return atlas.byId[id] !== undefined; }), k = Math.max(1, Math.min(ids.length, Math.floor(n) || 1)), out = [];
+    for (var i = 0; i < k; i++) out.push(ids.slice(Math.floor(i * ids.length / k), Math.floor((i + 1) * ids.length / k)));
+    return out;
+  }
+  /* The results of the parts, in order, as one job's result. first: the result of the job that worked out the lining-up. */
+  function joinNamed(first, parts) {
+    var out = Object.assign({}, first, { tracts: [], missing: [] });
+    parts.forEach(function (r) { out.tracts = out.tracts.concat(r.tracts); out.missing = out.missing.concat(r.missing); });
+    return out;
   }
 
   /* ---------- whole false bundles: keep only what matches an atlas tract (the idea of RecoBundles) ----------
@@ -6822,7 +6990,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
       ' Named tracts were reconstructed with atlas guidance. A preliminary whole-brain set of ' + st.quick + ' streamlines, tracked along the main diffusion tensor direction, was aligned to the ' + st.atlas.replace(/,? CC BY-SA 4\.0/, '') + ' by a nine-parameter streamline-based registration (translation, rotation and scaling per axis; streamlines resampled to 12 points and compared by minimum average direct-flip distance), then refined so that streamlines lay close to the atlas tract they resembled.' + imageText(named.reg) + bendText(named.reg) + ' ' +
       'Each atlas tract was trimmed to the part inside the brain mask and tracked from seeds placed along it. A streamline was kept if its distance to that tract was under ' + st.distance + ' mm, ' + (st.margin ? 'no other atlas tract was more than ' + st.margin + ' mm closer' : 'that tract was the nearest atlas tract to it (no other was closer)') + ', and it was at least ' + Math.round(st.complete * 100) + '% as long as the tract. ' + engine.pruneText(s).replace('every other streamline', 'every other streamline of the same tract') +
       (s.core ? 'Within each tract, streamlines were then grouped by QuickBundles (' + s.core.group + ' mm) and a group was removed if its centroid was more than ' + s.core.core + ' mm from every streamline of the atlas tract (the pruning step of RecoBundles, Garyfallidis et al., 2018, as in DIPY). ' : '') +
-      named.tracts.length + ' tracts were traced (' + n + ' streamlines; up to ' + st.count + ' per tract)' + (named.missing.length ? '; ' + named.missing.length + ' were not traced: the method could not reconstruct them with these settings, which does not imply that they are absent' : '') + '. Tract names are the best match to the atlas, not an anatomical confirmation. ' + engine.closingText(s, model);
+      named.tracts.length + ' tracts were traced (' + n + ' streamlines; up to ' + st.count + ' per tract' + (st.countLarge > st.count ? ', and up to ' + st.countLarge + ' for the largest: corpus callosum, corticospinal, corticopontine, inferior fronto-occipital and frontal aslant tracts' : '') + ')' + (named.missing.length ? '; ' + named.missing.length + ' were not traced: the method could not reconstruct them with these settings, which does not imply that they are absent' : '') + '. Tract names are the best match to the atlas, not an anatomical confirmation. ' + engine.closingText(s, model);
   }
 
   /* ---------- connection table ----------
@@ -7328,7 +7496,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
     return { tracts: lists.map(function (l, b) { return l.length ? { id: atlas.bundles[b].id, result: engine.subset(result, l) } : null; }).filter(Boolean), unsorted: engine.subset(result, rest) };
   }
 
-  return { K: K, stretchChange: stretchChange, ALIGN_DEFAULTS: ALIGN_DEFAULTS, reduce: reduce, cluster: cluster, pruneJob: pruneJob, PRUNE_DEFAULTS: PRUNE_DEFAULTS, loadAtlas: loadAtlas, unpackLines: unpackLines, unpackFaces: unpackFaces, registerJob: registerJob, register: register, polish: polish, imageRefine: imageRefine, imageAlign: imageAlign, bendJob: bendJob, bendText: bendText, withBend: withBend, BEND_DEFAULTS: BEND_DEFAULTS, faOnAtlasGrid: faOnAtlasGrid, momentsStart: momentsStart, atlasDensity: atlasDensity, toTract: toTract, resampleInto: resampleInto, name: name, nearest: nearest, belongs: belongs, localAtlas: localAtlas, seedMask: seedMask, guideJob: guideJob, alignJob: alignJob, nameJob: nameJob, methodsText: methodsText, split: split, loadRegions: loadRegions, regionAt: regionAt, connections: connections, connectionsCsvs: connectionsCsvs, connectionsFiles: connectionsFiles, connectionsText: connectionsText, weakBelow: weakBelow, weakOf: weakOf, WEAK: WEAK, stability: stability, STABLE: STABLE, bandName: bandName, lengthSlope: lengthSlope, REGION_WORDS: REGION_WORDS, regionNameOf: regionNameOf, atlasLabel: atlasLabel, regionPlace: regionPlace, cortexPlace: cortexPlace, centreLobe: centreLobe, regionLobe: regionLobe, endPlace: endPlace, regionDisplay: regionDisplay, regionShort: regionShort, NAME_WORDS: NAME_WORDS, tractEnds: tractEnds,
+  return { K: K, linesFor: linesFor, linesIn: linesIn, stretchChange: stretchChange, ALIGN_DEFAULTS: ALIGN_DEFAULTS, reduce: reduce, cluster: cluster, pruneJob: pruneJob, PRUNE_DEFAULTS: PRUNE_DEFAULTS, loadAtlas: loadAtlas, unpackLines: unpackLines, unpackFaces: unpackFaces, registerJob: registerJob, register: register, polish: polish, imageRefine: imageRefine, imageAlign: imageAlign, bendJob: bendJob, bendText: bendText, withBend: withBend, BEND_DEFAULTS: BEND_DEFAULTS, faOnAtlasGrid: faOnAtlasGrid, momentsStart: momentsStart, atlasDensity: atlasDensity, toTract: toTract, resampleInto: resampleInto, name: name, nearest: nearest, belongs: belongs, localAtlas: localAtlas, seedMask: seedMask, guideJob: guideJob, alignJob: alignJob, nameJob: nameJob, nameParts: nameParts, joinNamed: joinNamed, methodsText: methodsText, split: split, loadRegions: loadRegions, regionAt: regionAt, connections: connections, connectionsCsvs: connectionsCsvs, connectionsFiles: connectionsFiles, connectionsText: connectionsText, weakBelow: weakBelow, weakOf: weakOf, WEAK: WEAK, stability: stability, STABLE: STABLE, bandName: bandName, lengthSlope: lengthSlope, REGION_WORDS: REGION_WORDS, regionNameOf: regionNameOf, atlasLabel: atlasLabel, regionPlace: regionPlace, cortexPlace: cortexPlace, centreLobe: centreLobe, regionLobe: regionLobe, endPlace: endPlace, regionDisplay: regionDisplay, regionShort: regionShort, NAME_WORDS: NAME_WORDS, tractEnds: tractEnds,
     lineFlags: lineFlags, sphereTest: sphereTest, regionTest: regionTest, keepByRegions: keepByRegions, regionMask: regionMask, regionPoints: regionPoints, regionsText: regionsText,
     apply: apply, invert: invert, build: build, mdf: mdf, REG_DEFAULTS: REG_DEFAULTS, NAME_DEFAULTS: NAME_DEFAULTS, GUIDE_DEFAULTS: GUIDE_DEFAULTS, JOB_DEFAULTS: JOB_DEFAULTS,
     coreKeep: coreKeep, trimToCore: trimToCore, filterJob: filterJob, filterText: filterText, CORE_DEFAULTS: CORE_DEFAULTS, FILTER_DEFAULTS: FILTER_DEFAULTS };
@@ -9685,7 +9853,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
   }
 
   /* E: TractEngine; vol, grad: the scan the model was fitted to; model: from fitJob (with model.csd from csdJob for 'csd').
-     options: DEFAULTS and follow ('gqi', 'csd' or 'tensor'). Voxels measured: brain-core voxels with FA above 0.2 whose strongest direction
+     options: DEFAULTS and follow ('gqi', 'csd' or 'tensor'). Voxels measured: brain-core voxels with FA above the model's starting threshold (0.2; CSD 0.1) whose strongest direction
      is above the tracking cut-off (the default QA or FOD level), where tracking goes with the default settings. Returns a job: job.step(ms) -> 0..1, then job.result:
      { follow, samples, peaks (P), cone (Float32Array, P per voxel, degrees; NaN where not measured or no peak), support (the same, 0..1),
      keep (Uint8Array, P per voxel: 1 for every peak except an unsupported second or third one in a measured voxel), voxels, median
@@ -9697,8 +9865,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
     if (vol.dims[0] !== nx || vol.dims[1] !== ny || vol.dims[2] !== nz || grad.n !== nt) throw new Error('The scan does not match the maps worked out from it.');
     var pk = follow === 'gqi' ? model.gqi : follow === 'csd' ? model.csd : null;
     if (follow === 'gqi' && !pk) throw new Error('Crossing-fibre directions were not worked out for this scan.');
-    if (follow === 'csd' && !(pk && typeof pk.refit === 'function')) throw new Error(pk && pk.msmt ? 'Direction uncertainty is not measured with fluid, grey and white matter CSD yet. Turn that off, or use GQI.' : 'The CSD fibre directions have not been worked out for this scan yet.');
-    var P = pk ? pk.peaks : 1, T = E.TRACK_DEFAULTS, cut = follow === 'gqi' ? T.qaThreshold * pk.otsu : follow === 'csd' ? T.fodThreshold * pk.otsu : T.faThreshold;
+    var again = follow === 'csd' && pk && pk.refit;
+    if (follow === 'csd' && pk && !again && !pk.msmt) again = E.csdJob(vol, grad, model, { maxPeaks: pk.peaks, peakRel: pk.peakRel, peakSep: pk.peakSep, response: pk.dhollander ? 'dhollander' : undefined }).refit;   /* the model came through a worker, which drops functions */
+    if (follow === 'csd' && typeof again !== 'function') throw new Error(pk && pk.msmt ? 'Direction uncertainty is not measured with fluid, grey and white matter CSD yet. Turn that off, or use GQI.' : 'The CSD fibre directions have not been worked out for this scan yet.');
+    var P = pk ? pk.peaks : 1, T = E.TRACK_DEFAULTS, faStop = E.faStart(follow), cut = follow === 'gqi' ? T.qaThreshold * pk.otsu : follow === 'csd' ? T.fodThreshold * pk.otsu : T.faThreshold;
     var strength = pk ? (follow === 'gqi' ? pk.qa : pk.amp) : model.fa, sph = pk ? pk.sphere : null, gn = E._.gainOf(model, nvox);
     var groups = E.shellGroups(grad.bvals), hats = [], t, i, k, v;
     groups.shells.forEach(function (sh, s) { var idx = []; for (t = 0; t < nt; t++) if (groups.of[t] === s) idx.push(t); var h = shellHat(E, grad, idx, o.lmaxMax); if (h) hats.push(h); });
@@ -9729,7 +9899,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
       };
     } else if (follow === 'csd') {
       refit = function (full, out) {
-        sDir.fill(-1); var n = pk.refit(full, sDir, sAmp, 0, odf);
+        sDir.fill(-1); var n = again(full, sDir, sAmp, 0, odf);
         for (var a = 0; a < n; a++) refined(sDir[a], out, a);
         return n;
       };
@@ -9750,7 +9920,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
       };
     }
 
-    var list = []; for (v = 0; v < nvox; v++) if (model.core[v] && model.fa[v] > T.faThreshold && strength[P * v] > cut && (!pk || pk.dir[P * v] >= 0)) list.push(v);   /* where tracking goes by default (FA above 0.2 too) */
+    var list = []; for (v = 0; v < nvox; v++) if (model.core[v] && model.fa[v] > faStop && strength[P * v] > cut && (!pk || pk.dir[P * v] >= 0)) list.push(v);   /* where tracking goes by default (FA above the model's starting threshold too) */
     var N = Math.max(2, o.samples | 0), cone = new Float32Array(P * nvox).fill(NaN), support = new Float32Array(P * nvox).fill(NaN), keep = new Uint8Array(P * nvox);
     for (v = 0; v < nvox; v++) for (k = 0; k < P; k++) keep[P * v + k] = pk ? (pk.dir[P * v + k] >= 0 ? 1 : 0) : (model.core[v] ? 1 : 0);
     var rand = E._.rng(o.seed), full = new Float64Array(nt), boot = new Float64Array(nt), orig = new Float64Array(3 * P), smp = new Float64Array(3 * P), used = new Uint8Array(P);
@@ -11447,7 +11617,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
             if (!started) { started = true; w.postMessage({ go: 1 }); }
             if (err) throw err;
             return finished ? Math.max(1, ret) : ret;
-          } });
+          }, stop: function () { if (!finished) { err = new Error('The background work was stopped.'); close(); } } });   /* stop: closes the worker at once, for a caller that has no more use for it */
           /* a job the page stops asking about (it was stopped, or failed) is closed: three quiet seconds on time, not counting a busy page */
           timer = setInterval(function () { var t = Date.now(), late = t - lastTick > 1600; lastTick = t; if (late || t - lastCall < 1500) { idle = 0; return; } if (++idle >= (started ? 3 : 60)) { err = new Error('The background work was stopped.'); close(); } }, 1000);   /* a job not yet started waits a minute */
           ok(proxy); return;
@@ -14222,13 +14392,13 @@ function atlas() {                                        /* the tract atlas use
   return ATLAS || null;
 }
 var MK_F = [
-  { k: 'count', name: 'Number of streamlines', min: 1000, max: 100000, cap: 1000000, step: 1000, dp: 0, unit: '', when: function () { return MK.what === 'whole'; }, help: 'More streamlines give denser coverage but take longer. 20,000 suffices for a whole-brain overview.' },
-  { k: 'per', name: 'Streamlines per tract', min: 50, max: 1000, step: 50, dp: 0, unit: '', when: function () { return MK.what === 'named'; }, help: 'Number of matching streamlines collected per atlas tract. About 230 per tract are displayed; the saved files contain all of them.' },
+  { k: 'count', name: 'Number of streamlines', min: 1000, max: 100000, cap: 1000000, step: 1000, dp: 0, unit: '', when: function () { return MK.what === 'whole'; }, help: 'More streamlines give denser coverage but take longer. 20,000 suffices for an overview; coverage of each tract keeps improving with more.' },
+  { k: 'per', name: 'Streamlines per tract', min: 50, max: 1000, step: 50, dp: 0, unit: '', when: function () { return MK.what === 'named'; }, help: 'Number of matching streamlines collected per atlas tract. With fewer, each tract covers less of its true extent. With probabilistic tracking, the 13 largest tracts are given five times as many. About 230 per tract are displayed; the saved files contain all of them.' },
   { k: 'method', name: 'Integration method', opts: [['euler', 'Euler (standard)'], ['rk4', 'Runge-Kutta']], when: function () { return !probOn(); }, help: 'Numerical integration of each step. Euler uses the fibre orientation at the current point. Runge-Kutta samples the orientation field ahead within each step: more accurate on curved paths, about four times slower.' },
-  { k: 'faThreshold', name: 'FA threshold', min: 0.05, max: 0.5, step: 0.01, dp: 2, unit: '', when: function () { return MK.o.follow === 'tensor' || ((MK.o.follow === 'csd' || MK.o.follow === 'gqi') && !actOn()); }, help: 'Tracking terminates where FA falls below this value. Lower values extend tracts further towards grey matter but admit more false-positive streamlines. With CSD this threshold defines the white-matter boundary, because single-tissue CSD also yields fibre orientations in most of the grey matter.' },
-  { k: 'crossGap', name: 'Bridge low-FA gaps up to', min: 0, max: 12, step: 1, dp: 0, unit: ' mm', when: function () { return (MK.o.follow === 'csd' || MK.o.follow === 'gqi') && !actOn(); }, help: 'At fibre crossings FA falls, because the orientations average out within the voxel, so the FA threshold can terminate streamlines there. Above 0, a streamline may continue this distance through low FA (still above 0.1) if FA rises again; otherwise it is truncated where FA fell. 0 disables this. On the ISMRM 2015 challenge data, 6 mm recovered more of each tract but also more invalid connections.' },
+  { k: 'faThreshold', name: 'FA threshold', min: 0.05, max: 0.5, step: 0.01, dp: 2, unit: '', when: function () { return MK.o.follow === 'tensor' || ((MK.o.follow === 'csd' || MK.o.follow === 'gqi') && !actOn()); }, help: 'Tracking terminates where FA falls below this value. Lower values extend tracts further towards grey matter but admit more false-positive streamlines. With CSD this threshold keeps streamlines near white matter, because single-tissue CSD also yields fibre orientations in most of the grey matter. Defaults: 0.1 with CSD, 0.2 with the other models.' },
+  { k: 'crossGap', name: 'Bridge low-FA gaps up to', min: 0, max: 12, step: 1, dp: 0, unit: ' mm', when: function () { return (MK.o.follow === 'csd' || MK.o.follow === 'gqi') && !actOn(); }, help: 'At fibre crossings FA falls, because the orientations average out within the voxel, so the FA threshold can terminate streamlines there. Above 0, a streamline may continue this distance through low FA (still above 0.1) if FA rises again; otherwise it is truncated where FA fell. 0 disables this. It has no effect while the FA threshold is 0.1 or lower, as it is at first with CSD. On the ISMRM 2015 challenge data, 6 mm recovered more of each tract but also more invalid connections.' },
   { k: 'qaThreshold', name: 'QA threshold', min: 0.2, max: 1.5, step: 0.05, dp: 2, unit: ' ×', when: function () { return MK.o.follow === 'gqi'; }, help: 'With multiple fibre orientations per voxel, anisotropy is quantified as quantitative anisotropy (QA; Yeh et al., 2010), whose scale varies between scans. The value is a multiple of the level that best separates white matter from other tissue in this scan. Tracking also terminates where FA falls below the FA threshold, because QA alone scales with signal intensity and admitted CSF and cortex. Default 0.4; DSI Studio uses 0.6 without the FA criterion.' },
-  { k: 'fodThreshold', name: 'FOD amplitude threshold', min: 0.2, max: 1.5, step: 0.05, dp: 2, unit: ' ×', when: function () { return MK.o.follow === 'csd'; }, help: 'With CSD, each orientation is weighted by its peak amplitude in the fibre orientation distribution (FOD; Tournier et al., 2007), which describes fibre density along each orientation within a voxel. Its scale varies between scans, so the value is a multiple of the level that best separates white matter from other tissue in this scan, as for multi-fibre (GQI). CSD tracking also terminates below the FA threshold, and on the scans tested that criterion accounts for most terminations: across this range the tracts change little. MRtrix3 uses a fixed FOD amplitude cutoff of 0.1.' },
+  { k: 'fodThreshold', name: 'FOD amplitude threshold', min: 0.2, max: 1.5, step: 0.05, dp: 2, unit: ' ×', when: function () { return MK.o.follow === 'csd'; }, help: 'With CSD, each orientation is weighted by its peak amplitude in the fibre orientation distribution (FOD; Tournier et al., 2007), which describes fibre density along each orientation within a voxel. Its scale varies between scans, so the value is a multiple of the level that best separates white matter from other tissue in this scan, as for multi-fibre (GQI). CSD tracking also terminates below the FA threshold. Lower values extend tracts closer to the cortex and cover more of each, but admit more invalid connections. Default 0.3: on a phantom with known ground truth, 0.6 with an FA threshold of 0.2 terminated streamlines too early. MRtrix3 uses a fixed FOD amplitude cutoff of 0.1.' },
   { k: 'maxAngle', name: 'Maximum angle per step', min: 10, max: 90, step: 1, dp: 0, unit: '°', when: function () { return !probOn(); }, help: 'Lower values give smoother streamlines that terminate at sharp bends. Higher values follow tight curvature but produce more erroneous turns.' },
   { k: 'probAngle', name: 'Maximum angle per step', min: 10, max: 90, step: 1, dp: 0, unit: '°', when: function () { return probOn(); }, help: 'Lower values give smoother streamlines that terminate at sharp bends. Higher values follow tight curvature but produce more erroneous turns. Defaults: 45° for probabilistic and 60° for deterministic tracking, each the highest-scoring value tested on a phantom with known ground truth.' },
   { k: 'stepSize', name: 'Step size', min: 0.1, max: 3, step: 0.01, dp: 2, unit: ' mm', help: 'Distance advanced per step. Half the voxel size is the usual choice. Smaller steps are more accurate but slower.' },
@@ -14368,7 +14538,7 @@ async function openScan(files) {
     S.qc = scanChecks(S.raw.vol, grad, model);
     SCAN = Object.assign(S, { name: f.name, files: gfiles, model: model, check: check, t1: t1, t1Plain: t1, rev: rev, flip: check.use.slice(), axes: check.useAxes.slice(), base: null, result: null, named: null, shown: '', correction: null, madeModel: null, info: { dims: vol.dims.slice(), voxel: vol.voxel.slice(), nB0: grad.nB0, shells: grad.shells, n: grad.n, unique: model.fit.uniqueDirections } });
     /* several directions per voxel only pays off with enough diffusion directions; below about 30 start with one */
-    MK.o = Object.assign({}, TractEngine.TRACK_DEFAULTS, { maxAngle: 60, probAngle: 45, stepSize: +(0.5 * Math.min(vol.voxel[0], vol.voxel[1], vol.voxel[2])).toFixed(2), per: 300, prune: false, filter: false, commit: false, bend: false, act: true, actNamed: false, msmt: false, boot: false, dki: microSupport(grad).dki.ok, fw: false, seedGmwmi: false, pft: false, follow: gqiOk(model) && model.fit.uniqueDirections >= 30 ? 'gqi' : 'tensor' });
+    MK.o = Object.assign({}, TractEngine.TRACK_DEFAULTS, { maxAngle: 60, probAngle: 45, stepSize: +(0.5 * Math.min(vol.voxel[0], vol.voxel[1], vol.voxel[2])).toFixed(2), count: 50000, per: 1000, prune: false, filter: false, commit: false, bend: false, act: true, actNamed: false, msmt: false, boot: false, dki: microSupport(grad).dki.ok, fw: false, seedGmwmi: false, pft: false }, startModel(model.fit.uniqueDirections, grad.nB0, gqiOk(model)));
     MK.o0 = Object.assign({}, MK.o); MK.pe0 = MK.c.pe; MK.sdc = pairOk();   /* with an image recorded the opposite way, the stretching near the sinuses is corrected at first */     /* the starting values, so the fold can say how many settings were changed */
     MK.what = 'whole'; MK.chosen = ''; MK.kept = false; MK.last = false; if (check.none) MK.more = true;    /* nothing to start from: show the threshold setting straight away */
     var from = sceneSet || (again ? prev : visit);
@@ -14488,9 +14658,8 @@ function maker(stay) {
   h += '</section>' + foldGroup('Microstructure measures', MICRO_WORDS.group);
   h += microBlock();
   h += '</section>' + foldGroup('Tracking', 'Streamline propagation, seeding and termination.');
-  if (o.follow === 'csd') h += '<div data-k="tracking" class="mk-opt"><label>Tracking algorithm</label><div class="seg" id="mk-tracking">' + [['det', 'Deterministic', true], ['prob', 'Probabilistic', MK.what !== 'named']].map(function (b) { return '<button type="button" data-v="' + b[0] + '" aria-pressed="' + ((o.tracking === 'prob' && MK.what !== 'named' ? 'prob' : 'det') === b[0]) + '"' + (b[2] ? '' : ' disabled') + '>' + b[1] + '</button>'; }).join('') + '</div>' +
-    '<small>Deterministic tracking follows, at each step, the fibre orientation closest to the current heading. Probabilistic tracking samples each step from the fibre orientation distribution. Its tracts appear more diffuse: each streamline is one random draw, so they disperse where orientation is uncertain. That dispersion is not a measured uncertainty. ' +
-    (MK.what === 'named' ? 'Named tracts always use deterministic tracking, because probabilistic sampling would take tens of minutes.' : 'It is much slower: about a minute for 20,000 streamlines on a typical scan.') + '</small></div>';
+  if (o.follow === 'csd') h += '<div data-k="tracking" class="mk-opt"><label>Tracking algorithm</label><div class="seg" id="mk-tracking">' + [['det', 'Deterministic', true], ['prob', 'Probabilistic', true]].map(function (b) { return '<button type="button" data-v="' + b[0] + '" aria-pressed="' + ((o.tracking === 'prob' ? 'prob' : 'det') === b[0]) + '"' + (b[2] ? '' : ' disabled') + '>' + b[1] + '</button>'; }).join('') + '</div>' +
+    '<small>Deterministic tracking follows, at each step, the fibre orientation closest to the current heading. Probabilistic tracking samples each step from the fibre orientation distribution. Its tracts appear more diffuse: each streamline is one random draw, so they disperse where orientation is uncertain. That dispersion is not a measured uncertainty. It takes longer, but covered more of each tract on every scan tested.</small></div>';
   MK_F.forEach(function (F) {
     if (F.when && !F.when()) return;
     h += '<div class="mk-f" data-k="' + F.k + '"><label for="mk-' + F.k + '">' + F.name + '</label>';
@@ -14519,7 +14688,7 @@ function maker(stay) {
   h += footHtml(MK.what === 'named' ? 'Make named tracts' : 'Make tracts', 'mk-go');
   el.innerHTML = h; el.hidden = false; MK.view = 'scan'; MK.stop = false; showMaker();
   el.querySelector('.close').onclick = $('mk-cancel').onclick = function () { if (MK.running) MK.stop = true; else el.hidden = true; };
-  [['mk-what', function (v) { MK.what = v; }], ['mk-follow', function (v) { o.follow = v; }], ['mk-tracking', function (v) { o.tracking = v; }], ['mk-prune', function (v) { o.prune = v === 'on'; }], ['mk-filter', function (v) { o.filter = v === 'on'; }], ['mk-bend', function (v) { o.bend = v === 'on'; }], ['mk-commit', function (v) { o.commit = v === 'on'; }], ['mk-act', function (v) { o[MK.what === 'named' ? 'actNamed' : 'act'] = v === 'on'; }], ['mk-msmt', function (v) { o.msmt = v === 'on'; }], ['mk-boot', function (v) { o.boot = v === 'on'; }], ['mk-dki', function (v) { o.dki = v === 'on'; }], ['mk-fw', function (v) { o.fw = v === 'on'; }], ['mk-research', function (v) { setResearch(v === 'on'); }]].forEach(function (pair) {
+  [['mk-what', function (v) { MK.what = v; }], ['mk-follow', chooseModel], ['mk-tracking', function (v) { o.tracking = v; }], ['mk-prune', function (v) { o.prune = v === 'on'; }], ['mk-filter', function (v) { o.filter = v === 'on'; }], ['mk-bend', function (v) { o.bend = v === 'on'; }], ['mk-commit', function (v) { o.commit = v === 'on'; }], ['mk-act', function (v) { o[MK.what === 'named' ? 'actNamed' : 'act'] = v === 'on'; }], ['mk-msmt', function (v) { o.msmt = v === 'on'; }], ['mk-boot', function (v) { o.boot = v === 'on'; }], ['mk-dki', function (v) { o.dki = v === 'on'; }], ['mk-fw', function (v) { o.fw = v === 'on'; }], ['mk-research', function (v) { setResearch(v === 'on'); }]].forEach(function (pair) {
     if ($(pair[0])) Array.prototype.forEach.call($(pair[0]).children, function (b) { b.onclick = function () { if (MK.running || b.disabled) return; pair[1](b.getAttribute('data-v')); maker('#' + pair[0] + ' [data-v="' + b.getAttribute('data-v') + '"]'); }; });
   });
   MK_F.forEach(function (F) {
@@ -14574,7 +14743,8 @@ var CHANGED = {
   boot: function () { return bootOn(); },
   dki: function () { return microOn('dki') !== !!MK.o0.dki; },
   fw: function () { return microOn('fw'); },
-  tracking: function () { return probOn(); },
+  tracking: function () { return MK.o.follow === 'csd' && MK.o0.follow === 'csd' && MK.o.tracking !== MK.o0.tracking; },
+  faThreshold: function () { return Math.abs(MK.o.faThreshold - TractEngine.faStart(MK.o.follow)) > 1e-9; },
   start: function () { return !!MK.o.seedGmwmi && actOn(); },
   pft: function () { return !!MK.o.pft && actOn() && probOn(); },
   act: function () { return actOn() !== !!(MK.what === 'named' ? MK.o0.actNamed : MK.o0.act); },
@@ -14604,21 +14774,30 @@ $('maker').addEventListener('input', foldCount); $('maker').addEventListener('ch
 var PRESET_WORDS = {
   order: ['quick', 'standard', 'careful'],
   name: { quick: 'Quick', standard: 'Standard', careful: 'Careful' },
-  lead: { quick: 'Fastest; for a first inspection.', standard: 'Default settings.', careful: 'More fibre orientations per voxel and more streamlines; slowest.' },
+  lead: { quick: 'Fastest; for a first inspection.', standard: 'Default settings.', careful: 'More streamlines, and Gibbs ringing removed where possible; slowest.' },
   model: { tensor: 'one orientation per voxel (tensor model)', gqi: 'multiple orientations per voxel (GQI)', csd: 'multiple orientations per voxel (CSD)' },
   custom: 'A setting was changed after the preset was chosen. Select a preset to restore its values.',
   customNone: 'These settings match no preset. Select a preset to restore its values.',
   rough: 'Times are rough estimates for this scan and vary with hardware.'
 };
+/* What a scan starts with: probabilistic CSD, which came level with MRtrix3 and DIPY (docs/validation/level.md), wherever there is a plain image and at least about
+   30 directions; otherwise GQI, or one direction per voxel. The FA threshold goes with the model (TractEngine.faStart). */
+function startModel(nd, nB0, gqi) {
+  var f = nd >= 30 && nB0 > 0 ? 'csd' : nd >= 30 && gqi ? 'gqi' : 'tensor';
+  return { follow: f, tracking: f === 'csd' ? 'prob' : 'det', faThreshold: TractEngine.faStart(f) };
+}
+function chooseModel(f) {                                   /* another model chosen: an FA threshold still at the old model's start moves to the new one's */
+  var o = MK.o; if (o.faThreshold === TractEngine.faStart(o.follow)) o.faThreshold = TractEngine.faStart(f); o.follow = f;
+}
 function presetSpec(name) {                              /* o: all the tracking values; denoise, degibbs: whether noise and ringing removal are on */
   var nd = SCAN.info.unique, o = Object.assign({}, MK.o0), go = {};
-  if (name === 'quick') go = { follow: 'tensor', count: 10000, per: 150 };
-  if (name === 'careful') go = { follow: nd >= 30 && SCAN.info.nB0 > 0 ? 'csd' : gqiOk() ? 'gqi' : 'tensor', count: 50000, per: 500 };   /* CSD needs a plain image and, to pay off, about 30 directions */
+  if (name === 'quick') go = { follow: 'tensor', tracking: 'det', faThreshold: TractEngine.faStart('tensor'), count: 10000, per: 150 };
+  if (name === 'careful') { go = { count: 100000 }; if (nd < 30 && gqiOk()) Object.assign(go, { follow: 'gqi' }); }   /* below about 30 directions CSD does not pay off */
   return { o: Object.assign(o, go), denoise: name !== 'quick' && canDenoise(), degibbs: name === 'careful' && canRing() };
 }
 function presetSays(name) {
   var s = presetSpec(name);
-  return PRESET_WORDS.lead[name] + ' Uses ' + PRESET_WORDS.model[s.o.follow] + ' and ' + s.o.count.toLocaleString() + ' streamlines (' + s.o.per + ' for each named tract). ' + (s.denoise ? (s.degibbs ? 'Denoising (MP-PCA) and Gibbs ringing removal are on.' : 'Denoising (MP-PCA) is on.') : 'Denoising (MP-PCA) is off.');
+  return PRESET_WORDS.lead[name] + ' Uses ' + PRESET_WORDS.model[s.o.follow] + ' and ' + s.o.count.toLocaleString() + ' streamlines (' + s.o.per.toLocaleString() + ' for each named tract' + (s.o.tracking === 'prob' ? ', ' + TractNamer.linesFor('CC', s.o.per, s.o).toLocaleString() + ' for the largest' : '') + '). ' + (s.denoise ? (s.degibbs ? 'Denoising (MP-PCA) and Gibbs ringing removal are on.' : 'Denoising (MP-PCA) is on.') : 'Denoising (MP-PCA) is off.');
 }
 function same(a, b) { return a === b || (typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) < 1e-9); }
 function presetNow() {                                   /* the preset the settings match exactly, or 'custom' */
@@ -14657,7 +14836,7 @@ function takeSettings(from) {                            /* settings of the same
   MK.o = Object.assign({}, MK.o, from.o, { follow: pf === 'tensor' || (pf === 'gqi' && gqiOk()) || (pf === 'csd' && SCAN.info.unique >= 15 && SCAN.info.nB0 > 0) ? pf : MK.o.follow }); MK.what = from.what; MK.chosen = from.preset || '';
 }
 /* last-used settings, kept on this browser for the next visit (storage can be blocked: then they are forgotten) */
-var LAST_KEY = 'tract-explorer.settings';
+var LAST_KEY = 'tract-explorer.settings.2';   /* .2: the starting values changed on 22 Dec 2026, and settings kept from before would have carried the old ones over */
 function settingsNow() { return { info: { dims: SCAN.info.dims, voxel: SCAN.info.voxel, nB0: SCAN.info.nB0, shells: SCAN.info.shells, n: SCAN.info.n }, o: MK.o, what: MK.what, denoise: MK.denoise, degibbs: MK.degibbs, preset: MK.chosen || '' }; }   /* kept on this browser, and in a saved scene */
 function saveLast() {
   try { window.localStorage.setItem(LAST_KEY, JSON.stringify(settingsNow())); } catch (e) {}
@@ -14668,7 +14847,7 @@ function lastVisit(kind) {                               /* what was used last, 
 function cleanSettings(s, kind) {                        /* settings kept on this browser or read from a scene file, if the scan is the same kind: only plain values of the right type, inside the sliders' limits */
   try {
     if (!s || !s.o || typeof s.o !== 'object' || !s.info || !sameKind(s.info, kind)) return null;
-    var o = {}, ref = Object.assign({}, TractEngine.TRACK_DEFAULTS, { probAngle: 45, per: 300, prune: false, filter: false, commit: false, bend: false, act: true, actNamed: false, msmt: false, boot: false, dki: false, fw: false, seedGmwmi: false, pft: false });
+    var o = {}, ref = Object.assign({}, TractEngine.TRACK_DEFAULTS, { probAngle: 45, per: 1000, prune: false, filter: false, commit: false, bend: false, act: true, actNamed: false, msmt: false, boot: false, dki: false, fw: false, seedGmwmi: false, pft: false });
     Object.keys(ref).forEach(function (k) {
       var v = s.o[k], t = typeof ref[k]; if (typeof v !== t || (t === 'number' && !isFinite(v)) || (t !== 'number' && t !== 'string' && t !== 'boolean')) return;
       MK_F.forEach(function (F) { if (F.k === k && F.min !== undefined) v = Math.min(F.cap && threePanel() ? F.cap : F.max, Math.max(F.min, v)); });
@@ -14691,7 +14870,7 @@ function waitSeconds(what, s) {
   if (o.boot && !(o.follow === 'csd' && multi) && (prepChange || !SCAN.bootCache || SCAN.bootCache.model !== SCAN.model || SCAN.bootCache.result.follow !== o.follow)) t += bootVoxels() * BOOT_MS[o.follow] / 1000;   /* direction uncertainty (needBoot) */
   t += microWait();
   if (prepChange) t += SCAN.model.fit.maskVoxels * SCAN.info.n * 0.85e-6;   /* the maps are worked out again from the newly prepared scan */
-  t += what === 'named' ? 10 + 0.05 * o.per : 5 * per20k + 5 + (o.follow === 'csd' ? 35 * per20k : 0);
+  t += what === 'named' ? 10 + 0.05 * o.per + (o.follow === 'csd' && o.tracking === 'prob' ? NAMED_PROB_S * o.per / 1000 : 0) : 5 * per20k + 5 + (o.follow === 'csd' ? 35 * per20k : 0);
   return t;
 }
 /* The waits next to the presets are worked out once for a scan, when the panel opens, from what the scan has been prepared with then, and held while it stays open:
@@ -14817,10 +14996,11 @@ function noiseSeconds() { var f = SCAN.model.fit, nt = SCAN.info.n; return Math.
 function ringSeconds() { var d = SCAN.info.dims, pl = ringPlan(SCAN), sz = pl.size || [d[0], d[1]]; return Math.max(5, Math.round(pl.images * sz[0] * sz[1] * 3e-6 / 5) * 5); }   /* about 23 to 31 ms for a 96 x 96 image in the page (18 Nov 2026) */
 /* measured on the ISMRM 2015 challenge scan, strongest direction with CSD (README, "Accuracy on a scan with a known answer") */
 /* every whole-brain result says that tracing makes false bundles (ISMRM 2015: "many more invalid than valid bundles", Maier-Hein et al., 2017;
-   the Standard preset there, 2015 scoring: 60 false, 21 true; README, "Accuracy on a scan with a known answer") */
-/* how the page's tracking scored against MRtrix3 and DIPY on the same scans (docs/scoreboard.md, 13 Nov 2026); shown in the Data box's help */
-var SCORE_WORDS = 'On a phantom with known ground truth, the Standard preset produced fewer invalid pathways than MRtrix3 and DIPY, two widely used packages. It also gave lower overlap with the true tracts. Probabilistic tracking increases overlap, but its overall score remained 3 to 5 points (of 100) below MRtrix3 at equal streamline counts. On a second phantom, the Standard preset recovered 2 of 7 bundles and MRtrix3 all 7. With the FA threshold lowered to 0.1, the Standard preset recovered 4 of 7 bundles and probabilistic CSD all 7. With an added reverse phase-encoded image, probabilistic tracking scored highest, but the other packages were not given that image.';
-var FALSE_BUNDLE_WORDS = 'Whole-brain tractography also produces invalid bundles: streamlines connecting regions that are not anatomically connected. On the ISMRM 2015 challenge data, most submitted methods produced more invalid than valid bundles (Maier-Hein et al., 2017), as did the Standard preset (60 invalid, 21 valid).';
+   the Standard preset there, 2015 scoring: 96 false, 23 true, 60 and 21 before 22 Dec 2026; README, "Accuracy on a scan with a known answer") */
+/* how the page's tracking scored against MRtrix3 and DIPY on the same scans (docs/scoreboard.md; docs/validation, 22 Dec 2026); shown in the Data box's help */
+var SCORE_WORDS = 'On a phantom with known ground truth, the Standard preset scored 50.5 of 100 on the raw scan with 50,000 streamlines. At equal input and 100,000 streamlines, its tracking method, probabilistic CSD, scored 55.7. MRtrix3 scored 55.6 and DIPY 53.2 under the same conditions. Its stop levels were chosen on this phantom, which favours it. On four people that no setting was chosen on, its named tracts overlapped expert-checked references with a mean Dice of 0.50. TractSeg scored 0.51 and MRtrix3 with RecoBundles 0.45. Correction with an added reverse phase-encoded image improved the scores of every package. The Standard preset also produces more invalid bundles than earlier versions did.';
+var NAMED_PROB_S = 150;   /* probabilistic CSD at 1,000 lines a tract (5,000 for the largest), on several workers. 23 Dec 2026, 4 cores, whole runs: 4.0, 5.2 and 8.8 min on three real scans, where the page says 5, 7 and 10 */
+var FALSE_BUNDLE_WORDS = 'Whole-brain tractography also produces invalid bundles: streamlines connecting regions that are not anatomically connected. On the ISMRM 2015 challenge data, most submitted methods produced more invalid than valid bundles (Maier-Hein et al., 2017), as did the Standard preset (96 invalid, 23 valid).';
 var COMMIT_WORDS = {                                   /* "Keep lines the scan supports" (COMMIT2, commit.js); numbers from docs/accuracy.md, "Removing false lines" */
   what: 'Evaluates streamlines against the diffusion signal: each bundle connecting the same pair of regions is retained only if it is required to explain the measured signal (COMMIT2; Schiavi et al., 2020).',
   result: 'Off by default. On the ISMRM 2015 challenge data it raised valid streamlines from 53% to 59% and reduced invalid bundles from 79 to 43, but overlap with the true tracts fell from 43% to 24%. On the Fiber Cup phantom, valid streamlines rose only from 24% to 29%. It is less effective than "Keep atlas tracts only", but requires no atlas.',
@@ -15123,7 +15303,7 @@ async function useOriginal() {
   MK.running = false; busy = false; need = true; maker('#mk-correct'); if (err) { runAt('mk-corr-run'); runSay(err, true); }
 }
 function fieldText(F, v) { return (F.dp ? (+v).toFixed(F.dp) : Math.round(v).toLocaleString()) + (F.unit || ''); }
-function probOn() { return MK.o.follow === 'csd' && MK.o.tracking === 'prob' && MK.what !== 'named'; }   /* probabilistic: CSD only, and not for named tracts (far too slow) */
+function probOn() { return MK.o.follow === 'csd' && MK.o.tracking === 'prob'; }   /* probabilistic: CSD only */
 function trackOptions(what) { var o = MK.o, act = actOn(what); if (act) SCAN.model.anatomy = { text: SCAN.t1.result.text }; return { act: act ? SCAN.t1.result.tissues : null, seedGmwmi: act && o.seedGmwmi && (what || MK.what) === 'whole', pft: !!(act && o.pft && probOn()), follow: o.follow, tracking: probOn() ? 'prob' : 'det', method: o.method, faThreshold: o.faThreshold, crossGap: o.crossGap, qaThreshold: o.qaThreshold, fodThreshold: o.fodThreshold, maxAngle: probOn() ? o.probAngle : o.maxAngle, stepSize: o.stepSize, minLength: o.minLength, maxLength: o.maxLength, count: o.count, seed: o.seed, flip: trackFix().flip, axes: trackFix().axes, prune: o.prune && !probOn(), peakKeep: bootKeep() }; }
 function actOn(what) { return !!(SCAN.t1 && SCAN.t1.result && ((what || MK.what) === 'named' ? MK.o.actNamed : MK.o.act)); }   /* the T1's tissue map is used for tracking (ACT): on at first for whole-brain sets and regions, off for named tracts (it lost 5 to 8 of them on the open scans) */
 function multiShell() { return SCAN.info.nB0 > 0 && SCAN.info.shells.length > 1; }   /* CSD can then split fluid, grey and white matter (multi-tissue CSD), when asked */
@@ -15136,8 +15316,9 @@ async function needCsd() {
   if (csdReady()) return true;
   var src = SCAN.model.moved, multi = msmtOn();
   if (!src) { if (!(await prepare(SCAN, function () { return MK.stop; }, showStep))) return false; src = { vol: scanInput(), grad: SCAN.raw.grad }; }
-  var job = (await bg('TractEngine', 'csdJob', [src.vol, src.grad, SCAN.model, { msmt: multi }])), last = 0;
-  while (job.step(50) < 1) { if (MK.stop) return false; if (Date.now() - last > 150) { last = Date.now(); showStep('Estimating fibre orientations (CSD)', job.done / job.total, 'brain'); } await pause(); }
+  var job, last = 0, say = function (done, total) { if (Date.now() - last > 150) { last = Date.now(); showStep('Estimating fibre orientations (CSD)', done / total, 'brain'); } };
+  if (!multi) { if (!(await csdMany(src.vol, src.grad, SCAN.model, say))) return false; }
+  else { job = await bg('TractEngine', 'csdJob', [src.vol, src.grad, SCAN.model, { msmt: true }]); while (job.step(50) < 1) { if (MK.stop) return false; say(job.done, job.total); await pause(); } }
   SCAN.model.csdMulti = multi; return true;
 }
 /* Direction uncertainty (TractBoot, bootstrap.js): measured when the option is on, for the model tracking follows; kept until the maps change */
@@ -15145,7 +15326,7 @@ function bootOk() { return !(MK.o.follow === 'csd' && msmtOn()); }   /* not with
 function bootOn() { return !!MK.o.boot && bootOk(); }
 function bootReady() { var b = SCAN.bootCache; return !!b && b.model === SCAN.model && b.result.follow === MK.o.follow; }
 function bootKeep() { var b = SCAN.model.boot; return bootOn() && b && b.follow === MK.o.follow && b.follow !== 'tensor' ? b.keep : null; }   /* the support test: unsupported second and third directions are not followed */
-function bootVoxels() { var m = SCAN.model, n = 0; for (var v = 0; v < m.core.length; v++) if (m.core[v] && m.fa[v] > TractEngine.TRACK_DEFAULTS.faThreshold) n++; return n; }
+function bootVoxels() { var m = SCAN.model, n = 0; for (var v = 0; v < m.core.length; v++) if (m.core[v] && m.fa[v] > TractEngine.faStart(MK.o.follow)) n++; return n; }
 function bootTime() { var s = Math.max(10, Math.round(bootVoxels() * BOOT_MS[MK.o.follow] / 1e4) * 10); return s < 90 ? s + ' seconds' : Math.round(s / 60) + ' minutes'; }
 var BOOT_MS = { tensor: 0.4, gqi: 0.6, csd: 12 };   /* milliseconds a white-matter voxel with 20 samples, measured in Node on the UCLA scan (64 directions): tensor 27 s for 73,000 voxels, GQI 40 s for 72,000, CSD about 14 minutes */
 function bootBlock(o) {
@@ -15286,9 +15467,8 @@ async function runMaker() {
     if (!go) { /* stopped: nothing is tracked */ }
     else if (named) {
       await regionsReady();
-      job = (await bg('TractNamer', 'nameJob', [TractEngine, SCAN.model, atlas(), trackOptions(), { count: o.per, bend: !!o.bend }]));
-      while (!job.result && !MK.stop) { p = job.step(60); $('mk-prog').style.width = Math.round(100 * p) + '%'; $('mk-stage').textContent = job.stage + (job.detail && !job.result ? ': ' + tractName(job.detail) : ''); await pause(); }
-      if (!MK.stop) { res = job.result; if (res.error) err = res.error; else if (!res.tracts.length) err = 'No atlas tract could be traced in this scan with these settings.'; }
+      res = await nameMany(SCAN.model, atlas(), trackOptions(), { count: o.per, bend: !!o.bend }, function (share, stage, id, done, all) { $('mk-prog').style.width = Math.round(100 * share) + '%'; $('mk-stage').textContent = stage + (id ? ': ' + tractName(id) + ' (' + done + ' of ' + all + ' done)' : ''); });
+      if (MK.stop) res = null; if (res) { if (res.error) err = res.error; else if (!res.tracts.length) err = 'No atlas tract could be traced in this scan with these settings.'; }
     } else {
       if (big) res = await trackMany(SCAN.model, trackOptions(), function (k, t) { $('mk-prog').style.width = Math.round(100 * k / o.count) + '%'; $('mk-stage').textContent = 'Tracking: ' + k.toLocaleString() + ' of ' + o.count.toLocaleString() + ' streamlines, from ' + t.toLocaleString() + ' seeds'; });
       else job = (await bg('TractEngine', 'trackJob', [SCAN.model, trackOptions()]));
@@ -16141,10 +16321,10 @@ function wireBig() {
 function bigWorkers(size) {                               /* one core is left for the page; each worker holds a copy of the fibre model, together at most 1 GB */
   return Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 1, Math.floor(1e9 / Math.max(1, size))));
 }
+function drawShare(workers) { return Math.min(TractEngine.TRACK_DEFAULTS.drawMemory, 4e8 / workers); }   /* bytes of FOD values each may keep while tracking (speed only): at most 0.4 GB together */
 /* All parts of a large set, several at a time. Gives the joined result, or null when stopped. say(kept, tried) after each look. */
 async function trackMany(model, opt, say) {
-  var parts = TractEngine.trackParts(opt), m = TractEngine.trackModel(model, opt.follow), out = [], live = [], next = 0, kept = 0, tried = 0, i;
-  var most = bigWorkers(TractRemote.bytes([m, opt]));
+  var m = TractEngine.trackModel(model, opt.follow), most = bigWorkers(TractRemote.bytes([m, opt])), parts = TractEngine.trackParts(Object.assign({}, opt, { drawMemory: drawShare(most) })), out = [], live = [], next = 0, kept = 0, tried = 0, i;
   while (out.filter(Boolean).length < parts.length) {
     if (MK.stop) return null;                             /* workers nobody asks about close themselves (remote.js) */
     while (live.length < most && next < parts.length) { i = next++; live.push({ i: i, job: await bg('TractEngine', 'trackJob', [m, parts[i]]) }); if (!live[live.length - 1].job.remote) most = 1; }   /* without workers: one part after another in the page */
@@ -16156,6 +16336,46 @@ async function trackMany(model, opt, say) {
     say(kept + k, tried + t); await pause();
   }
   return TractEngine.joinParts(out, opt);
+}
+/* The CSD fit (one shell), shared out over the background workers: each fits a share of the brain's voxels, sent as a small scan holding only
+   those (csdJob's share and take, tracker.js). Sets model.csd as one job would, to the last bit; false when stopped. say(voxels done, voxels). */
+async function csdMany(vol, grad, model, say, limit) {
+  var whole = TractEngine.csdJob(vol, grad, model, {}), total = whole.total, most = Math.min(limit || 8, bigWorkers(1)), n = Math.max(1, Math.min(2 * most, Math.floor(total / 1000))), live = [], next = 0, i, share;
+  try {
+    while (whole.done < total) {
+      if (live.length < most && next < n) { i = next++; share = whole.share(i, n); live.push({ i: i, model: share[2], job: await bg('TractEngine', 'csdJob', share) }); if (!live[live.length - 1].job.remote) most = 1; }   /* one new worker a round; no worker for it: the rest one after another in the page */
+      if (MK.stop) return false;
+      var part = 0;
+      live = live.filter(function (l) { if (l.job.step(50) < 1) { part += l.job.done; return true; } whole.take(l.i, n, l.model, l.job); return false; });
+      say(whole.done + part, total); await pause();
+    }
+  } finally { live.forEach(function (l) { if (l.job.stop) l.job.stop(); }); }
+  whole.step(); return true;
+}
+/* Named tracts, shared out over the background workers (TractNamer.nameParts and joinNamed): one lines the scan up with the atlas, then several
+   track a few tracts each, the next free one taking the next few. The result is one job's own, whatever the number of workers; without
+   workers it is one job in the page. Gives what nameJob gives (error included), or null when stopped. limit: at most this many workers (for the checks). say(share done, stage, tract, tracts done, tracts). */
+async function nameMany(model, at, opt, options, say, limit) {
+  var first = await bg('TractNamer', 'nameJob', [TractEngine, model, at, opt, Object.assign({}, options, { tracts: [] })]), t0 = Date.now(), p = 0;
+  while (!first.result) { if (MK.stop) { if (first.stop) first.stop(); return null; } p = first.step(60); if (!first.result) say(p, first.stage, '', 0, 0); await pause(); }
+  if (first.result.error) return first.result;
+  var m = TractEngine.trackModel(model, opt.follow), one = { reg: first.result.reg }, most = first.remote ? Math.min(limit || 8, bigWorkers(TractRemote.bytes([m, opt]))) : 1, share = Object.assign({}, opt, { drawMemory: drawShare(most) });
+  var parts = TractNamer.nameParts(at, options.tracts, most > 1 ? 4 * most : 1), n = parts.reduce(function (a, l) { return a + l.length; }, 0), out = [], live = [], next = 0, done = 0, i;
+  try {
+    while (done < n) {
+      if (live.length < most && next < parts.length) { i = next++; live.push({ i: i, p: 0, job: await bg('TractNamer', 'nameJob', [TractEngine, m, at, share, Object.assign({}, options, one, { tracts: parts[i] })]) }); if (!live[live.length - 1].job.remote) most = 1; }   /* one new worker a round, so those at work are asked about in between. No worker for it: the rest one after another */
+      if (MK.stop) return null;
+      var part = 0;
+      live = live.filter(function (l) {
+        l.p = l.job.step(60); if (!l.job.result) { part += parts[l.i].length * Math.max(0, l.p - 0.25) / 0.75; return true; }   /* a job starts at a quarter: its lining-up is done */
+        if (l.job.result.error) throw new Error(l.job.result.error);
+        out[l.i] = l.job.result; done += parts[l.i].length; return false;
+      });
+      if (done < n) say(0.25 + 0.75 * (done + part) / n, 'Tracking named tracts', live.length ? live[0].job.detail : '', Math.floor(done + part + 1e-6), n);
+      await pause();
+    }
+  } finally { live.forEach(function (l) { if (l.job.stop) l.job.stop(); }); }   /* stopped, or one of them failed: the others end too */
+  return Object.assign(TractNamer.joinNamed(first.result, out), { seconds: first.result.seconds + (Date.now() - t0) / 1000 });
 }
 /* ---------- slices of the scan: top, front and side cuts drawn as flat planes through the 3D brain ----------
    Only for tracts made here (the sample and opened files have no scan behind them). The 8-bit maps come from TractEngine.sliceMaps, made
@@ -16999,7 +17219,7 @@ var TABLINK = /[?&]tab=(quiz|words|lab|map|net|act|explore)\b/.exec(window.locat
 try { if (window.history.state && typeof window.history.state.depth === 'number') STEP.depth = window.history.state.depth; } catch (e) { }   /* a reload in the middle of a chain of steps keeps its place, so Back still shows */
 if (LINKED) openLink(LINKED, RELOADED); else if (TABLINK && ROOM === 'learn') setMode(TABLINK[1]); else if (introWanted()) showIntro(); else if (startWanted()) startPage(true);   /* the opening page: the growing tracts and the two sections */
 lecStart(); window.__ready = true; $('status').hidden = true;
-window.__model = { goBack: goBack, get step() { return STEP; }, get lec() { return LEC; }, lecSet: lecSet, lecSubject: lecSubject, get tp() { return TP; }, tpGo: tpGo, get qz() { return QZ; }, qzSet: qzSet, qzNext: qzNext, quizNext: quizNext, exHit: exHit, get ex() { return EX; }, get cut() { return CUT; }, get str() { return STR; }, exPick: exPick, cutSet: cutSet, exEnds: exEnds, startFind: startFind, strAt: strAt, get amap() { return amapOk() ? amapModel() : null; }, get drawStart() { return DRAW0; }, get softGL() { return SOFT_GL; }, get words() { return WD; }, get net() { return NET; }, get lab() { return LAB; }, get act() { return ACT; }, actPick: actPick, get brain() { return { shell: shell, deep: deep, over: BR.over, edge: BR.edge, faces: BR.faces }; }, labMove: function (p) { labMove(p); }, S: S, prepareAgain: prepareAgain, get research() { return RESEARCH.on; }, setResearch: setResearch, runAgain: runAgain, get runs() { return RUNS; }, get bundles() { return bundles; }, get nodes() { return nodes; }, get data() { return D; }, setMode: setMode, select: select, pickNode: pickNode, goView: goView, setColour: setColour, openFiles: openFiles, get scan() { return SCAN; }, get mk() { return MK; }, maker: maker, runMaker: runMaker, saveMade: saveMade, runCorrection: runCorrection, useOriginal: useOriginal, get regions() { return REG; }, get slices() { return SL; }, get view2d() { return V2; }, set2D: function (on) { view2D(!!on && slicesOn()); sliceControls(); }, saveMaps: saveMaps, get pick() { return PK; }, pickMode: pickMode, pickLoop: pickLoop, pickApply: pickApply, pickUndo: pickUndo, get pickLine() { return pickLine; }, sliceGroup: sliceGroup, get regionMeshes() { return regionGroup.children; }, get shell() { return shell; }, get camera() { return camera; }, addRegion: addRegion, addNamed: addNamed, filterNow: filterNow, onlyRegions: onlyRegions, trackRegions: trackRegions, showAll: showAll, get regionsAtlas() { return REGIONS; }, atlas: atlas, toModel: toModel, design: design, startScreen: startScreen, showSystem: showSystem, get des() { return DES; }, cam: cam, refresh: refresh, size: size, detailsTab: detailsTab, fold: fold, get tab() { return curTab(); }, threePanel: threePanel, get draw() { return DRAW; }, setDraw: setDraw, get tubeMax() { return TUBE_MAX; }, set tubeMax(v) { TUBE_MAX = v; refresh(); }, get renderer() { return renderer; }, viewNow: viewNow, linkText: linkText, parseLink: parseLink, linkNow: linkNow, hashNow: hashNow, openLink: openLink, sceneNow: sceneNow, cleanScene: cleanScene, get pend() { return PEND; }, get lastPic() { return LASTPIC; }, get intro() { return { on: IN.on, max: IN.max, t: IN.mat ? IN.mat.uniforms.t.value : 0, seed: IN.seed, still: IN.still }; }, showIntro: showIntro, introLines: introLines, scanNeed: scanNeed, closeIntro: closeIntro, setTheme: setTheme };
+window.__model = { nameMany: Object.assign(function () { return nameMany.apply(null, arguments); }, { atlas: function () { return atlas(); }, options: function () { return trackOptions(); }, csd: function () { return csdMany.apply(null, arguments); } }), goBack: goBack, get step() { return STEP; }, get lec() { return LEC; }, lecSet: lecSet, lecSubject: lecSubject, get tp() { return TP; }, tpGo: tpGo, get qz() { return QZ; }, qzSet: qzSet, qzNext: qzNext, quizNext: quizNext, exHit: exHit, get ex() { return EX; }, get cut() { return CUT; }, get str() { return STR; }, exPick: exPick, cutSet: cutSet, exEnds: exEnds, startFind: startFind, strAt: strAt, get amap() { return amapOk() ? amapModel() : null; }, get drawStart() { return DRAW0; }, get softGL() { return SOFT_GL; }, get words() { return WD; }, get net() { return NET; }, get lab() { return LAB; }, get act() { return ACT; }, actPick: actPick, get brain() { return { shell: shell, deep: deep, over: BR.over, edge: BR.edge, faces: BR.faces }; }, labMove: function (p) { labMove(p); }, S: S, prepareAgain: prepareAgain, get research() { return RESEARCH.on; }, setResearch: setResearch, runAgain: runAgain, get runs() { return RUNS; }, get bundles() { return bundles; }, get nodes() { return nodes; }, get data() { return D; }, setMode: setMode, select: select, pickNode: pickNode, goView: goView, setColour: setColour, openFiles: openFiles, get scan() { return SCAN; }, get mk() { return MK; }, maker: maker, runMaker: runMaker, saveMade: saveMade, runCorrection: runCorrection, useOriginal: useOriginal, get regions() { return REG; }, get slices() { return SL; }, get view2d() { return V2; }, set2D: function (on) { view2D(!!on && slicesOn()); sliceControls(); }, saveMaps: saveMaps, get pick() { return PK; }, pickMode: pickMode, pickLoop: pickLoop, pickApply: pickApply, pickUndo: pickUndo, get pickLine() { return pickLine; }, sliceGroup: sliceGroup, get regionMeshes() { return regionGroup.children; }, get shell() { return shell; }, get camera() { return camera; }, addRegion: addRegion, addNamed: addNamed, filterNow: filterNow, onlyRegions: onlyRegions, trackRegions: trackRegions, showAll: showAll, get regionsAtlas() { return REGIONS; }, atlas: atlas, toModel: toModel, design: design, startScreen: startScreen, showSystem: showSystem, get des() { return DES; }, cam: cam, refresh: refresh, size: size, detailsTab: detailsTab, fold: fold, get tab() { return curTab(); }, threePanel: threePanel, get draw() { return DRAW; }, setDraw: setDraw, get tubeMax() { return TUBE_MAX; }, set tubeMax(v) { TUBE_MAX = v; refresh(); }, get renderer() { return renderer; }, viewNow: viewNow, linkText: linkText, parseLink: parseLink, linkNow: linkNow, hashNow: hashNow, openLink: openLink, sceneNow: sceneNow, cleanScene: cleanScene, get pend() { return PEND; }, get lastPic() { return LASTPIC; }, get intro() { return { on: IN.on, max: IN.max, t: IN.mat ? IN.mat.uniforms.t.value : 0, seed: IN.seed, still: IN.still }; }, showIntro: showIntro, introLines: introLines, scanNeed: scanNeed, closeIntro: closeIntro, setTheme: setTheme };
 })();
 </script>
 </body>
