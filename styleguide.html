@@ -456,6 +456,7 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
 .gloss .gl-head dt { font: 500 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }   /* the start of a section in the word list */
 .htools { display: flex; align-items: center; gap: 4px; }
 #tabrow > #back-btn { align-self: center; margin: 0 2px 0 6px; flex: none; }   /* Back at the head of the section row */
+#tabrow > #htools { flex: none; margin-left: 4px; } #app #tabrow > #htools #fold-l { display: none; }   /* Home, light mode and the word list, while the list that holds them is folded */
 .ibtn { min-width: 28px; height: 28px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; font: 600 13px/1 var(--ui); }
 #gloss-open, #dhelp-open { font: italic 700 14px/1 Georgia, "Times New Roman", serif; }
 .head .htools { margin-top: 8px; }
@@ -553,8 +554,11 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
 .ac-dot i { border-radius: 50%; background: #ffd98a; box-shadow: 0 0 0 1px #9e3d00; }
 .ac-hatch i { background: repeating-linear-gradient(135deg, #4aa3ff 0 3px, #1f4a75 3px 4.5px); }
 #app[data-theme="paper"] .ac-dot i { background: #9e3d00; }
+#ac-from small { display: block; font-weight: 400; color: var(--muted); font-size: 12.5px; } .ac-list small { color: var(--muted); font-size: inherit; margin-left: 6px; }
 #ac-from { font-weight: 600; margin: 0; }
 #ac-fx .label { line-height: 1.4; }
+#ac-read .hint + .hint { margin-top: 10px; }
+.ac-play input { min-width: 0; }
 .ac-ms { font-variant-numeric: tabular-nums; text-align: right; color: var(--text); }
 .ac-list { margin: 0; padding-left: 18px; display: grid; gap: 2px; font-size: 13px; color: var(--soft); }
 #ac-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -822,7 +826,7 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
   #app[data-layout="dock"][data-mode="learn"] #row-shell .sl-show { grid-template-columns: auto 110px; }
   #app[data-layout="dock"][data-mode="learn"] #view-bar .seg button { padding: 3px 12px; }
 }
-@media (min-width: 1000px) and (max-width: 1240px) and (min-height: 501px) { #app[data-layout="dock"][data-mode="learn"] { --cr: 218px; } #app[data-layout="dock"][data-mode="learn"] :is(#sv-size, #g-save > .label, #g-ex > .label, #g-cut > .label, #g-layers .sl-head > .label) { display: none; } #app[data-layout="dock"][data-mode="learn"] .nt-sl { grid-template-columns: 1fr 2.5em; } #app[data-layout="dock"][data-mode="learn"] .nt-sl label { grid-column: 1 / -1; } #app[data-layout="dock"][data-mode="learn"] .nt-t { font-size: 11px; } #app[data-layout="dock"][data-mode="learn"] :is(.nt-t th, .nt-t td) { padding-left: 4px; overflow-wrap: anywhere; } }   /* a small window: the Learning Lab's bar stays one row, so the 3D view keeps its half of the page */
+@media (min-width: 1000px) and (max-width: 1240px) and (min-height: 501px) { #app[data-layout="dock"][data-mode="learn"] { --cr: 218px; } .ac-play { grid-template-columns: 1fr auto; } .ac-play input { grid-row: 2; grid-column: 1 / 3; } #app[data-layout="dock"][data-mode="learn"] :is(#sv-size, #g-save > .label, #g-ex > .label, #g-cut > .label, #g-layers .sl-head > .label) { display: none; } #app[data-layout="dock"][data-mode="learn"] .nt-sl { grid-template-columns: 1fr 2.5em; } #app[data-layout="dock"][data-mode="learn"] .nt-sl label { grid-column: 1 / -1; } #app[data-layout="dock"][data-mode="learn"] .nt-t { font-size: 11px; } #app[data-layout="dock"][data-mode="learn"] :is(.nt-t th, .nt-t td) { padding-left: 4px; overflow-wrap: anywhere; } }   /* a small window: the Learning Lab's bar stays one row, so the 3D view keeps its half of the page */
 
 /* Lecture view, last so it wins over the layouts: the panels go and the brain fills the screen */
 #app[data-lecture="1"] :is(#rail, #side, #how, #tabrow, #det-head) { display: none; }

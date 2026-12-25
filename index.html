@@ -457,6 +457,7 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
 .gloss .gl-head dt { font: 500 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }   /* the start of a section in the word list */
 .htools { display: flex; align-items: center; gap: 4px; }
 #tabrow > #back-btn { align-self: center; margin: 0 2px 0 6px; flex: none; }   /* Back at the head of the section row */
+#tabrow > #htools { flex: none; margin-left: 4px; } #app #tabrow > #htools #fold-l { display: none; }   /* Home, light mode and the word list, while the list that holds them is folded */
 .ibtn { min-width: 28px; height: 28px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; font: 600 13px/1 var(--ui); }
 #gloss-open, #dhelp-open { font: italic 700 14px/1 Georgia, "Times New Roman", serif; }
 .head .htools { margin-top: 8px; }
@@ -554,8 +555,11 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
 .ac-dot i { border-radius: 50%; background: #ffd98a; box-shadow: 0 0 0 1px #9e3d00; }
 .ac-hatch i { background: repeating-linear-gradient(135deg, #4aa3ff 0 3px, #1f4a75 3px 4.5px); }
 #app[data-theme="paper"] .ac-dot i { background: #9e3d00; }
+#ac-from small { display: block; font-weight: 400; color: var(--muted); font-size: 12.5px; } .ac-list small { color: var(--muted); font-size: inherit; margin-left: 6px; }
 #ac-from { font-weight: 600; margin: 0; }
 #ac-fx .label { line-height: 1.4; }
+#ac-read .hint + .hint { margin-top: 10px; }
+.ac-play input { min-width: 0; }
 .ac-ms { font-variant-numeric: tabular-nums; text-align: right; color: var(--text); }
 .ac-list { margin: 0; padding-left: 18px; display: grid; gap: 2px; font-size: 13px; color: var(--soft); }
 #ac-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -823,7 +827,7 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
   #app[data-layout="dock"][data-mode="learn"] #row-shell .sl-show { grid-template-columns: auto 110px; }
   #app[data-layout="dock"][data-mode="learn"] #view-bar .seg button { padding: 3px 12px; }
 }
-@media (min-width: 1000px) and (max-width: 1240px) and (min-height: 501px) { #app[data-layout="dock"][data-mode="learn"] { --cr: 218px; } #app[data-layout="dock"][data-mode="learn"] :is(#sv-size, #g-save > .label, #g-ex > .label, #g-cut > .label, #g-layers .sl-head > .label) { display: none; } #app[data-layout="dock"][data-mode="learn"] .nt-sl { grid-template-columns: 1fr 2.5em; } #app[data-layout="dock"][data-mode="learn"] .nt-sl label { grid-column: 1 / -1; } #app[data-layout="dock"][data-mode="learn"] .nt-t { font-size: 11px; } #app[data-layout="dock"][data-mode="learn"] :is(.nt-t th, .nt-t td) { padding-left: 4px; overflow-wrap: anywhere; } }   /* a small window: the Learning Lab's bar stays one row, so the 3D view keeps its half of the page */
+@media (min-width: 1000px) and (max-width: 1240px) and (min-height: 501px) { #app[data-layout="dock"][data-mode="learn"] { --cr: 218px; } .ac-play { grid-template-columns: 1fr auto; } .ac-play input { grid-row: 2; grid-column: 1 / 3; } #app[data-layout="dock"][data-mode="learn"] :is(#sv-size, #g-save > .label, #g-ex > .label, #g-cut > .label, #g-layers .sl-head > .label) { display: none; } #app[data-layout="dock"][data-mode="learn"] .nt-sl { grid-template-columns: 1fr 2.5em; } #app[data-layout="dock"][data-mode="learn"] .nt-sl label { grid-column: 1 / -1; } #app[data-layout="dock"][data-mode="learn"] .nt-t { font-size: 11px; } #app[data-layout="dock"][data-mode="learn"] :is(.nt-t th, .nt-t td) { padding-left: 4px; overflow-wrap: anywhere; } }   /* a small window: the Learning Lab's bar stays one row, so the 3D view keeps its half of the page */
 
 /* Lecture view, last so it wins over the layouts: the panels go and the brain fills the screen */
 #app[data-lecture="1"] :is(#rail, #side, #how, #tabrow, #det-head) { display: none; }
@@ -12734,14 +12738,21 @@ function netPulse() {
 /* ---------- Activity simulation (activity.js), the Learning Lab only, on the sample's own connection table (#netref): a short stimulus to one region,
    chosen by a click on the brain or from the list, and its spread, played slowly as a tint on the brain. One tract can be removed: the same stimulus
    is run again and the differences are listed. Runs in the page; nothing is saved. */
-var ACT = { src: 0, cut: '', view: 'whole', K: 1, t: 0, on: false, last: 0, drawn: 0, whole: null, less: null, near: {}, touch: 'none', lines: null, at: null, dots: null, arcs: null }, ACT_SLOW = 40, ACT_FIRST = 63, ACT_HUE = 0x4aa3ff;
+var ACT = { src: 0, cut: '', view: 'whole', K: 1, t: 0, on: false, last: 0, drawn: 0, whole: null, less: null, near: {}, touch: 'none', lines: null, at: null, dots: null, arcs: null, peak: false }, ACT_SLOW = 40, ACT_FIRST = 63, ACT_HUE = 0x4aa3ff;
 function actOk() { return netOk() && brainOk() && typeof TractActivity !== 'undefined'; }
+/* A region's name for this section: the gyrus first, which a student can find, and the atlas's own label after it */
+function actName(r) {
+  var n = netName(r), g = TractActivity.GYRI[r - 17], side = n.side === 'L' ? 'Left ' : 'Right ', p = n.full.split(' \u00b7 '), main, tag = '';
+  if (g) { main = side + g; tag = p[1] || ''; } else main = p[0].replace(/^Cerebellum (.*?) \((L|R)\)$/, function (m, a) { return side + 'cerebellum, ' + a; });
+  return { main: main, tag: tag, text: main + (tag ? ' (' + tag + ')' : ''), html: esc(main) + (tag ? '<small>' + esc(tag) + '</small>' : '') };
+}
 function actNow() { return ACT.view === 'cut' && ACT.less ? ACT.less : ACT.whole; }
 function actNet(skip) { var N = netData(); ACT.way = ACT.way || TractActivity.ways(TractWords.flow, TractWords.reversed, N.names, wordsData().centres); return TractActivity.build(N.json, N.R, N.start, skip, ACT.way); }
 function actPct(x) { x *= 100; return x < 0.1 ? 'under 0.1' : x < 10 ? x.toFixed(1) : Math.round(x) + ''; }
 function actTint() {   /* region -> share of the tint at the moment shown, on a logarithmic scale; the stimulated region is always full amber, so it can be found at every moment */
   var r = actNow(), t = {}; if (!r) return t;
-  for (var i = 0, at = Math.round(ACT.t) * r.n; i < r.n; i++) { var x = r.frames[at + i]; if (x >= TractActivity.REACHED) t[i + 1] = Math.max(0.05, Math.round(20 * Math.min(1, Math.log(x / TractActivity.REACHED) / Math.log(0.5 / TractActivity.REACHED))) / 20); }
+  for (var i = 0, at = Math.round(ACT.t) * r.n; i < r.n; i++) { var x = ACT.peak ? r.peak[i + 1] : r.frames[at + i];   /* once it has played to the end: every region reached, each at its largest rise */
+    if (x >= TractActivity.REACHED) t[i + 1] = Math.max(0.05, Math.round(20 * Math.min(1, Math.log(x / TractActivity.REACHED) / Math.log(0.5 / TractActivity.REACHED))) / 20); }
   t[ACT.src] = 1; return t;
 }
 function actTract(id) { return bundles.filter(function (B) { return B.d.id === id; })[0]; }
@@ -12761,24 +12772,25 @@ function actBar(t) { var l = actLast(), p = actPace(), end = l * p + (TractActiv
 function actAt(v) { if (v >= 1000) return TractActivity.P.show; var l = actLast(), p = actPace(), d = v / 1000 * (l * p + (TractActivity.P.show - l) * ACT_SLOW); return Math.min(TractActivity.P.show, d < l * p ? d / p : l + (d - l * p) / ACT_SLOW); }
 function actPane() {
   var T = TractActivity.WORDS, N = netData(), p = function (t) { return '<p class="hint">' + esc(t) + '</p>'; }, groups = {}, r;
-  for (r = 1; r < N.R; r++) { var a = N.at[r], g = a.atlas === 'Schaefer 2018' ? 'Cortex, ' + (a.side === 'L' ? 'left' : 'right') : a.atlas === 'Tian 2020' ? 'Subcortical' : a.atlas === 'Diedrichsen 2009' ? 'Cerebellum' : 'Brainstem'; (groups[g] = groups[g] || []).push([r, netName(r).full]); }
+  for (r = 1; r < N.R; r++) { var a = N.at[r], g = a.atlas === 'Schaefer 2018' ? 'Cortex, ' + (a.side === 'L' ? 'left' : 'right') : a.atlas === 'Tian 2020' ? 'Subcortical' : a.atlas === 'Diedrichsen 2009' ? 'Cerebellum' : 'Brainstem'; (groups[g] = groups[g] || []).push([r, actName(r).text]); }
   $('pane-act').innerHTML =   /* Play and the region come first, so a small phone shows them without scrolling */
-    '<div class="group" id="ac-run" hidden><div class="ac-play"><button class="primary" id="ac-play" type="button">Play</button><input type="range" id="ac-t" min="0" max="1000" step="1" value="0" aria-label="Time after the start of the stimulus"><span class="ac-ms" id="ac-t-v"></span></div><p class="hint" id="ac-alone" hidden></p><div class="legend" id="ac-key"><span><i style="background:#ffa834"></i>Stimulated</span><span><i style="background:#4aa3ff"></i>Reached, deeper for a larger rise</span><span class="ac-dot"><i></i>Signal on its way</span><span class="ac-hatch"><i></i>Deep part, seen through the brain</span></div><p class="hint" id="ac-pace"></p></div>' +
+    '<div class="group" id="ac-run" hidden><div class="ac-play"><button class="primary" id="ac-play" type="button">Play</button><input type="range" id="ac-t" min="0" max="1000" step="1" value="0" aria-label="Time after the start of the stimulus"><span class="ac-ms" id="ac-t-v"></span></div><p class="hint" id="ac-alone" hidden></p><p class="hint" id="ac-end" hidden><b>Finished.</b> The brain shows every region reached, each at its largest rise.</p><div class="legend" id="ac-key"><span><i style="background:#ffa834"></i>Stimulated</span><span><i style="background:#4aa3ff"></i>Reached, deeper for a larger rise</span><span class="ac-dot"><i></i>Signal on its way</span><span class="ac-hatch"><i></i>Deep part, seen through the brain</span></div><p class="hint" id="ac-pace"></p></div>' +
     '<div class="group"><label class="label" for="ac-src">Stimulated region</label><select class="ac-sel" id="ac-src"><option value="0">Select a region</option>' + Object.keys(groups).map(function (g) { return '<optgroup label="' + g + '">' + groups[g].map(function (x) { return '<option value="' + x[0] + '">' + esc(x[1]) + '</option>'; }).join('') + '</optgroup>'; }).join('') + '</select><p class="hint">Click the brain surface to stimulate the region there. Subcortical regions are in the list.</p></div>' +
     '<div class="group" id="ac-sum"></div>' +
     '<div class="group"><p class="lead"><b>' + esc(T.title) + ':</b> ' + esc(T.intro) + '</p>' + p(T.model) + '</div>' +
     '<div class="group" id="ac-cuts" hidden><label class="label" for="ac-cut">Remove a tract</label><select class="ac-sel" id="ac-cut"></select><div class="seg" id="ac-view" role="group" aria-label="Tract" hidden><button type="button" data-v="whole">With the tract</button><button type="button" data-v="cut">Without it</button></div><div class="group" id="ac-fx" hidden></div></div>' +
-    '<div class="group"><div class="nt-sl"><label for="ac-k">Coupling</label><input type="range" id="ac-k" min="0.5" max="1.5" step="0.05" value="1"><output id="ac-k-v" for="ac-k">1.00</output></div>' + p(T.coupling) + '</div>' +
+    '<div class="group"><div class="nt-sl"><label for="ac-k">Coupling</label><input type="range" id="ac-k" min="0.5" max="1.5" step="0.05" value="1"><output id="ac-k-v" for="ac-k">1.00</output></div></div>' +
     '<div class="group"><p class="hint" id="ac-model">' + esc(T.direction) + '</p>' + p(T.limits) + '</div>' +
+    '<details class="fold" id="ac-read"><summary>How to read this</summary>' + p('The moving lights stand for the signal spreading. Each one leaves the region you chose and arrives when this model says that region was reached, so the timing is the model\'s own. The curve joins the middle of one region to the middle of another: it shows that the two are connected, not the path the fibres take. The first ' + ACT_LINES + ' regions reached carry one.').replace('<p ', '<p id="ac-curves" ') + p(T.coupling) + p(T.way) + p(T.names) + '</details>' +
     '<div class="group" id="ac-res"></div><p class="sr" id="ac-live" role="status"></p>' +
     '<details class="fold" id="ac-how"><summary>The model</summary><ul class="nt-ul">' + T.how.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></details>' +
     '<details class="fold" id="ac-judge"><summary>Assessing the result</summary><ul class="nt-ul">' + T.judge.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></details>' +
     '<details class="srcs"><summary>Sources (' + T.refs.length + ')</summary><ul>' + T.refs.map(function (x) { return '<li><a href="' + esc(x[1]) + '" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">' + esc(x[0]) + '</a></li>'; }).join('') + '</ul></details>' +
-    '<p class="hint">Sample tracts: HCP-1065 tract atlas (Yeh, 2022), CC BY-SA 4.0. Regions: Schaefer (2018), Tian (2020), Diedrichsen (2009) and Iglesias (2015).</p>';
+    '<p class="hint">Sample tracts: HCP-1065 tract atlas (Yeh, 2022), CC BY-SA 4.0. Regions: Schaefer (2018), Tian (2020), Diedrichsen (2009) and Iglesias (2015). Names of gyri: DKT atlas (Klein and Tourville, 2012), CC BY 4.0.</p>';
   $('ac-src').onchange = function () { actPick(+this.value); };
   $('ac-k').oninput = function () { $('ac-k-v').textContent = (+this.value).toFixed(2); }; $('ac-k').onchange = function () { ACT.K = +this.value; $('ac-k-v').textContent = ACT.K.toFixed(2); actRun(); };
   $('ac-play').onclick = function () { if (ACT.on) actStop(); else actStart(ACT.t >= TractActivity.P.show || ACT.parked ? 0 : ACT.t, true); };
-  $('ac-t').oninput = function () { ACT.parked = false; ACT.t = actAt(+this.value); actStop(); actTime(); actPulse(); refresh(); };   /* the pulses follow the slider, not only the playing */
+  $('ac-t').oninput = function () { ACT.parked = ACT.peak = false; ACT.t = actAt(+this.value); actStop(); actTime(); actPulse(); refresh(); };   /* the pulses follow the slider, not only the playing */
   $('ac-t').onkeydown = function (e) { var d = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 }[e.key]; if (!d || e.ctrlKey || e.metaKey || e.altKey) return; e.preventDefault(); this.value = +this.value + d; this.oninput(); };   /* a thousand places is right for a pointer and too fine for the keyboard */
   $('ac-cut').onchange = function () { ACT.cut = this.value; ACT.view = ACT.cut ? 'cut' : 'whole'; actRun(); };
   Array.prototype.forEach.call($('ac-view').children, function (b) { b.onclick = function () { ACT.view = b.getAttribute('data-v'); actDots(); actShow(); actStart(0); }; });   /* with and without the tract are two different runs, so the pulses are built again */
@@ -12788,7 +12800,7 @@ function actPick(r) {   /* another region: the removed tract stays removed only 
   ACT.src = r; ACT.cut = ''; ACT.view = 'whole'; $('ac-src').value = r; actRun();
 }
 function actRun() {
-  ACT.t = 0; actStop(); ACT.near = {}; ACT.whole = ACT.less = null;
+  ACT.t = 0; ACT.peak = false; actStop(); ACT.near = {}; ACT.whole = ACT.less = null;
   if (ACT.src) {
     ACT.whole = TractActivity.spread(actNet(), ACT.src, ACT.K);
     if (ACT.cut) { var s = {}; s[ACT.cut] = true; var cn = actNet(s); ACT.less = TractActivity.spread(cn, ACT.src, ACT.K); ACT.touch = TractActivity.reach(actNet(), cn, ACT.whole); }
@@ -12800,7 +12812,7 @@ function actRun() {
   actDots(); actShow(); if (ACT.src) actStart(0);
 }
 function actStart(t, asked) {   /* with reduced motion nothing plays by itself: the brain shows one moment, 30 ms in, and Play runs it from the start */
-  ACT.parked = REDUCE.matches && !asked;
+  ACT.parked = REDUCE.matches && !asked; ACT.peak = false;
   if (ACT.parked) { ACT.t = 30; actStop(); actTime(); actPulse(); refresh(); return; }
   ACT.t = t; ACT.on = true; ACT.last = performance.now(); ACT.drawn = 0; $('ac-play').textContent = 'Pause'; actTime(); refresh();
 }
@@ -12808,13 +12820,14 @@ function actStop() { ACT.on = false; if ($('ac-play')) $('ac-play').textContent 
 function actTick() {   /* each drawn frame while playing; the brain is recoloured at most 15 times a second */
   var now = performance.now(); ACT.t = Math.min(TractActivity.P.show, ACT.t + Math.min(250, now - ACT.last) / (ACT.t < actLast() ? actPace() : ACT_SLOW)); ACT.last = now;
   if (now - ACT.drawn < 66 && ACT.t < TractActivity.P.show) return;
-  ACT.drawn = now; if (ACT.t >= TractActivity.P.show) actStop(); actTime(); brainTint(); actPulse(); need = true;
+  ACT.drawn = now; if (ACT.t >= TractActivity.P.show) { ACT.peak = true; actStop(); } actTime(); brainTint(); actPulse(); need = true;
 }
 function actTime() {   /* tenths while the signal is arriving, because whole milliseconds hardly move then */
-  var ms = ACT.t < actLast() ? ACT.t.toFixed(1) : Math.round(ACT.t); $('ac-t').value = actBar(ACT.t); $('ac-t').setAttribute('aria-valuetext', ms + ' milliseconds'); $('ac-t-v').textContent = ms + ' ms';
+  var ms = ACT.t < actLast() ? ACT.t.toFixed(1) : Math.round(ACT.t); $('ac-t').value = actBar(ACT.t); $('ac-t').setAttribute('aria-valuetext', ACT.peak ? 'finished' : ms + ' milliseconds'); $('ac-t-v').textContent = ACT.peak ? 'End' : ms + ' ms';
+  $('ac-end').hidden = !ACT.peak || actNow().reached.length < 2;
 }
 function actShow() {
-  var T = TractActivity.WORDS, r = actNow(), w = ACT.whole, name = function (q) { return esc(netName(q).full); }, h = '', sum = '', fx = '';
+  var T = TractActivity.WORDS, r = actNow(), w = ACT.whole, name = function (q) { return actName(q).html; }, h = '', sum = '', fx = '';
   $('ac-run').hidden = $('ac-cuts').hidden = !ACT.src; $('ac-view').hidden = !ACT.cut;
   Array.prototype.forEach.call($('ac-view').children, function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-v') === ACT.view); });
   if (r) {
@@ -12831,8 +12844,7 @@ function actShow() {
     }
     if (others.length) h += '<div class="label">Order of arrival' + (ACT.cut ? (ACT.view === 'cut' ? ', without the tract' : ', with the tract') : '') + '</div><table class="nt-t" id="ac-order"><thead><tr><th scope="col">Region</th><th scope="col">Arrival</th><th scope="col">Peak rise</th></tr></thead><tbody>' + r.reached.slice(0, 11).map(function (q) { return '<tr' + (q === ACT.src ? ' class="on"' : '') + '><th scope="row">' + name(q) + '</th><td>' + r.at[q].toFixed(1) + ' ms</td><td>' + actPct(r.peak[q]) + '</td></tr>'; }).join('') + '</tbody></table><p class="hint">' + (others.length > 10 ? 'The first 10 of ' + others.length + ' regions. ' : '') + 'Peak rise is in percentage points of active excitatory neurons. Times are simulated, not measured.</p>';
   }
-  h += '<p class="hint" id="ac-curves">The moving lights stand for the signal spreading. Each one leaves the region you chose and arrives when this model says that region was reached, so the timing is the model\'s own. The curve joins the middle of one region to the middle of another: it shows that the two are connected, not the path the fibres take. The first ' + ACT_LINES + ' regions reached carry one.</p>';
-  $('ac-sum').innerHTML = sum; $('ac-sum').hidden = !sum; $('ac-fx').innerHTML = fx; $('ac-fx').hidden = !fx; $('ac-res').innerHTML = h; $('ac-live').textContent = r ? netName(ACT.src).full + (ACT.cut ? (ACT.view === 'cut' ? ', without the tract' : ', with the tract') : '') + ': ' + (r.reached.length - 1) + ' other regions reached.' : ''; refresh();
+  $('ac-sum').innerHTML = sum; $('ac-sum').hidden = !sum; $('ac-fx').innerHTML = fx; $('ac-fx').hidden = !fx; $('ac-res').innerHTML = h; $('ac-live').textContent = r ? actName(ACT.src).text + (ACT.cut ? (ACT.view === 'cut' ? ', without the tract' : ', with the tract') : '') + ': ' + (r.reached.length - 1) + ' other regions reached.' : ''; refresh();
 }
 function actRegion(e) { var h = shell && shell.visible ? cast(e, [shell]) : null; return h && h.face ? shell.userData.region[h.face.a] : 0; }   /* the region under the pointer; none while the Brain layer is off */
 function actClick(e) { var r = actRegion(e); if (r) actPick(r); }
@@ -13567,7 +13579,8 @@ function learnArrange(three) {
     row.insertBefore($('back-btn'), st);                 /* Back sits at the head of the section row, which is on screen in every section */
   }
   if (three) { $('rail').insertBefore(row, $('rail').firstChild); det.insertBefore(hd, det.firstChild); hd.appendChild($('fold-r')); $('pane-tracts').appendChild($('ex-side')); $('view-bar').insertBefore($('g-ex'), $('g-save')); $('view-bar').insertBefore($('g-cut'), $('g-save')); }
-  else { if (hd.parentNode) hd.parentNode.removeChild(hd); row.appendChild($('fold-r')); det.insertBefore(row, det.firstChild); $('pane-explore').appendChild($('ex-side')); $('ex-side').insertBefore($('g-ex'), $('ex-side').children[1]); $('ex-side').insertBefore($('g-cut'), $('ex-side').children[1]); }
+  else { row.appendChild($('fold-r')); if (hd.parentNode) hd.parentNode.removeChild(hd);   /* the button leaves first: it sits in this heading, and is not found once the heading is off the page */
+    det.insertBefore(row, det.firstChild); $('pane-explore').appendChild($('ex-side')); $('ex-side').insertBefore($('g-ex'), $('ex-side').children[1]); $('ex-side').insertBefore($('g-cut'), $('ex-side').children[1]); }
   $('l-shell-op').max = 100; learnTabs();
 }
 /* the opacity slider keeps one value for Explore, where the brain itself is the subject and starts solid, and one for the other sections */
@@ -14466,7 +14479,7 @@ function panes() {
 }
 var SIDE = { on: false, folded: false };
 function sideRoom() {   /* the left list folds away while a section that does not use it is open (not remembered), and comes back after */
-  var app = $('app'), on = ROOM === 'learn' && threePanel() && ['map', 'dia', 'words', 'quiz'].indexOf(S.mode) >= 0; if (on === SIDE.on) return; SIDE.on = on;
+  var app = $('app'), on = ROOM === 'learn' && threePanel() && ['map', 'dia', 'words', 'quiz', 'act'].indexOf(S.mode) >= 0; if (on === SIDE.on) return; SIDE.on = on;
   if (on && !app.classList.contains('fold-l')) { SIDE.folded = true; app.classList.add('fold-l'); foldState(); requestAnimationFrame(size); }
   else if (!on && SIDE.folded) { SIDE.folded = false; app.classList.remove('fold-l'); foldState(); requestAnimationFrame(size); }
 }
@@ -14500,10 +14513,12 @@ var FOLD_KEY = 'tract-explorer.fold';
 function foldState() {
   var app = $('app'), l = app.classList.contains('fold-l'), r = app.classList.contains('fold-r');
   $('fold-l').setAttribute('aria-expanded', !l); $('unfold-l').setAttribute('aria-expanded', !l); $('fold-r').setAttribute('aria-expanded', !r); $('unfold-r').setAttribute('aria-expanded', !r);
+  if (ROOM === 'learn') { var ht = $('htools'), row = l && threePanel(); if (row && ht.parentNode !== $('tabrow')) $('tabrow').appendChild(ht); else if (!row && ht.parentNode === $('tabrow')) $('eyebrow').parentNode.insertBefore(ht, $('room-name')); }   /* Home, light mode and the word list stay on screen while the panel that holds them is folded */
 }
 function fold(side, on, focusTo) {
+  if (side === 'l') SIDE.folded = false;   /* the visitor's own choice now, so sideRoom leaves it alone */
   $('app').classList.toggle('fold-' + side, on); foldState();
-  try { window.localStorage.setItem(FOLD_KEY, JSON.stringify({ l: $('app').classList.contains('fold-l'), r: $('app').classList.contains('fold-r') })); } catch (e) {}
+  try { window.localStorage.setItem(FOLD_KEY, JSON.stringify({ l: $('app').classList.contains('fold-l') && !SIDE.folded, r: $('app').classList.contains('fold-r') })); } catch (e) {}
   if (focusTo) $(focusTo).focus({ preventScroll: true });
   size();
 }
@@ -16877,7 +16892,7 @@ function hover(e) {
   var tip = $('tip'), text = '';
   if (S.mode === 'wiring' && !endsMode()) { var h = cast(e, nodes.filter(function (n) { return n.mesh.visible; }).map(function (n) { return n.mesh; })); if (h) text = h.object.userData.node.full; }
   else if (S.mode === 'explore' || tpOn()) { text = strName(exHit(e)); }
-  else if (S.mode === 'act') { var ar = actRegion(e); if (ar) text = netName(ar).full; }
+  else if (S.mode === 'act') { var ar = actRegion(e); if (ar) text = actName(ar).text; }
   else if (deep.visible && deep.children.length && S.mode === 'tracts') { var d = cast(e, deep.children); if (d) text = d.object.userData.tip; }
   if (!text && S.mode !== 'wiring' && !(S.mode === 'quiz' && qzOpen()) && cutOn()) { var cf = cutHit(e); if (cf) text = strName(cf.what); }   /* the cut face names what is under the pointer in every section */
   canvas.classList.toggle('on-pick', !!text && !PK.on && !REG.placing && !canvas.classList.contains('on-ball'));   /* something nameable is under the pointer and a click opens it: the cursor says so */
