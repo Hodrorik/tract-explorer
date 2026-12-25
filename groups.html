@@ -501,6 +501,136 @@ var TractGroups = (function () {
 if (typeof module !== 'undefined' && module.exports) module.exports = TractGroups;
 if (typeof window !== 'undefined') window.TractGroups = TractGroups;
 </script>
+<script>/* TractGroupTable: what the Group comparison page (groups.js) and the connector for Claude (connector/study.js) share: opened tables of measures into
+   people, the people table joined to them, how a column is used, and the sentences of a result. The statistics are in groupstats.js. */
+var TractGroupTable = (function () {
+  'use strict';
+  var G = typeof require === 'function' && typeof module !== 'undefined' ? require('./groupstats.js') : window.TractGroups, MOTION = 'head_motion_mm', DISCLAIMER = 'A learning tool. Not for diagnosis, treatment or surgical planning, or any decision about a person\'s care.';
+  var GROUPISH = /^(group|diagnosis|dx|condition|arm)$/i, CONTROLS = /^(controls?|hc|healthy.*|con|ctrl|cn|td|typical.*|unaffected|0|a|none)$/i;
+  var plural = function (n, w) { return n.toLocaleString('en') + ' ' + (n === 1 ? w : w === 'person' ? 'people' : w + 's'); };
+  var UNIT = { MD: 1, AD: 1, RD: 1, MDt: 1 }, NAMES = { FA: 'FA (fractional anisotropy)', MD: 'MD (mean diffusivity)', AD: 'AD (axial diffusivity)', RD: 'RD (radial diffusivity)', QA: 'QA (quantitative anisotropy)', QAraw: 'QA, not normalised', MK: 'MK (mean kurtosis)', AK: 'AK (axial kurtosis)', RK: 'RK (radial kurtosis)', KFA: 'KFA (kurtosis anisotropy)', FW: 'FW (free-water fraction)', FAt: 'Tissue FA', MDt: 'Tissue MD' };
+  var label = function (m) { return NAMES[m] || G.SHAPES[m] || m; }, short = function (m) { return G.SHAPES[m] ? G.SHAPES[m].toLowerCase() : m === 'QAraw' ? 'QA' : m; };
+  var unit = function (m) { return UNIT[m] ? '10⁻³ mm²/s' : /_mm$/.test(m) ? 'mm' : ''; }, scale = function (m) { return UNIT[m] ? 1000 : 1; };
+  var num = function (v, m, sign) { var s = (Math.abs(v) * scale(m)).toFixed(/_mm$/.test(m) ? 1 : 3); return (v < 0 && +s !== 0 ? '−' : sign && +s !== 0 ? '+' : '') + s; };
+  var pv = function (p) { return p < 0.001 ? (p < 0.0001 ? '<0.0001' : p.toFixed(4)) : p.toFixed(3); }, dz = function (d) { return (d < 0 ? '−' : '+') + Math.abs(d).toFixed(2); };
+  var blank = function (x) { x = x == null ? '' : String(x).trim(); return /^(n\/?a|nan|null|-|\.)$/i.test(x) ? '' : x; };
+
+  /* ---------- tables ---------- */
+  /* the measures and records in a .zip, stored or deflated: [{ name, deflated, data }]. want: which names, when not these */
+  function zipped(buf, want) {
+    var v = new DataView(buf), u = new Uint8Array(buf), e = u.length - 22, out = [], i, at; while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
+    if (e < 0) throw new Error('The .zip file is damaged.');
+    for (i = 0, at = v.getUint32(e + 16, true); i < v.getUint16(e + 10, true); i++) {
+      if (v.getUint32(at, true) !== 0x02014b50) throw new Error('The .zip file is damaged.');
+      var how = v.getUint16(at + 10, true), size = v.getUint32(at + 20, true), nl = v.getUint16(at + 28, true), lo = v.getUint32(at + 42, true), name = new TextDecoder().decode(u.subarray(at + 46, at + 46 + nl));
+      if ((want || /(measures\.csv|_history\.json)$/i).test(name) && !/(^|\/)(\.|__MACOSX)/.test(name)) {
+        var st = lo + 30 + v.getUint16(lo + 26, true) + v.getUint16(lo + 28, true), raw = u.subarray(st, st + size);
+        if (how !== 0 && how !== 8) throw new Error('The .zip file uses a compression that cannot be read here.');
+        out.push({ name: name.replace(/^.*\//, ''), deflated: how === 8, data: raw });
+      }
+      at += 46 + nl + v.getUint16(at + 30, true) + v.getUint16(at + 32, true);
+    }
+    return out;
+  }
+  function idOf(name) { return name.replace(/\.(zip|csv|txt|tsv)$/i, '').replace(/_?measures(?=( \(\d+\))?$)/i, '').replace(/_(named|whole_brain|selection)(?=( \(\d+\))?$)/i, '') || name; }
+  /* Opened files into people. P: the people so far, added to. HIST: processing records still without a person. list: [{ name, zip, inside: [{ name,
+     text }], error }]. Returns what could not be read, the names opened twice or not told apart, and the people table when one was among them. */
+  function gather(P, HIST, list) {
+    var bad = [], got = [], people = null, i, f, inside, j, dup = [];
+    for (i = 0; i < list.length; i++) {
+      f = list[i];
+      try {
+        if (f.error) throw new Error(f.error); inside = f.inside; if (f.zip && !inside.some(function (x) { return /\.csv$/i.test(x.name); })) throw new Error('It holds no table of measures.');
+        var tables = inside.filter(function (x) { return !/\.json$/i.test(x.name); });
+        for (j = 0; j < inside.length; j++) {
+          var x = inside[j], id = idOf(tables.length === 1 && f.zip ? f.name : x.name);
+          if (/\.json$/i.test(x.name)) { var h = G.readHistory(x.text, tables.length === 1 ? id : ''); Object.keys(h).forEach(function (k) { if (k) got.push({ id: k, hist: h[k], file: f }); }); continue; }
+          if (!/\btract\b/.test(x.text.split('\n')[0]) && list.length > 1 && !people && !f.zip) { people = f; continue; }   /* a people table opened together with the measures */
+          G.readMeasures(x.text, id).forEach(function (p) { p.file = f; got.push(p); });
+        }
+      } catch (e) { bad.push({ name: f.name, why: e.message }); }
+    }
+    got.forEach(function (p) {
+      if (p.hist) return;
+      var base = p.id, k = 2; while (P.some(function (q) { return q.id === p.id; })) p.id = base + ' (' + k++ + ')'; if (p.id !== base) dup.push(p.id);
+      P.push({ id: p.id, tracts: p.tracts, row: {}, from: base, file: p.file });
+    });
+    /* a record belongs to the table in the same .zip, else to the person of that name opened together with it, else to the one of that name still
+       without a record; never to someone who has one, because two batches can use the same names */
+    var give = function (p, h) { p.settings = h.settings; if (h.motion != null) p.row[MOTION] = String(h.motion); }, unsure = [];
+    got.forEach(function (h) {
+      if (!h.hist) return; var free = P.filter(function (p) { return p.from === h.id && !p.settings; }), same = free.filter(function (p) { return p.file === h.file; }), now = free.filter(function (p) { return list.indexOf(p.file) >= 0; }), own = same.length ? same : now.length ? now : free;
+      if (own.length === 1) give(own[0], h.hist); else if (own.length) unsure.push(h.id); else HIST[h.id] = h.hist;
+    });
+    P.forEach(function (p) { var h = !p.settings && HIST[p.from]; if (h) { give(p, h); delete HIST[p.from]; } });
+    return { bad: bad, dup: dup, unsure: unsure, people: people };
+  }
+  function maps(P) { var m = {}, s = {}; P.forEach(function (p) { Object.keys(p.tracts).forEach(function (t) { Object.keys(p.tracts[t].mean).forEach(function (k) { if (G.SHAPES[k]) s[k] = 1; else m[k.replace(/_mean$/, '')] = 1; }); }); }); return Object.keys(m).concat(Object.keys(G.SHAPES).filter(function (k) { return s[k]; })); }
+  function tractList(P) { var o = [], n = {}; P.forEach(function (p) { Object.keys(p.tracts).forEach(function (t) { if (!n[t]) { n[t] = 1; o.push([t, p.tracts[t].name]); } }); }); return o; }
+  /* The people table joined to the people, by name. Returns { found, without, unknown, twice, columns, idColumn }, or { unreadable } when it is not such
+     a table. With nobody found nothing is changed. */
+  function join(P, text) {
+    var t = G.parseTable(text), idc = t.head.findIndex(function (h) { return /^(participant_id|participant|id|subject|subject_id|scan|scan_id)$/i.test(h); }), seen = {}, twice = [], unknown = []; if (idc < 0) idc = 0;
+    var names = t.head.map(function (h, i) { return i === idc || !h ? null : h; }), found = 0;
+    if (t.head.length < 2 || !t.rows.length) return { unreadable: true };
+    P.forEach(function (p) { p.old = p.row; p.row = {}; if (p.old[MOTION] && names.indexOf(MOTION) < 0) p.row[MOTION] = p.old[MOTION]; p.hit = false; });
+    t.rows.forEach(function (r) {
+      var k = G.idKey(r[idc] || ''); if (!k) return; if (seen[k]) return twice.push(r[idc]); seen[k] = 1;
+      var p = P.filter(function (q) { return G.idKey(q.id) === k; })[0]; if (!p) return unknown.push(r[idc]);
+      p.hit = true; found++; names.forEach(function (h, i) { if (h) { var v = blank(r[i]); if (t.separator === ';' && isFinite(G.number(v, true))) v = v.replace(',', '.'); p.row[h] = v; } });
+    });
+    if (!found) P.forEach(function (p) { p.row = p.old; });
+    return { found: found, without: P.filter(function (p) { return !p.hit; }), unknown: unknown, twice: twice, columns: names.filter(function (h, i, a) { return h && a.indexOf(h) === i; }), idColumn: t.head[idc] };
+  }
+  function cols(P, COLS) { return COLS.concat(COLS.indexOf(MOTION) < 0 && P.some(function (p) { return p.row[MOTION]; }) ? [MOTION] : []); }
+  function values(P, c) { var v = [], n = {}; P.forEach(function (p) { var x = blank(p.row[c]); if (x !== '' && !n[' ' + x]) { n[' ' + x] = 1; v.push(x); } }); return v.sort(function (a, b) { return isFinite(G.number(a)) && isFinite(G.number(b)) ? a - b : a < b ? -1 : 1; }); }
+  /* a number when at least 80% of the people with a value have a number there: one unreadable age leaves that person out, and does not turn age into categories */
+  function kindOf(P, c) { var v = P.map(function (p) { return blank(p.row[c]); }).filter(Boolean); return v.length && v.filter(function (x) { return isFinite(G.number(x)); }).length >= 0.8 * v.length ? 'number' : 'category'; }
+  /* how a column is used unless somebody chooses: age and motion as numbers, and sex, site and scanner as categories even when written as 1, 2, 3 */
+  function usual(P, c) { return values(P, c).length < 2 ? '' : /^(sex|gender|site|scanner)/i.test(c) ? 'category' : /^age|motion/i.test(c) ? kindOf(P, c) : ''; }
+
+  /* ---------- sentences ---------- */
+  /* hide: give numbers of people in place of their names, for a reader who should not see them (the connector for Claude) */
+  function warnings(r, hide) {
+    var w = [], cn = function (c) { return c === MOTION ? 'head motion' : c; };
+    if (r.left.length && hide) { var why = {}; r.left.forEach(function (x) { var y = x.why.replace(/^in another group[^]*/, 'in another group').replace(MOTION, 'head motion'); why[y] = (why[y] || 0) + 1; }); w.push(plural(r.left.length, 'person') + ' not included: ' + Object.keys(why).map(function (y) { return why[y] + ' (' + y + ')'; }).join(', ') + '.'); }
+    else if (r.left.length) w.push(plural(r.left.length, 'person') + ' not included: ' + r.left.slice(0, 6).map(function (x) { return x.id + ' (' + x.why.replace(MOTION, 'head motion') + ')'; }).join(', ') + (r.left.length > 6 ? ' and ' + (r.left.length - 6) + ' more' : '') + '.');
+    r.balance.forEach(function (b) { if (Math.abs(b.smd) > 0.5) w.push('The groups differ in ' + cn(b.name) + (b.kind === 'number' ? ' (mean ' + +b.a.mean.toPrecision(3) + ' in ' + r.a + ', ' + +b.b.mean.toPrecision(3) + ' in ' + r.b + ')' : '') + '. The adjustment removes this only as far as the effect is linear and equal in both groups. Groups matched for ' + cn(b.name) + ' give a clearer answer.'); });
+    if (r.vif > 5) w.push('The covariates predict group membership closely (variance inflation ' + r.vif.toFixed(1) + '), so the group difference is estimated poorly.');
+    if (!r.covariatesChosen.some(function (c) { return /motion|movement|displacement|framewise|(^|_)(fd|rms|rel_?rms)(_|$)/i.test(c.name); })) w.push('Head motion is not a covariate. Motion lowers FA, and groups that move differently can appear to differ in white matter (Yendiki et al., 2014).');
+    r.covariatesChosen.forEach(function (c) { if (c.kind !== 'category') return; var k = r.covariates.filter(function (x) { return x.indexOf(c.name + ' = ') === 0; }).length + 1; if (k > 8 || k > (r.nA + r.nB) / 5) w.push(cn(c.name).charAt(0).toUpperCase() + cn(c.name).slice(1) + ' is used as ' + k + ' categories, which leaves little information for the comparison (' + r.df + ' degrees of freedom).'); });
+    if (r.unknownSettings && !r.simulated) w.push('Processing settings are not known for ' + plural(r.unknownSettings, 'person') + ', so equal processing could not be checked. Open the .zip files of "Save measures", or batch_history.json with measures.csv.');
+    if (r.twins.length) w.push('Identical measures, so probably the same table twice: ' + (hide ? plural(r.twins.length, 'pair') : r.twins.slice(0, 5).map(function (x) { return x.join(' and '); }).join('; ')) + '.');
+    r.settings.forEach(function (s) { var few = hide ? s.values.filter(function (v) { return v[1] < G.LEAST; }) : []; w.push('The scans were not all processed in the same way. ' + s.name.charAt(0).toUpperCase() + s.name.slice(1) + ': ' + s.values.filter(function (v) { return few.indexOf(v) < 0; }).slice(0, 4).map(function (v) { return v[0] + ' (' + plural(v[1], 'person') + ')'; }).concat(few.length ? plural(few.length, 'other value') + ' (' + plural(few.reduce(function (n, v) { return n + v[1]; }, 0), 'person') + ')' : []).join(', ') + '.'); });
+    var uneven = r.tracts.filter(function (t) { return t.pTraced < 0.05; }); if (uneven.length) w.push('Traced more often in one group than in the other: ' + uneven.map(function (t) { return t.name + ' (' + t.nA + ' of ' + r.nA + ', ' + t.nB + ' of ' + r.nB + ')'; }).join('; ') + '. The people in whom a tract was not traced are absent from its comparison, which can bias it.');
+    if (r.unusual.length) w.push('Unusual values (more than 3 standard deviations from the model) in many tracts: ' + (hide ? plural(r.unusual.length, 'person') : r.unusual.map(function (u) { return u.id + ' (' + u.tracts + ' of ' + u.of + ')'; }).join(', ')) + '. Check these scans.');
+    var sub = {}, rep = {}; r.used.forEach(function (id) { var m = /^sub-[^_ ]+/.exec(id); if (m) { if (sub[m[0]]) rep[m[0]] = 1; sub[m[0]] = 1; } }); if (Object.keys(rep).length) w.push('More than one scan of the same person appears to be included (' + (hide ? plural(Object.keys(rep).length, 'person') : Object.keys(rep).slice(0, 5).join(', ')) + '). This comparison needs one scan per person.');
+    if (r.constant.length) w.push('The same in everyone, so not used: ' + r.constant.map(cn).join(', ') + '.');
+    if (r.tried > 1) w.push(r.tried + ' different comparisons have been run since the data were opened. The correction covers the tracts within one comparison, not the number of comparisons. Report all of them.');
+    return w;
+  }
+  /* the result in a few sentences, and the smallest difference these people could show */
+  function split(r) { var t = r.tracts.filter(function (x) { return x.tested; }).sort(function (a, b) { return a.mean.p - b.mean.p; }); return { tested: t, hit: t.filter(function (x) { return x.mean.pFwe < r.alpha; }), along: t.filter(function (x) { return x.profile && x.profile.runs.length; }) }; }
+  function answer(r) {
+    var m = r.measure, q = split(r), hit = q.hit, along = q.along, L = function (x) { return x.name.charAt(0).toLowerCase() + x.name.slice(1); };
+    return (r.simulated ? 'Simulated data. ' : '') + r.nB + ' people in ' + r.b + ' were compared with ' + r.nA + ' in ' + r.a + (r.covariatesChosen.length ? ', adjusted for ' + r.covariatesChosen.map(function (c) { return (c.name === MOTION ? 'head motion' : c.name) + (c.kind === 'category' && !/^(sex|gender)$/i.test(c.name) ? ' (as categories)' : ''); }).join(', ') : ', without covariates') + '. ' +
+      (hit.length ? 'Mean ' + short(m) + ' differed in ' + hit.length + ' of ' + r.tested + ' tracts after correction: ' + hit.slice(0, 6).map(function (x) { return L(x) + ' (' + (x.mean.diff < 0 ? 'lower' : 'higher') + ' in ' + r.b + ')'; }).join(', ') + (hit.length > 6 ? ' and ' + (hit.length - 6) + ' more' : '') + '.' : 'No difference in mean ' + short(m) + ' was detected in the ' + r.tested + ' tracts tested after correction.') +
+      (r.points ? ' ' + (along.length ? 'Along the tracts, a local difference was detected in ' + along.length + ': ' + along.slice(0, 6).map(L).join(', ') + (along.length > 6 ? ' and ' + (along.length - 6) + ' more' : '') + '.' : 'No local difference along the tracts was detected.') : '');
+  }
+  function reach(r) { return 'With these numbers of people, a single tract has an 80% chance of showing a true difference of ' + r.detect.one.toFixed(2) + ' residual standard deviations, given how far the covariates overlap with the group. With correction for ' + plural(r.tested, 'tract') + ', the difference has to be about ' + r.detect.all.toFixed(2) + ' standard deviations. Smaller differences would often be overlooked.'; }
+  function methods(r) {
+    var cn = r.covariatesChosen.map(function (c) { return c.name === MOTION ? 'head motion (mean displacement between consecutive volumes, linear)' : c.name + (c.kind === 'category' ? ' (categorical)' : ' (linear)'); });
+    return (r.simulated ? 'Simulated data. ' : '') + 'Group comparison in Tract Explorer (TractGroups ' + r.version + '). ' + label(r.measure) + ' was compared between ' + r.a + ' (n = ' + r.nA + ') and ' + r.b + ' (n = ' + r.nB + ') with a linear model for each tract' + (cn.length ? ', with ' + cn.join(', ') + ' as covariate' + (cn.length > 1 ? 's' : '') : ', without covariates') + '. ' +
+      plural(r.tested, 'tract') + (r.chosen ? ', selected by the user,' : '') + ' traced in at least half of each group ' + (r.tested === 1 ? 'was' : 'were') + ' tested' + (r.points ? ', on the mean over the tract and at 100 points along it (' + r.points.toLocaleString('en') + ' points; tract profiles after Yeatman et al., 2012)' : '') + '. People in whom a tract was not traced were left out of that tract only. ' +
+      'P values are two-sided and come from ' + (r.every ? 'all ' + r.permutations.toLocaleString('en') + ' possible regroupings' : r.permutations.toLocaleString('en') + ' permutations (seed ' + r.seed + ')') + ' of the residuals of the model without the group (Freedman and Lane, 1983; Winkler et al., 2014). They were corrected for family-wise error with the largest statistic across tracts' + (r.points ? ', and separately across all points of all tracts' : '') + ' (Westfall and Young, 1993; Nichols and Holmes, 2002), after conversion of t values to a common scale (Wallace, 1959). The false discovery rate was computed from the parametric p values (Benjamini and Hochberg, 1995). ' +
+      'Effect sizes are adjusted mean differences divided by the residual standard deviation. ' + (r.tried > 1 ? r.tried + ' different comparisons were run on these data. ' : '') + DISCLAIMER;
+  }
+
+  return { MOTION: MOTION, DISCLAIMER: DISCLAIMER, GROUPISH: GROUPISH, CONTROLS: CONTROLS, UNIT: UNIT, plural: plural, label: label, short: short, unit: unit, scale: scale, num: num, pv: pv, dz: dz, blank: blank, zipped: zipped, gather: gather, maps: maps, tractList: tractList, join: join, cols: cols, values: values, kindOf: kindOf, usual: usual, warnings: warnings, split: split, answer: answer, reach: reach, methods: methods };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = TractGroupTable;
+if (typeof window !== 'undefined') window.TractGroupTable = TractGroupTable;
+</script>
 <script>/* A made-up study with known answers, for the checks of TractGroups (groupstats.js) and for other software: people in two groups with age, sex and
    head motion, and a measures table each, as "Save measures" writes it. Every number is drawn here from a formula and a seed; none comes from a scan.
    What is true: age lowers FA everywhere, head motion lowers it too, and group B moves more. Only two tracts really differ between the groups:
@@ -556,34 +686,18 @@ if (typeof require === 'function' && typeof module !== 'undefined' && require.ma
 }
 </script>
 <script>/* The Group comparison page (site/groups.html): opens tables of measures, asks who is in which group, runs TractGroups (groupstats.js) in small steps
-   so the page stays responsive, and shows and saves the result. Nothing is stored in the browser: closing the page forgets the people. */
+   so the page stays responsive, and shows and saves the result. Reading the tables and the sentences of the result are in grouptable.js. Nothing is stored in the browser: closing the page forgets the people. */
 (function () {
   'use strict';
-  var G = window.TractGroups, $ = function (id) { return document.getElementById(id); }, MOTION = 'head_motion_mm', DISCLAIMER = $('disclaimer').textContent;
+  var G = window.TractGroups, $ = function (id) { return document.getElementById(id); }, GT = window.TractGroupTable, MOTION = GT.MOTION, DISCLAIMER = GT.DISCLAIMER;
   var P = [], HIST = {}, COLS = ['group', 'age', 'sex'], SIM = false, RES = null, SEL = null, RUN = null, TRIED = {}, OFF = {}, KIND = {}, F = {};
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
-  var plural = function (n, w) { return n.toLocaleString('en') + ' ' + (n === 1 ? w : w === 'person' ? 'people' : w + 's'); };
-  var UNIT = { MD: 1, AD: 1, RD: 1, MDt: 1 }, NAMES = { FA: 'FA (fractional anisotropy)', MD: 'MD (mean diffusivity)', AD: 'AD (axial diffusivity)', RD: 'RD (radial diffusivity)', QA: 'QA (quantitative anisotropy)', QAraw: 'QA, not normalised', MK: 'MK (mean kurtosis)', AK: 'AK (axial kurtosis)', RK: 'RK (radial kurtosis)', KFA: 'KFA (kurtosis anisotropy)', FW: 'FW (free-water fraction)', FAt: 'Tissue FA', MDt: 'Tissue MD' };
-  var label = function (m) { return NAMES[m] || G.SHAPES[m] || m; }, short = function (m) { return G.SHAPES[m] ? G.SHAPES[m].toLowerCase() : m === 'QAraw' ? 'QA' : m; };
-  var unit = function (m) { return UNIT[m] ? '10⁻³ mm²/s' : /_mm$/.test(m) ? 'mm' : ''; }, scale = function (m) { return UNIT[m] ? 1000 : 1; };
-  var num = function (v, m, sign) { var s = (Math.abs(v) * scale(m)).toFixed(/_mm$/.test(m) ? 1 : 3); return (v < 0 && +s !== 0 ? '−' : sign && +s !== 0 ? '+' : '') + s; };
-  var pv = function (p) { return p < 0.001 ? (p < 0.0001 ? '<0.0001' : p.toFixed(4)) : p.toFixed(3); }, dz = function (d) { return (d < 0 ? '−' : '+') + Math.abs(d).toFixed(2); };
+  var plural = GT.plural, label = GT.label, short = GT.short, unit = GT.unit, scale = GT.scale, num = GT.num, pv = GT.pv, dz = GT.dz, blank = GT.blank, warnings = GT.warnings, methods = GT.methods, UNIT = GT.UNIT;
 
-  /* ---------- zip files: read (stored or deflated) and write (stored) ---------- */
+  /* ---------- zip files: read and write ---------- */
   async function unzip(buf) {
-    var v = new DataView(buf), u = new Uint8Array(buf), e = u.length - 22, out = [], i, at; while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
-    if (e < 0) throw new Error('The .zip file is damaged.');
-    for (i = 0, at = v.getUint32(e + 16, true); i < v.getUint16(e + 10, true); i++) {
-      if (v.getUint32(at, true) !== 0x02014b50) throw new Error('The .zip file is damaged.');
-      var how = v.getUint16(at + 10, true), size = v.getUint32(at + 20, true), nl = v.getUint16(at + 28, true), lo = v.getUint32(at + 42, true), name = new TextDecoder().decode(u.subarray(at + 46, at + 46 + nl));
-      if (/(measures\.csv|_history\.json)$/i.test(name) && !/(^|\/)(\.|__MACOSX)/.test(name)) {
-        var st = lo + 30 + v.getUint16(lo + 26, true) + v.getUint16(lo + 28, true), raw = u.subarray(st, st + size);
-        if (how === 8) raw = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()); else if (how) throw new Error('The .zip file uses a compression that cannot be read here.');
-        out.push({ name: name.replace(/^.*\//, ''), text: new TextDecoder().decode(raw) });
-      }
-      at += 46 + nl + v.getUint16(at + 30, true) + v.getUint16(at + 32, true);
-    }
-    return out;
+    var list = GT.zipped(buf), i, d; for (i = 0; i < list.length; i++) { d = list[i].data; if (list[i].deflated) d = await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer(); list[i].text = new TextDecoder().decode(d); }
+    return list;
   }
   function crc32(u) { var c = ~0, i, k; for (i = 0; i < u.length; i++) { c ^= u[i]; for (k = 0; k < 8; k++) c = c >>> 1 ^ (c & 1 ? 0xedb88320 : 0); } return ~c >>> 0; }
   function zip(files) {
@@ -604,44 +718,21 @@ if (typeof require === 'function' && typeof module !== 'undefined' && require.ma
   }
 
   /* ---------- 1. measures ---------- */
-  function idOf(name) { return name.replace(/\.(zip|csv|txt|tsv)$/i, '').replace(/_?measures(?=( \(\d+\))?$)/i, '').replace(/_(named|whole_brain|selection)(?=( \(\d+\))?$)/i, '') || name; }
   async function openFiles(list) {
-    var bad = [], got = [], people = null, i, f, inside, j, dup = [];
+    var opened = [], i, f, e, r, bad;
     if (SIM) reset();
     for (i = 0; i < list.length; i++) {
-      f = list[i];
-      try {
-        if (/\.zip$/i.test(f.name)) { inside = await unzip(await f.arrayBuffer()); if (!inside.some(function (x) { return /\.csv$/i.test(x.name); })) throw new Error('It holds no table of measures.'); }
-        else inside = [{ name: f.name, text: await f.text() }];
-        var tables = inside.filter(function (x) { return !/\.json$/i.test(x.name); });
-        for (j = 0; j < inside.length; j++) {
-          var x = inside[j], id = idOf(tables.length === 1 && /\.zip$/i.test(f.name) ? f.name : x.name);
-          if (/\.json$/i.test(x.name)) { var h = G.readHistory(x.text, tables.length === 1 ? id : ''); Object.keys(h).forEach(function (k) { if (k) got.push({ id: k, hist: h[k], file: f }); }); continue; }
-          if (!/\btract\b/.test(x.text.split('\n')[0]) && list.length > 1 && !people && !/\.zip$/i.test(f.name)) { people = f; continue; }   /* a people table opened together with the measures */
-          G.readMeasures(x.text, id).forEach(function (p) { p.file = f; got.push(p); });
-        }
-      } catch (e) { bad.push(f.name + ': ' + e.message); }
+      f = list[i]; e = { name: f.name, zip: /\.zip$/i.test(f.name) }; opened.push(e);
+      try { e.inside = e.zip ? await unzip(await f.arrayBuffer()) : [{ name: f.name, text: await f.text() }]; } catch (x) { e.error = x.message; }
     }
-    got.forEach(function (p) {
-      if (p.hist) return;
-      var base = p.id, k = 2; while (P.some(function (q) { return q.id === p.id; })) p.id = base + ' (' + k++ + ')'; if (p.id !== base) dup.push(p.id);
-      P.push({ id: p.id, tracts: p.tracts, row: {}, from: base, file: p.file });
-    });
-    /* a record belongs to the table in the same .zip, else to the person of that name opened together with it, else to the one of that name still
-       without a record; never to someone who has one, because two batches can use the same names */
-    var give = function (p, h) { p.settings = h.settings; if (h.motion != null) p.row[MOTION] = String(h.motion); }, unsure = [];
-    got.forEach(function (h) {
-      if (!h.hist) return; var free = P.filter(function (p) { return p.from === h.id && !p.settings; }), same = free.filter(function (p) { return p.file === h.file; }), now = free.filter(function (p) { return list.indexOf(p.file) >= 0; }), own = same.length ? same : now.length ? now : free;
-      if (own.length === 1) give(own[0], h.hist); else if (own.length) unsure.push(h.id); else HIST[h.id] = h.hist;
-    });
-    P.forEach(function (p) { var h = !p.settings && HIST[p.from]; if (h) { give(p, h); delete HIST[p.from]; } });
-    if (unsure.length) bad.push('Several people are called ' + unsure.slice(0, 5).join(', ') + ', so their processing record and head motion were not assigned.');
-    if (dup.length) bad.push('The same name was opened more than once, so a number was added: ' + dup.slice(0, 5).join(', ') + (dup.length > 5 ? ' and ' + (dup.length - 5) + ' more' : '') + '. Check that no person is present twice.');
+    r = GT.gather(P, HIST, opened); bad = r.bad.map(function (x) { return x.name + ': ' + x.why; });
+    if (r.unsure.length) bad.push('Several people are called ' + r.unsure.slice(0, 5).join(', ') + ', so their processing record and head motion were not assigned.');
+    if (r.dup.length) bad.push('The same name was opened more than once, so a number was added: ' + r.dup.slice(0, 5).join(', ') + (r.dup.length > 5 ? ' and ' + (r.dup.length - 5) + ' more' : '') + '. Check that no person is present twice.');
     $('files-err').hidden = !bad.length; $('files-err').textContent = bad.join(' ');
-    changed(); drawAll(); if (people) await openPeople(people);
+    changed(); drawAll(); if (r.people) await openPeople(list[opened.indexOf(r.people)]);
   }
-  function maps() { var m = {}, s = {}; P.forEach(function (p) { Object.keys(p.tracts).forEach(function (t) { Object.keys(p.tracts[t].mean).forEach(function (k) { if (G.SHAPES[k]) s[k] = 1; else m[k.replace(/_mean$/, '')] = 1; }); }); }); return Object.keys(m).concat(Object.keys(G.SHAPES).filter(function (k) { return s[k]; })); }
-  function tractList() { var o = [], n = {}; P.forEach(function (p) { Object.keys(p.tracts).forEach(function (t) { if (!n[t]) { n[t] = 1; o.push([t, p.tracts[t].name]); } }); }); return o; }
+  function maps() { return GT.maps(P); }
+  function tractList() { return GT.tractList(P); }
   function reset() { P = []; HIST = {}; COLS = ['group', 'age', 'sex']; SIM = false; RES = null; SEL = null; TRIED = {}; OFF = {}; KIND = {}; F = {}; stop(); $('s-result').hidden = true; $('people-say').textContent = ''; $('files-err').hidden = true; $('run-err').hidden = true; $('run-say').textContent = ''; drawAll(); }
   function simulate() {
     reset(); SIM = true; var made = window.TractGroupCase.make(), files = window.TractGroupCase.files(made); P = G.readMeasures(files.batch);
@@ -649,44 +740,33 @@ if (typeof require === 'function' && typeof module !== 'undefined' && require.ma
   }
 
   /* ---------- 2. people ---------- */
-  var blank = function (x) { x = x == null ? '' : String(x).trim(); return /^(n\/?a|nan|null|-|\.)$/i.test(x) ? '' : x; };
   async function openPeople(f) {
-    var t = G.parseTable(await f.text()), idc = t.head.findIndex(function (h) { return /^(participant_id|participant|id|subject|subject_id|scan|scan_id)$/i.test(h); }), seen = {}, twice = [], unknown = [], without; if (idc < 0) idc = 0;
-    var names = t.head.map(function (h, i) { return i === idc || !h ? null : h; }), found = 0;
-    if (t.head.length < 2 || !t.rows.length) { $('people-say').textContent = f.name + ' could not be read as a table with one row per person.'; return; }
-    var keep = COLS.indexOf(MOTION) < 0 && P.some(function (p) { return p.row[MOTION]; });
-    P.forEach(function (p) { p.old = p.row; p.row = {}; if (p.old[MOTION] && names.indexOf(MOTION) < 0) p.row[MOTION] = p.old[MOTION]; p.hit = false; });
-    t.rows.forEach(function (r) {
-      var k = G.idKey(r[idc] || ''); if (!k) return; if (seen[k]) return twice.push(r[idc]); seen[k] = 1;
-      var p = P.filter(function (q) { return G.idKey(q.id) === k; })[0]; if (!p) return unknown.push(r[idc]);
-      p.hit = true; found++; names.forEach(function (h, i) { if (h) { var v = blank(r[i]); if (t.separator === ';' && isFinite(G.number(v, true))) v = v.replace(',', '.'); p.row[h] = v; } });
-    });
-    if (!found) { P.forEach(function (p) { p.row = p.old; }); $('people-say').textContent = 'No name in the column "' + t.head[idc] + '" of ' + f.name + ' matches a person above (' + unknown.slice(0, 3).join(', ') + '). The table was not used.'; return; }
-    COLS = names.filter(function (h, i, a) { return h && a.indexOf(h) === i; }); if (keep && COLS.indexOf(MOTION) < 0 && P.some(function (p) { return p.row[MOTION]; })) { /* added by drawPeople */ }
-    without = P.filter(function (p) { return !p.hit; }); KIND = {}; F.group = null;
+    var j = GT.join(P, await f.text()), found = j.found, without = j.without, unknown = j.unknown, twice = j.twice;
+    if (j.unreadable) { $('people-say').textContent = f.name + ' could not be read as a table with one row per person.'; return; }
+    if (!found) { $('people-say').textContent = 'No name in the column "' + j.idColumn + '" of ' + f.name + ' matches a person above (' + unknown.slice(0, 3).join(', ') + '). The table was not used.'; return; }
+    COLS = j.columns; KIND = {}; F.group = null;
     $('people-say').textContent = plural(found, 'person') + ' matched.' + (without.length ? ' Not in the table: ' + without.slice(0, 5).map(function (p) { return p.id; }).join(', ') + (without.length > 5 ? ' and ' + (without.length - 5) + ' more' : '') + '.' : '') + (unknown.length ? ' In the table but without measures: ' + unknown.slice(0, 5).join(', ') + (unknown.length > 5 ? ' and ' + (unknown.length - 5) + ' more' : '') + '.' : '') + (twice.length ? ' Listed twice, first row used: ' + twice.slice(0, 5).join(', ') + '.' : '');
     changed(); drawAll();
   }
-  function cols() { return COLS.concat(COLS.indexOf(MOTION) < 0 && P.some(function (p) { return p.row[MOTION]; }) ? [MOTION] : []); }
+  function cols() { return GT.cols(P, COLS); }
   function drawPeople() {
     var c = cols(); $('people').innerHTML = '<table><thead><tr><th scope="col">Name</th>' + c.map(function (h) { return '<th scope="col">' + esc(h === MOTION ? 'head motion (mm)' : h) + '</th>'; }).join('') + '<th scope="col" class="n">Tracts</th></tr></thead><tbody>' + P.map(function (p, i) {
       return '<tr><th scope="row">' + esc(p.id) + '</th>' + c.map(function (h, k) { return '<td><input type="text" data-p="' + i + '" data-c="' + k + '" value="' + esc(p.row[h] == null ? '' : p.row[h]) + '" aria-label="' + esc((h === MOTION ? 'head motion' : h) + ' of ' + p.id) + '"></td>'; }).join('') + '<td class="n">' + Object.keys(p.tracts).length + '</td></tr>'; }).join('') + '</tbody></table>';
   }
 
   /* ---------- 3. the comparison ---------- */
-  function values(c) { var v = [], n = {}; P.forEach(function (p) { var x = blank(p.row[c]); if (x !== '' && !n[' ' + x]) { n[' ' + x] = 1; v.push(x); } }); return v.sort(function (a, b) { return isFinite(G.number(a)) && isFinite(G.number(b)) ? a - b : a < b ? -1 : 1; }); }
-  /* a number when at least 80% of the people with a value have a number there: one unreadable age leaves that person out, and does not turn age into categories */
-  function kindOf(c) { var v = P.map(function (p) { return blank(p.row[c]); }).filter(Boolean); return v.length && v.filter(function (x) { return isFinite(G.number(x)); }).length >= 0.8 * v.length ? 'number' : 'category'; }
-  /* how a column is used: as the visitor chose, else age and motion as numbers, and sex, site and scanner as categories even when written as 1, 2, 3 */
+  function values(c) { return GT.values(P, c); }
+  function kindOf(c) { return GT.kindOf(P, c); }
+  /* how a column is used: as the visitor chose, else as usual */
   function used(c) {
     if (KIND[c] != null) return KIND[c] === 'number' && kindOf(c) !== 'number' ? 'category' : KIND[c];
-    return values(c).length < 2 ? '' : /^(sex|gender|site|scanner)/i.test(c) ? 'category' : /^age|motion/i.test(c) ? kindOf(c) : '';
+    return GT.usual(P, c);
   }
   function select(id, text, options, value) { return '<label>' + esc(text) + '<select id="' + id + '">' + options.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === value ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>'; }
   function drawTest() {
     var c = cols(), ms = maps(), two = c.filter(function (x) { return values(x).length >= 2 && values(x).length <= 12; });
-    if (c.indexOf(F.group) < 0) F.group = two.filter(function (x) { return /^(group|diagnosis|dx|condition|arm)$/i.test(x); })[0] || c.filter(function (x) { return /^group$/i.test(x); })[0] || two[0] || c[0];
-    var v = values(F.group); if (v.indexOf(F.a) < 0) F.a = v.filter(function (x) { return x !== F.b && /^(controls?|hc|healthy.*|con|ctrl|cn|td|typical.*|unaffected|0|a|none)$/i.test(x); })[0] || v.filter(function (x) { return x !== F.b; })[0]; if (v.indexOf(F.b) < 0 || F.b === F.a) F.b = v.filter(function (x) { return x !== F.a; })[0];
+    if (c.indexOf(F.group) < 0) F.group = two.filter(function (x) { return GT.GROUPISH.test(x); })[0] || c.filter(function (x) { return /^group$/i.test(x); })[0] || two[0] || c[0];
+    var v = values(F.group); if (v.indexOf(F.a) < 0) F.a = v.filter(function (x) { return x !== F.b && GT.CONTROLS.test(x); })[0] || v.filter(function (x) { return x !== F.b; })[0]; if (v.indexOf(F.b) < 0 || F.b === F.a) F.b = v.filter(function (x) { return x !== F.a; })[0];
     if (ms.indexOf(F.measure) < 0) F.measure = ms[0]; F.perms = F.perms || '5000';
     var count = function (x) { return x + ' (' + P.filter(function (p) { return blank(p.row[F.group]) === x; }).length + ')'; }, none = [['', 'Enter the groups above']];
     $('fields').innerHTML = select('f-group', 'Column with the groups', c.map(function (x) { return [x, x]; }), F.group) + select('f-a', 'Reference group (A)', v.length ? v.map(function (x) { return [x, count(x)]; }) : none, F.a) + select('f-b', 'Compared group (B)', v.length > 1 ? v.map(function (x) { return [x, count(x)]; }) : none, F.b) + select('f-measure', 'Measure', ms.map(function (x) { return [x, label(x)]; }), F.measure) + select('f-perms', 'Permutations', [['1000', '1,000 (quick look)'], ['5000', '5,000 (standard)'], ['20000', '20,000 (finer p values)']], F.perms);
@@ -720,31 +800,12 @@ if (typeof require === 'function' && typeof module !== 'undefined' && require.ma
   }
 
   /* ---------- 4. the result ---------- */
-  function warnings(r) {
-    var w = [], cn = function (c) { return c === MOTION ? 'head motion' : c; };
-    if (r.left.length) w.push(plural(r.left.length, 'person') + ' not included: ' + r.left.slice(0, 6).map(function (x) { return x.id + ' (' + x.why.replace(MOTION, 'head motion') + ')'; }).join(', ') + (r.left.length > 6 ? ' and ' + (r.left.length - 6) + ' more' : '') + '.');
-    r.balance.forEach(function (b) { if (Math.abs(b.smd) > 0.5) w.push('The groups differ in ' + cn(b.name) + (b.kind === 'number' ? ' (mean ' + +b.a.mean.toPrecision(3) + ' in ' + r.a + ', ' + +b.b.mean.toPrecision(3) + ' in ' + r.b + ')' : '') + '. The adjustment removes this only as far as the effect is linear and equal in both groups. Groups matched for ' + cn(b.name) + ' give a clearer answer.'); });
-    if (r.vif > 5) w.push('The covariates predict group membership closely (variance inflation ' + r.vif.toFixed(1) + '), so the group difference is estimated poorly.');
-    if (!r.covariatesChosen.some(function (c) { return /motion|movement|displacement|framewise|(^|_)(fd|rms|rel_?rms)(_|$)/i.test(c.name); })) w.push('Head motion is not a covariate. Motion lowers FA, and groups that move differently can appear to differ in white matter (Yendiki et al., 2014).');
-    r.covariatesChosen.forEach(function (c) { if (c.kind !== 'category') return; var k = r.covariates.filter(function (x) { return x.indexOf(c.name + ' = ') === 0; }).length + 1; if (k > 8 || k > (r.nA + r.nB) / 5) w.push(cn(c.name).charAt(0).toUpperCase() + cn(c.name).slice(1) + ' is used as ' + k + ' categories, which leaves little information for the comparison (' + r.df + ' degrees of freedom).'); });
-    if (r.unknownSettings && !r.simulated) w.push('Processing settings are not known for ' + plural(r.unknownSettings, 'person') + ', so equal processing could not be checked. Open the .zip files of "Save measures", or batch_history.json with measures.csv.');
-    if (r.twins.length) w.push('Identical measures, so probably the same table twice: ' + r.twins.slice(0, 5).map(function (x) { return x.join(' and '); }).join('; ') + '.');
-    r.settings.forEach(function (s) { w.push('The scans were not all processed in the same way. ' + s.name.charAt(0).toUpperCase() + s.name.slice(1) + ': ' + s.values.slice(0, 4).map(function (v) { return v[0] + ' (' + plural(v[1], 'person') + ')'; }).join(', ') + '.'); });
-    var uneven = r.tracts.filter(function (t) { return t.pTraced < 0.05; }); if (uneven.length) w.push('Traced more often in one group than in the other: ' + uneven.map(function (t) { return t.name + ' (' + t.nA + ' of ' + r.nA + ', ' + t.nB + ' of ' + r.nB + ')'; }).join('; ') + '. The people in whom a tract was not traced are absent from its comparison, which can bias it.');
-    if (r.unusual.length) w.push('Unusual values (more than 3 standard deviations from the model) in many tracts: ' + r.unusual.map(function (u) { return u.id + ' (' + u.tracts + ' of ' + u.of + ')'; }).join(', ') + '. Check these scans.');
-    var sub = {}, rep = {}; r.used.forEach(function (id) { var m = /^sub-[^_ ]+/.exec(id); if (m) { if (sub[m[0]]) rep[m[0]] = 1; sub[m[0]] = 1; } }); if (Object.keys(rep).length) w.push('More than one scan of the same person appears to be included (' + Object.keys(rep).slice(0, 5).join(', ') + '). This comparison needs one scan per person.');
-    if (r.constant.length) w.push('The same in everyone, so not used: ' + r.constant.map(cn).join(', ') + '.');
-    if (r.tried > 1) w.push(r.tried + ' different comparisons have been run since the data were opened. The correction covers the tracts within one comparison, not the number of comparisons. Report all of them.');
-    return w;
-  }
   function show() {
     var r = RES, m = r.measure, t = r.tracts.filter(function (x) { return x.tested; }).sort(function (a, b) { return a.mean.p - b.mean.p; }), hit = t.filter(function (x) { return x.mean.pFwe < r.alpha; }), along = t.filter(function (x) { return x.profile && x.profile.runs.length; }), out = r.tracts.filter(function (x) { return !x.tested; }), w = warnings(r);
     $('s-result').hidden = false; $('stale').hidden = true; var L = function (x) { return x.name.charAt(0).toLowerCase() + x.name.slice(1); };
-    $('answer').textContent = (r.simulated ? 'Simulated data. ' : '') + r.nB + ' people in ' + r.b + ' were compared with ' + r.nA + ' in ' + r.a + (r.covariatesChosen.length ? ', adjusted for ' + r.covariatesChosen.map(function (c) { return (c.name === MOTION ? 'head motion' : c.name) + (c.kind === 'category' && !/^(sex|gender)$/i.test(c.name) ? ' (as categories)' : ''); }).join(', ') : ', without covariates') + '. ' +
-      (hit.length ? 'Mean ' + short(m) + ' differed in ' + hit.length + ' of ' + r.tested + ' tracts after correction: ' + hit.slice(0, 6).map(function (x) { return L(x) + ' (' + (x.mean.diff < 0 ? 'lower' : 'higher') + ' in ' + r.b + ')'; }).join(', ') + (hit.length > 6 ? ' and ' + (hit.length - 6) + ' more' : '') + '.' : 'No difference in mean ' + short(m) + ' was detected in the ' + r.tested + ' tracts tested after correction.') +
-      (r.points ? ' ' + (along.length ? 'Along the tracts, a local difference was detected in ' + along.length + ': ' + along.slice(0, 6).map(L).join(', ') + (along.length > 6 ? ' and ' + (along.length - 6) + ' more' : '') + '.' : 'No local difference along the tracts was detected.') : '');
+    $('answer').textContent = GT.answer(r);
     $('checks').hidden = !w.length; $('checks').innerHTML = '<b>Points to consider</b><ul>' + w.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
-    $('reach').textContent = 'With these numbers of people, a single tract has an 80% chance of showing a true difference of ' + r.detect.one.toFixed(2) + ' residual standard deviations, given how far the covariates overlap with the group. With correction for ' + plural(r.tested, 'tract') + ', the difference has to be about ' + r.detect.all.toFixed(2) + ' standard deviations. Smaller differences would often be overlooked.';
+    $('reach').textContent = GT.reach(r);
     var big = Math.max.apply(null, t.map(function (x) { return Math.max(Math.abs(x.mean.low / x.mean.sd), Math.abs(x.mean.high / x.mean.sd)); }).filter(isFinite).concat([1])) * 1.05, W = 150, X = function (v) { return (W / 2 + v / big * (W / 2 - 4)).toFixed(1); }, u = unit(m) ? ' (' + unit(m) + ')' : '';
     $('tracts').innerHTML = '<table><thead><tr><th scope="col">Tract</th><th scope="col" class="n">People, A and B</th><th scope="col" class="n">Mean A</th><th scope="col" class="n">Mean B</th><th scope="col" class="n">B minus A, 95% interval' + esc(u) + '</th><th scope="col">In standard deviations</th><th scope="col" class="n">Effect size</th><th scope="col" class="n">p, corrected</th><th scope="col" class="n">FDR</th>' + (r.points ? '<th scope="col">Along the tract</th>' : '') + '</tr></thead><tbody>' + t.map(function (x) {
       var c = x.mean, s = c.pFwe < r.alpha, lo = X(c.low / c.sd), hi = X(c.high / c.sd);
@@ -788,13 +849,6 @@ if (typeof require === 'function' && typeof module !== 'undefined' && require.ma
       tip.innerHTML = '<b>Point ' + (i + 1) + '</b><br>' + esc(RES.a) + ' ' + num(a.m, m) + '<br>' + esc(RES.b) + ' ' + num(b.m, m) + '<br>Difference ' + num(p.diff, m, true) + '<br>p, corrected ' + pv(p.pFwe); var x = g.sx(i) * r.width / w; tip.style.left = Math.max(0, x + tip.offsetWidth + 14 > r.width ? x - tip.offsetWidth - 10 : x + 10) + 'px'; tip.style.top = '20px';
     });
     svg.addEventListener('pointerleave', function () { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); });
-  }
-  function methods(r) {
-    var cn = r.covariatesChosen.map(function (c) { return c.name === MOTION ? 'head motion (mean displacement between consecutive volumes, linear)' : c.name + (c.kind === 'category' ? ' (categorical)' : ' (linear)'); });
-    return (r.simulated ? 'Simulated data. ' : '') + 'Group comparison in Tract Explorer (TractGroups ' + r.version + '). ' + label(r.measure) + ' was compared between ' + r.a + ' (n = ' + r.nA + ') and ' + r.b + ' (n = ' + r.nB + ') with a linear model for each tract' + (cn.length ? ', with ' + cn.join(', ') + ' as covariate' + (cn.length > 1 ? 's' : '') : ', without covariates') + '. ' +
-      plural(r.tested, 'tract') + (r.chosen ? ', selected by the user,' : '') + ' traced in at least half of each group ' + (r.tested === 1 ? 'was' : 'were') + ' tested' + (r.points ? ', on the mean over the tract and at 100 points along it (' + r.points.toLocaleString('en') + ' points; tract profiles after Yeatman et al., 2012)' : '') + '. People in whom a tract was not traced were left out of that tract only. ' +
-      'P values are two-sided and come from ' + (r.every ? 'all ' + r.permutations.toLocaleString('en') + ' possible regroupings' : r.permutations.toLocaleString('en') + ' permutations (seed ' + r.seed + ')') + ' of the residuals of the model without the group (Freedman and Lane, 1983; Winkler et al., 2014). They were corrected for family-wise error with the largest statistic across tracts' + (r.points ? ', and separately across all points of all tracts' : '') + ' (Westfall and Young, 1993; Nichols and Holmes, 2002), after conversion of t values to a common scale (Wallace, 1959). The false discovery rate was computed from the parametric p values (Benjamini and Hochberg, 1995). ' +
-      'Effect sizes are adjusted mean differences divided by the residual standard deviation. ' + (r.tried > 1 ? r.tried + ' different comparisons were run on these data. ' : '') + DISCLAIMER;
   }
   function csv(rows) { return '\uFEFF' + rows.map(function (r) { return r.map(function (v) { return typeof v === 'number' ? isFinite(v) ? String(+v.toPrecision(8)) : '' : v == null ? '' : '"' + String(v).replace(/"/g, '""') + '"'; }).join(','); }).join('\n') + '\n'; }
   function resultFiles(r) {
