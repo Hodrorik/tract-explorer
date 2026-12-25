@@ -277,7 +277,8 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
 #gl.picking { cursor: crosshair; }
 #zoombar { position: absolute; right: 12px; top: 54px; display: flex; gap: 6px; z-index: 3; }
 #zoombar[hidden] { display: none; }
-#zoombar .ibtn { width: 34px; height: 34px; font-size: 17px; line-height: 1; }
+#zoombar .ibtn { background: none; border: 1px solid var(--line); border-radius: 6px; color: var(--muted); width: 34px; height: 34px; font-size: 17px; line-height: 1; }
+#zoombar .ibtn:hover { color: var(--text); }
 #lecbox { position: absolute; left: 0; right: 0; top: 0; padding: 18px 24px; text-align: center; pointer-events: none; z-index: 3; text-shadow: 0 2px 14px var(--ink); }
 #lecbox[hidden] { display: none; }
 #lecbox h2 { font-size: clamp(28px, 5vw, 56px); line-height: 1.1; margin: 0; }
@@ -548,6 +549,12 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
 .sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }   /* for screen readers only */
 .ac-play { display: grid; grid-template-columns: 5.5em minmax(0, 1fr) 4em; align-items: center; gap: 8px; }
 .ac-play .primary { padding: 7px 0; font-size: 13px; }
+#ac-key { gap: 4px 12px; margin: 8px 0; }
+.ac-dot i { border-radius: 50%; background: #ffd98a; box-shadow: 0 0 0 1px #9e3d00; }
+.ac-hatch i { background: repeating-linear-gradient(135deg, #4aa3ff 0 3px, #1f4a75 3px 4.5px); }
+#app[data-theme="paper"] .ac-dot i { background: #9e3d00; }
+#ac-from { font-weight: 600; margin: 0; }
+#ac-fx .label { line-height: 1.4; }
 .ac-ms { font-variant-numeric: tabular-nums; text-align: right; color: var(--text); }
 .ac-list { margin: 0; padding-left: 18px; display: grid; gap: 2px; font-size: 13px; color: var(--soft); }
 #ac-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -643,6 +650,7 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
   #app[data-mode="learn"] #tabrow { display: flex; flex: none; order: -1; overflow-x: auto; scrollbar-width: none; padding: 0 10px; border-bottom: 1px solid var(--line); }
   #app[data-mode="learn"] #tabrow :is(#tabs, .tab) { flex: none; white-space: nowrap; padding-top: 0; padding-bottom: 0; }
   #app[data-mode="learn"] #tabrow .tab { padding: 0 9px; font-size: 14px; }
+  #app[data-mode="learn"] #tabrow #tab-head { line-height: 46px; }   /* a link, not a button: a line as tall as the tabs, so its words stand level with theirs */
   #app[data-mode="learn"] #tabrow #tabs { padding: 0; }
   #app[data-mode="learn"] #rail.down #tabrow { display: none; }
 }
@@ -659,6 +667,7 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
   #app[data-mode="learn"] #tabrow :is(#tabs, .tab) { flex: none; white-space: nowrap; padding-top: 0; padding-bottom: 0; }
   #app[data-mode="learn"] #tabrow .tab { padding: 0 9px; font-size: 14px; }
   #app[data-mode="learn"] #tabrow #tabs { padding: 0; }
+  #app[data-mode="learn"] #tabrow #tab-head { line-height: 46px; }   /* a link, not a button: a line as tall as the tabs, so its words stand level with theirs */
   #app[data-mode="learn"] .pane { padding: 10px 14px 14px; }
   #app[data-mode="learn"] .foot { padding: 4px 14px 2px; font-size: 10.5px; line-height: 1.3; }
   #app[data-mode="learn"] #credits { margin: -12px 0 0; padding-top: 0; padding-bottom: 0; }
@@ -797,6 +806,12 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
   #app[data-layout="dock"][data-mode="learn"] .tab { flex: none; padding: 8px 12px 9px; }
   #app[data-layout="dock"][data-mode="learn"] #tab-head { order: 0; flex: none; margin-left: auto; padding: 8px 8px 9px; }
   #app[data-layout="dock"][data-mode="learn"] .tabgap { display: inline-block; margin-left: 14px; padding: 0 4px 0 16px; border-left: 1px solid var(--line-2); font: 500 11px/18px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  @media (max-width: 1240px) {   /* a small laptop: eleven sections, Back and Head layers on one row, so the group's word goes and its line stays */
+    #app[data-layout="dock"][data-mode="learn"] #tabrow { gap: 2px; padding: 4px 6px 0; }
+    #app[data-layout="dock"][data-mode="learn"] #tabs { column-gap: 0; }
+    #app[data-layout="dock"][data-mode="learn"] #tabrow .tab { padding-left: 6px; padding-right: 6px; }
+    #app[data-layout="dock"][data-mode="learn"] .tabgap { margin-left: 6px; padding: 0 0 0 6px; width: 0; font-size: 0; }
+  }
   #app[data-layout="dock"][data-mode="learn"] #det-head { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px 0 18px; }
   #app[data-layout="dock"][data-sec="explore"] #tracts-side { display: none; }
   #app[data-layout="dock"][data-sec="explore"]:not(.fold-l) #pane-tracts > #ex-side { display: flex; grid-area: left; min-height: 0; overflow-y: auto; overscroll-behavior: contain; background: var(--panel); border-right: 1px solid var(--line); padding: 12px 18px 18px; }
@@ -1065,7 +1080,7 @@ body{overflow:auto;height:auto}#app.sg{height:auto;min-height:100%;display:block
 
   <section class="sg-sec" aria-labelledby="sg-act">
     <h2 class="label" id="sg-act">Activity simulation</h2>
-    <p class="hint">A full-width list (.ac-sel) and a play row (.ac-play): the button, the time, its value. On the brain: the stimulated region in amber, the regions reached in blue.</p>
+    <p class="hint">A full-width list (.ac-sel) and a play row (.ac-play): the button, the time, its value. On the brain: the stimulated region in amber, the regions reached in blue. The bar runs in playing time, and a colour key (.legend) stands under it.</p>
     <div class="sg-opts group"><select class="ac-sel" aria-label="Example list of regions"><option>Brainstem: pons</option></select><div class="ac-play"><button class="primary" type="button">Play</button><input type="range" min="0" max="200" value="40" aria-label="Example time"><span class="ac-ms">40 ms</span></div></div>
   </section>
 
