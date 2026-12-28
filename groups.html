@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tractographer: group comparison</title>
 <meta name="robots" content="noindex">
-<meta name="description" content="Compares tract measures between two groups of people, adjusted for age, sex and head motion. Everything runs on your own device.">
+<meta name="description" content="Compares tract measures between two groups of people, or one person with a group of controls, adjusted for age, sex and head motion. Everything runs on your own device.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; img-src data: blob:; base-uri 'none'; form-action 'none'">
 <style>@font-face{font-family:"Albert Sans";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/albert-sans-latin-400-normal.woff2) format("woff2")}@font-face{font-family:"Albert Sans";font-style:normal;font-weight:500;font-display:swap;src:url(fonts/albert-sans-latin-500-normal.woff2) format("woff2")}@font-face{font-family:"Albert Sans";font-style:normal;font-weight:600;font-display:swap;src:url(fonts/albert-sans-latin-600-normal.woff2) format("woff2")}@font-face{font-family:"Albert Sans";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/albert-sans-latin-700-normal.woff2) format("woff2")}@font-face{font-family:"Atkinson Hyperlegible";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/atkinson-hyperlegible-latin-400-normal.woff2) format("woff2")}@font-face{font-family:"Atkinson Hyperlegible";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2) format("woff2")}@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/ibm-plex-mono-latin-400-normal.woff2) format("woff2")}@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:500;font-display:swap;src:url(fonts/ibm-plex-mono-latin-500-normal.woff2) format("woff2")}</style>
 <script>try { if (window.localStorage.getItem('tract-explorer.theme') === 'light') document.documentElement.setAttribute('data-theme', 'light'); } catch (e) {}   /* light or dark mode as last chosen on this site, before the first paint */</script>
@@ -67,31 +67,35 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 td.n { font-family: var(--mono); font-size: 12px; }
 #people input { width: 100%; min-width: 76px; padding: 3px 6px; background: transparent; border-color: var(--line); }
 #people input:hover, #people input:focus { border-color: var(--line-2); }
+.seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: 7px; overflow: hidden; }
+.seg button { background: none; border: 0; padding: 6px 14px; color: var(--soft); }
+.seg button + button { border-left: 1px solid var(--line-2); }
+.seg button[aria-pressed="true"] { background: var(--panel-2); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
 .box { border: 1px solid var(--line-2); border-left: 3px solid var(--accent); border-radius: 7px; padding: 9px 12px; color: var(--text); }
 .box ul { margin: 4px 0 0; padding-left: 18px; }
 .box li { margin: 3px 0; }
 .err { color: var(--bad); }
 progress { width: 220px; height: 8px; accent-color: var(--accent); }
-#tracts { max-height: 460px; }
-#tracts tr.on > * { background: var(--panel-2); box-shadow: inset 0 1px 0 var(--accent), inset 0 -1px 0 var(--accent); }
-#tracts button { background: none; border: 0; padding: 2px 0; text-align: left; color: var(--text); text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
-#tracts button:hover { text-decoration-color: var(--accent); }
-#tracts svg { display: block; }
+.tracts { max-height: 460px; }
+.tracts tr.on > * { background: var(--panel-2); box-shadow: inset 0 1px 0 var(--accent), inset 0 -1px 0 var(--accent); }
+.tracts button { background: none; border: 0; padding: 2px 0; text-align: left; color: var(--text); text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
+.tracts button:hover { text-decoration-color: var(--accent); }
+.tracts svg { display: block; }
 .yes { font-weight: 700; color: var(--text); }
 .sig::before { content: '● '; color: var(--accent); }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--soft); }
 .legend i { display: inline-block; width: 16px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
-#chart { position: relative; }
-#chart svg { display: block; width: 100%; height: auto; }
-#tip { position: absolute; pointer-events: none; background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 6px; padding: 6px 9px; font-size: 12.5px; white-space: nowrap; z-index: 2; }
-#tip b { font-weight: 700; }
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; height: auto; }
+.tip { position: absolute; pointer-events: none; background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 6px; padding: 6px 9px; font-size: 12.5px; white-space: nowrap; z-index: 2; }
+.tip b { font-weight: 700; }
 details summary { cursor: pointer; color: var(--soft); }
 .picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 2px 12px; max-height: 220px; overflow: auto; margin-top: 8px; }
 .picks label { display: flex; align-items: center; gap: 7px; min-height: 26px; }
 #foot { border-top: 1px solid var(--line); padding-top: 10px; font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 3px; }
 #disclaimer { color: var(--soft); }
 @media (pointer: coarse), (max-width: 700px) {
-  .mini, .primary, .ibtn, select, #people input, #tracts button, .picks label, details summary { min-height: 44px; }
+  .mini, .primary, .ibtn, .seg button, select, #people input, .tracts button, .picks label, details summary { min-height: 44px; }
   .ibtn { min-width: 44px; }
   details summary { line-height: 44px; }
   .eyebrow { padding: 16px 0; }
@@ -104,13 +108,13 @@ details summary { cursor: pointer; color: var(--soft); }
   <header>
     <div class="top"><a class="eyebrow" href="./?tractographer">Tractographer</a><span class="htools"><a class="mini ibtn" href="./" aria-label="Home: the opening page" title="Home">⌂</a><button type="button" class="mini ibtn" id="theme" aria-pressed="false" aria-label="Light mode" title="Light mode">☀</button></span></div>
     <h1>Group comparison</h1>
-    <p class="lead">Tests whether tract measures differ between two groups of people, adjusted for covariates such as age, sex and head motion. Files are read on this device and are not uploaded.</p>
+    <p class="lead">Tests whether tract measures differ between two groups of people, or how far one person is from a group of controls. Both are adjusted for covariates such as age, sex and head motion. Files are read on this device and are not uploaded.</p>
   </header>
 
   <section class="step" id="s-files" aria-labelledby="h-files">
     <h2 id="h-files">1. Measures</h2>
     <p class="hint">Open the files written by "Save measures", one per person (.zip or .csv), or the measures.csv and batch_history.json of a batch run. Files may also be dropped on this page.</p>
-    <div class="row"><button type="button" class="primary" id="open">Open files</button><button type="button" class="mini" id="example">Load a simulated study</button><button type="button" class="mini" id="clear" hidden>Clear</button></div>
+    <div class="row"><button type="button" class="primary" id="open">Open files</button><button type="button" class="mini" id="example">Load a simulated study</button><button type="button" class="mini" id="example-one">Load a simulated person and controls</button><button type="button" class="mini" id="clear" hidden>Clear</button></div>
     <input type="file" id="pick" multiple hidden aria-label="Choose tables of measures" accept=".zip,.csv,.json,.tsv,.txt">
     <p id="files-say" role="status"></p>
     <p id="files-err" class="err" role="alert" hidden></p>
@@ -118,7 +122,7 @@ details summary { cursor: pointer; color: var(--soft); }
 
   <section class="step" id="s-people" aria-labelledby="h-people" hidden>
     <h2 id="h-people">2. People</h2>
-    <p class="hint">Enter the group and the covariates of each person, or open a table with one row per person. Its first column, or a column named "id" or "participant_id", has to match the names below. A BIDS participants.tsv file is accepted.</p>
+    <p class="hint">Enter the group (or which people are controls) and the covariates of each person, or open a table with one row per person. Its first column, or a column named "id" or "participant_id", has to match the names below. A BIDS participants.tsv file is accepted.</p>
     <div class="row"><button type="button" class="mini" id="open-people">Open people table</button><button type="button" class="mini" id="save-people">Save this table</button></div>
     <input type="file" id="pick-people" hidden aria-label="Choose a table of people" accept=".csv,.tsv,.txt">
     <p id="people-say" role="status" class="hint"></p>
@@ -127,6 +131,8 @@ details summary { cursor: pointer; color: var(--soft); }
 
   <section class="step" id="s-test" aria-labelledby="h-test" hidden>
     <h2 id="h-test">3. Comparison</h2>
+    <div class="seg" role="group" aria-label="Type of comparison" style="align-self:flex-start"><button type="button" id="mode-groups" aria-pressed="true">Two groups</button><button type="button" id="mode-one" aria-pressed="false">One person</button></div>
+    <p class="hint" id="mode-say"></p>
     <div class="fields" id="fields"></div>
     <div class="label" id="cov-label">Covariates</div>
     <div class="fields" id="covs" role="group" aria-labelledby="cov-label"></div>
@@ -142,19 +148,38 @@ details summary { cursor: pointer; color: var(--soft); }
     <div id="checks" class="box" hidden></div>
     <p class="hint" id="reach"></p>
     <h3>Tract means</h3>
-    <div class="scroll" id="tracts" tabindex="0" role="region" aria-label="Result for each tract"></div>
+    <div class="scroll tracts" id="tracts" tabindex="0" role="region" aria-label="Result for each tract"></div>
     <p class="hint" id="table-note"></p>
     <h3 id="chart-title"></h3>
     <div class="legend" id="legend"></div>
-    <div id="chart"></div>
+    <div id="chart" class="chart"></div>
     <p class="hint" id="chart-say"></p>
     <div class="row"><button type="button" class="mini" id="save">Save results</button><button type="button" class="mini" id="save-fig">Save figure</button><button type="button" class="mini" id="copy">Copy methods text</button><span id="save-say" role="status" class="hint"></span></div>
     <details><summary>Methods text</summary><p class="hint" id="methods"></p></details>
   </section>
 
-  <section class="step" aria-labelledby="h-limits">
+  <section class="step" id="s-one" aria-labelledby="h-one" hidden>
+    <h2 id="h-one" tabindex="-1">4. Result for one person</h2>
+    <p id="o-stale" class="box" hidden>The settings or the data have changed since this result was computed. Run the comparison again to update it.</p>
+    <p id="o-who"></p>
+    <p id="o-answer" class="lead"></p>
+    <div id="o-checks" class="box" hidden></div>
+    <p class="hint" id="o-reach"></p>
+    <h3>Tracts, furthest from the controls first</h3>
+    <div class="scroll tracts" id="o-tracts" tabindex="0" role="region" aria-label="Result for each tract"></div>
+    <p class="hint" id="o-note"></p>
+    <h3 id="o-title"></h3>
+    <div class="legend" id="o-legend"></div>
+    <div id="o-chart" class="chart"></div>
+    <p class="hint" id="o-say"></p>
+    <div class="row"><button type="button" class="mini" id="o-save">Save results</button><button type="button" class="mini" id="o-fig">Save figure</button><button type="button" class="mini" id="o-copy">Copy methods text</button><span id="o-saved" role="status" class="hint"></span></div>
+    <details><summary>Methods text</summary><p class="hint" id="o-methods"></p></details>
+  </section>
+
+  <section class="step" id="s-limits" aria-labelledby="h-limits">
     <h2 id="h-limits">Limits of this comparison</h2>
-    <ul class="hint" style="margin:0;padding-left:18px">
+    <ul class="hint" id="limits-one" style="margin:0;padding-left:18px" hidden></ul>
+    <ul class="hint" id="limits-groups" style="margin:0;padding-left:18px">
       <li>Two groups of different people. Repeated scans of one person, and paired designs, need another model.</li>
       <li>Covariates are assumed to act linearly and equally in both groups. A covariate that differs strongly between the groups cannot be fully adjusted for.</li>
       <li>A tract measure reflects the scanner, the protocol and the processing as well as the tissue. All scans need the same ones.</li>
@@ -661,6 +686,12 @@ function make(o) {
   }
   return people;
 }
+/* One made-up person and 40 controls, for the comparison of one person (oneperson.js): the same formulas, equal motion, and one true difference, AF_L
+   lower by 0.09 along its whole length in the person. */
+function single(o) {
+  o = Object.assign({ controls: 40, seed: 7, effect: 0.09, local: 0, motionGap: 0 }, o || {}); o.perGroup = o.controls;
+  return make(o).slice(0, o.controls + 1).map(function (p, i) { p.group = i < o.controls ? 'control' : 'person'; return p; });
+}
 function csv(p, scan) {                                    /* one person's table, as ingest.js's measuresCsv writes it */
   var f = function (v) { return String(+v.toPrecision(6)); }, head = ['tract', 'name', 'streamlines_measured', 'length_mean_mm', 'length_sd_mm', 'span_mean_mm', 'span_sd_mm', 'curl_mean', 'curl_sd', 'FA_mean', 'MD_mean', 'profile_from', 'profile_to'], k;
   ['FA', 'MD'].forEach(function (m) { for (k = 1; k <= 100; k++) head.push(m + '_' + k); });
@@ -673,7 +704,7 @@ function files(people) {
   return { single: out, batch: '\uFEFF' + all.join('\n') + '\n', history: JSON.stringify({ software: 'Tract Explorer (made-up study)', scans: people.map(function (p) { return { scan: p.id, status: 'done', software: 'Tract Explorer (made-up study)', set: 'named', movementCorrection: { meanStep: p.motion, meanShift: p.motion * 2 } }; }) }, null, 1),
     people: 'participant_id,group,age,sex\n' + people.map(function (p) { return [p.id, p.group, p.age, p.sex].join(','); }).join('\n') + '\n' };
 }
-return { make: make, files: files, TRACTS: TRACTS };
+return { make: make, single: single, files: files, TRACTS: TRACTS };
 })();
 if (typeof window !== 'undefined') window.TractGroupCase = TractGroupCase;
 if (typeof module !== 'undefined' && module.exports) module.exports = TractGroupCase;
@@ -685,12 +716,175 @@ if (typeof require === 'function' && typeof module !== 'undefined' && require.ma
   console.log('Wrote ' + Object.keys(F.single).length + ' people to ' + dir);
 }
 </script>
+<script>/* TractOne: compares one person with a group of controls, tract by tract, from the same tables as the group comparison (groupstats.js), and words the
+   result for the Group comparison page (groups.js) and the connector for Claude (connector/person.js). It never sees a scan.
+   For each tract a linear regression on the covariates is fitted to the controls only. The person's value is compared with the value it predicts for
+   them, by the t test for a new observation: with no covariates this is the test of Crawford and Howell (1998), with covariates the one of Crawford and
+   Garthwaite (2006). It allows for how uncertain a mean and a spread from few controls are, which a plain z score does not. Fitting everyone together
+   with a column that is 1 for the person alone gives the same numbers, so the model of groupstats.js does the arithmetic. Two corrections for the number
+   of tracts have to agree, and the larger p is reported. Holm's method (1979) trusts the normal distribution far out in its tails, where real scans do
+   not follow it: with it alone, 8 to 12% of 88 real controls were flagged, not 5%. So every control is also compared with the other controls in the same
+   way, and the person's tract is ranked among the most unusual tract of each control (the largest-statistic idea of Westfall and Young, 1993, with
+   people changing places): p = (1 + controls with a tract at least as unusual) / (controls + 1). This does not rest on the normal distribution. It is
+   approximate: each control is compared with the other controls, not with the person as well. A control with fewer of the tracts has fewer chances of
+   an unusual one, so its smallest p counts by its share of the tracts. With 20 controls the smallest rank p is 0.048, so fewer cannot be used. check_oneperson.py compares the numbers with statsmodels. */
+var TractOne = (function () {
+  'use strict';
+  var NODE = typeof require === 'function' && typeof module !== 'undefined', G = NODE ? require('./groupstats.js') : window.TractGroups, X = NODE ? require('./grouptable.js') : window.TractGroupTable;
+  var VERSION = '1.1', LEAST = 20, TRACT = 10, SHARE = 0.5, DF = 10, ALPHA = 0.05, WHO = '\u0000who', MOTION = X.MOTION;   /* 20 controls or more; a tract needs 10 of them, and half */
+
+  /* Holm (1979): the smallest family-wise error rate at which each p value would be reported */
+  function holm(p) {
+    var ix = p.map(function (v, i) { return i; }).sort(function (a, b) { return p[a] - p[b]; }), out = [], high = 0;
+    ix.forEach(function (i, r) { high = Math.max(high, Math.min(1, p[i] * (p.length - r))); out[i] = high; }); return out;
+  }
+  function median(v) { var s = v.slice().sort(function (a, b) { return a - b; }), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; }
+  function sideOf(t, df) { var p = G.tTwoSided(t, df) / 2; return t < 0 ? p : 1 - p; }   /* the share of the controls' population expected below the person */
+  function same(a, b) { return Object.keys(a.tracts).length > 0 && same.key(a) === same.key(b); }
+  same.key = function (a) { return JSON.stringify(Object.keys(a.tracts).sort().map(function (t) { return [t, a.tracts[t].mean]; })); };
+  function person(id) { var m = /^sub-[^_ ]+/.exec(id); return m ? m[0] : id; }
+
+  /* who: the controls and, last, the person. The columns are tract means, then the points along the tracts. Returns the fits, or null for a column that
+     cannot be fitted. The one "permutation" asked for is the data as they are. */
+  function fit(rows, covariates, columns) {
+    var all = rows.map(function (r, i) { var o = Object.assign({}, r); o[WHO] = i === rows.length - 1 ? 'person' : 'control'; return o; }), d = G.design(all, WHO, 'control', 'person', covariates);
+    return { d: d, out: d.g[d.g.length - 1] ? G.job(d, columns(d.used), { permutations: 1, alpha: ALPHA }).result().columns : [] };
+  }
+
+  /* people: as in groupstats.js. o: { person: index, controls: [index], covariates, measure, tracts (codes, or null for all) } */
+  function compare(people, o) {
+    var me = people[o.person], ctl = o.controls.filter(function (i) { return i !== o.person; }).map(function (i) { return people[i]; }), cov = o.covariates || [], col = G.SHAPES[o.measure] ? o.measure : o.measure + '_mean', cn = function (c) { return c === MOTION ? 'head motion' : c; };
+    if (!me) throw new Error('Choose the person to compare.');
+    var blank = cov.filter(function (c) { return c.kind === 'number' ? !isFinite(num(me.row[c.name])) : X.blank(me.row[c.name]) === ''; }); if (blank.length) throw new Error('The person has no usable value for ' + blank.map(function (c) { return cn(c.name); }).join(', ') + '. Enter it, or do not use it as a covariate.');
+    var left = [], use = ctl.filter(function (p) { var no = cov.filter(function (c) { return c.kind === 'number' ? !isFinite(num(p.row[c.name])) : X.blank(p.row[c.name]) === ''; }); if (no.length) left.push({ id: p.id, why: 'no usable value for ' + no.map(function (c) { return cn(c.name); }).join(', ') }); return !no.length; }), n = use.length;
+    /* two scans of one person, or one table opened twice, are one control */
+    var seen = {}, tables = {}, different = use.filter(function (p) { var k = person(p.id), t = same.key(p); if (seen[k] || tables[t]) return false; seen[k] = tables[t] = 1; return true; }).length;
+    if (different < LEAST) throw new Error('At least ' + LEAST + ' controls with a value for every covariate are needed. There ' + (different === 1 ? 'is ' : 'are ') + different + (different < n ? ' different people in ' + n + ' tables' : '') + '.');
+    var stuck = cov.filter(function (c) { return c.kind === 'number' && use.every(function (p) { return num(p.row[c.name]) === num(use[0].row[c.name]); }) && num(me.row[c.name]) !== num(use[0].row[c.name]); }); if (stuck.length) throw new Error('All controls have the same value for ' + cn(stuck[0].name) + ' and this person has another, so the difference cannot be adjusted for it. Choose other controls, or do not use this covariate.');
+    cov.forEach(function (c) { if (c.kind !== 'number' && !use.some(function (p) { return X.blank(p.row[c.name]) === X.blank(me.row[c.name]); })) throw new Error('No control has the same value for ' + cn(c.name) + ' as this person, so the difference cannot be adjusted for it. Choose other controls, or do not use this covariate.'); });
+    var who = use.concat([me]), names = {}, order = [], rows = who.map(function (p) { return p.row; }); who.forEach(function (p) { Object.keys(p.tracts).forEach(function (t) { if (!names[t]) { names[t] = p.tracts[t].name; order.push(t); } }); });
+    if (o.tracts) order = order.filter(function (t) { return o.tracts.indexOf(t) >= 0; });
+    var tracts = order.map(function (t) {
+      var val = who.map(function (p) { var x = p.tracts[t]; return x && x.mean[col] != null ? x.mean[col] : NaN; }), k = val.slice(0, n).filter(isFinite), v = val[n], r = { code: t, name: names[t], values: val, value: isFinite(v) ? v : null, n: k.length, tested: false, why: '', profile: null };
+      if (k.length < Math.max(TRACT, SHARE * n)) r.why = 'traced in too few controls'; else if (r.value === null) r.why = 'not traced in this person'; else if (k.every(function (y) { return y === k[0]; })) r.why = 'the same value in every control'; else r.tested = true;
+      return r;
+    }), test = tracts.filter(function (r) { return r.tested; }), slots = [];
+    var first = fit(rows, cov, function () {
+      var cols = test.map(function (r) { return { values: r.values, family: 'means' }; });
+      if (!G.SHAPES[o.measure]) test.forEach(function (r) {
+        var x = me.tracts[r.code], pr = who.map(function (p) { var y = p.tracts[r.code]; return y && y.prof[o.measure] && y.from && y.from === x.from && y.to === x.to ? y.prof[o.measure] : null; }); if (!pr[n] || pr.filter(Boolean).length - 1 < Math.max(TRACT, SHARE * n)) return;
+        slots.push([r, cols.length, pr]); for (var i = 0; i < G.NODES; i++) cols.push({ values: pr.map(function (y) { return y ? y[i] : NaN; }), family: 'profiles' });
+      }); return cols;
+    });
+    test.forEach(function (r, i) { var f = first.out[i]; if (!f || f.df < DF || !isFinite(f.t)) { r.tested = false; r.why = f && f.df >= DF ? 'the same value in every control' : 'too few controls for this many covariates'; return; } Object.assign(r, place(f, r.value)); });
+    slots.forEach(function (s) { if (!s[0].tested) return; var pts = first.out.slice(s[1], s[1] + G.NODES).map(function (f, i) { return f && isFinite(f.t) ? place(f, s[2][n][i]) : null; }), x = me.tracts[s[0].code]; s[0].profile = { from: x.from, to: x.to, points: pts, outside: pts.filter(function (q) { return q && (q.value < q.low || q.value > q.high); }).length, of: pts.filter(Boolean).length }; });
+    test = tracts.filter(function (r) { return r.tested; }); if (!test.length) throw new Error('No tract can be compared for this measure: ' + tracts.map(function (r) { return r.why; }).filter(function (x, i, l) { return l.indexOf(x) === i; }).join('; ') + '.');
+    var ph = holm(test.map(function (r) { return r.p; })), q = G.fdr(test.map(function (r) { return r.p; })), ref = each(use, cov, tracts);
+    if (ref.length < LEAST) throw new Error('Only ' + ref.length + ' of ' + n + ' controls can be compared with the other controls, and ' + LEAST + ' are needed. ' + (o.tracts ? 'The chosen tracts were traced in too few of them, or a' : 'A') + ' covariate has a value that only one control has. Add controls, choose other tracts, or do not use that covariate.');
+    test.forEach(function (r, i) { r.pHolm = ph[i]; r.pRank = rank(r.p, ref); r.pFwe = Math.max(r.pHolm, r.pRank); r.q = q[i]; });
+    var whole = G.split(first.d, first.d.g.map(function (x, i) { return i; })), df = whole.df, me1 = tally(test), strict = Math.min(ALPHA / test.length, bar(ref));
+    return { version: VERSION, measure: o.measure, id: me.id, n: n, different: different, df: df, alpha: ALPHA, covariatesChosen: cov, constant: first.d.constant.map(cn), tracts: tracts, tested: test.length, sum: me1, controls: use.map(function (p) { return p.id; }), left: left, others: others(ref, me1), held: test.filter(function (r) { return r.pHolm < ALPHA && r.pFwe >= ALPHA; }).reduce(function (k, r) { return Math.min(k, passed(r.p, ref)); }, ref.length),
+      detect: { one: G.detectable(1, n, df, ALPHA, 0.8) * Math.sqrt(whole.vif), all: G.detectable(1, n, df, strict, 0.8) * Math.sqrt(whole.vif), holm: G.detectable(1, n, df, ALPHA / test.length, 0.8) * Math.sqrt(whole.vif), p: strict }, place: placeOf(me, use, cov), differ: differ(me, use), mixed: G.settingsDiffer(use.map(function (p) { return p.settings; })),
+      unknown: who.filter(function (p) { return !p.settings; }).length, unknownMe: !me.settings, copies: use.filter(function (p) { return same(p, me); }).map(function (p) { return p.id; }), again: again(me, use), scanner: scanner(me, use, cov) };
+  }
+  function num(x) { return typeof x === 'number' ? x : G.number(X.blank(x)); }
+  /* one fit as the person's place: expected value, the range that holds 95% of such controls, distance in standard deviations */
+  function place(f, v) { var e = v - f.diff, h = G.tQuantile(ALPHA, f.df) * f.se; return { value: v, expected: e, low: e - h, high: e + h, d: f.d, t: f.t, df: f.df, p: f.p, below: sideOf(f.t, f.df) }; }
+  function tally(test) { var up = test.filter(function (r) { return r.t > 0; }).length; return { nominal: test.filter(function (r) { return r.p < ALPHA; }).length, corrected: test.filter(function (r) { return r.pFwe < ALPHA; }).length, holm: test.filter(function (r) { return r.pHolm < ALPHA; }).length, up: up, down: test.length - up, shift: test.reduce(function (s, r) { return s + r.t; }, 0) / test.length }; }
+  /* every control against the other controls, on the same tracts; low: the smallest p of each, times its share of the tracts */
+  function each(use, cov, tracts) {
+    var T = tracts.filter(function (r) { return r.tested; }), all = [];
+    use.forEach(function (p, i) {
+      var idx = use.map(function (x, k) { return k; }).filter(function (k) { return k !== i; }).concat([i]), rows = idx.map(function (k) { return use[k].row; }), on = T.filter(function (r) { return isFinite(r.values[i]); }), f = fit(rows, cov, function () { return on.map(function (r) { return { values: idx.map(function (k) { return r.values[k]; }), family: 'means' }; }); }).out.filter(function (x) { return x && isFinite(x.t); });
+      if (!f.length) return; var h = holm(f.map(function (x) { return x.p; })); var a = tally(f.map(function (x, k) { return { t: x.t, p: x.p, pHolm: h[k] }; })); a.low = Math.min.apply(null, f.map(function (x) { return x.p; })) * f.length / T.length; all.push(a);
+    });
+    return all;
+  }
+  function passed(p, all) { return all.filter(function (a) { return a.low <= p; }).length; }   /* controls with a tract at least as unusual */
+  function rank(p, all) { return (1 + passed(p, all)) / (all.length + 1); }
+  /* the p value a tract has to be below for its rank to count: that of the control in the last place that may be passed */
+  function bar(all) { var m = Math.ceil(ALPHA * (all.length + 1) - 1e-9) - 1; return all.map(function (a) { return a.low; }).sort(function (a, b) { return a - b; })[m - 1]; }
+  function others(all, mine) {
+    var nom = all.map(function (a) { return a.nominal; }), flagged = all.filter(function (a) { return a.holm; }).length, tail = 0, k; for (k = flagged; k <= all.length; k++) tail += binom(all.length, k, ALPHA);
+    return { n: all.length, median: nom.length ? median(nom) : 0, most: Math.max.apply(null, nom.concat(0)), flagged: flagged, tooMany: flagged > 0 && tail < 0.05, asMany: nom.filter(function (x) { return x >= mine.nominal; }).length, shift: all.filter(function (a) { return Math.abs(a.shift) >= Math.abs(mine.shift); }).length };
+  }
+  function binom(n, k, p) { var l = 0, i; for (i = 1; i <= k; i++) l += Math.log((n - k + i) / i); return Math.exp(l + k * Math.log(p) + (n - k) * Math.log(1 - p)); }
+  /* where the person stands among the controls in each covariate: outside their range, or in a small category */
+  function placeOf(me, use, cov) {
+    return cov.map(function (c) {
+      if (c.kind !== 'number') { var v = X.blank(me.row[c.name]); return { name: c.name, kind: c.kind, same: use.filter(function (p) { return X.blank(p.row[c.name]) === v; }).length }; }
+      var x = num(me.row[c.name]), l = use.map(function (p) { return num(p.row[c.name]); }), m = G.moments(l), lo = Math.min.apply(null, l), hi = Math.max.apply(null, l); return { name: c.name, kind: 'number', outside: x < lo || x > hi, far: m.sd > 0 && Math.abs(x - m.mean) > 2 * m.sd, high: x > m.mean };
+    });
+  }
+  /* processing settings in which the person's scan is unlike more than half of the controls: [{ name, mine, usual }] */
+  function differ(me, use) {
+    var k = use.map(function (p) { return p.settings; }).filter(Boolean); if (!me.settings || !k.length) return [];
+    return Object.keys(me.settings).filter(function (s) { return k.filter(function (x) { return String(x[s]) === String(me.settings[s]); }).length * 2 < k.length; }).map(function (s) { var c = {}; k.forEach(function (x) { c[x[s]] = (c[x[s]] || 0) + 1; }); var u = Object.keys(c).sort(function (a, b) { return c[b] - c[a]; })[0], say = function (v) { return v === '' || v === 'undefined' ? 'not recorded' : String(v); }; return { name: s, mine: say(me.settings[s]), usual: say(u) }; });
+  }
+  function again(me, use) { return use.filter(function (p) { return person(p.id) === person(me.id); }).length; }
+  /* what the people table says of scanners: null without such a column, else the controls recorded on the person's own scanner */
+  function scanner(me, use, cov) {
+    var c = Object.keys(me.row).filter(function (k) { return /(^|[^a-z])(site|scanner|cent(er|re))/i.test(k) && X.blank(me.row[k]) !== ''; })[0]; if (!c) return null;
+    return { column: c, same: use.filter(function (p) { return X.blank(p.row[c]) === X.blank(me.row[c]); }).length, used: cov.some(function (x) { return x.name === c; }) };
+  }
+
+  /* ---------- sentences ---------- */
+  /* hide: no names of people, for the connector */
+  var PLAIN = /^(on|off|yes|no|own file|automatic|not recorded|named tracts|whole brain|[\d.]+( and \d+)*)$/;   /* settings that cannot hold a name */
+  function warnings(r, hide) {
+    var w = [], cn = function (c) { return c === MOTION ? 'head motion' : c; }, P = X.plural, m = X.short(r.measure), s = r.sum, o = r.others, some = Math.max(s.up, s.down);
+    if (r.copies.length) w.push('The measures of this person are identical to those of ' + (hide ? P(r.copies.length, 'control') : r.copies.join(', ')) + ', so the same table is probably present twice. Remove one before reading the result.');
+    if (r.again) w.push(P(r.again, 'control') + (r.again === 1 ? ' appears' : ' appear') + ' to be another scan of this person. Controls have to be other people.');
+    if (r.different < r.n) w.push('The ' + r.n + ' controls are ' + r.different + ' different people: some are there twice. This makes people look more alike than they are, so the p values are too small. Keep one scan of each.');
+    var thin = r.tracts.filter(function (x) { return x.tested && x.n < LEAST; }).length; if (thin) w.push(P(thin, 'tract') + (thin === 1 ? ' was' : ' were') + ' traced in fewer than ' + LEAST + ' controls. The number stands beside the name. The test allows for it, but such a comparison is less certain.');
+    if (!r.scanner) w.push('The files do not say which scanner was used. A different scanner can shift FA in every tract by more than people differ from each other, so all controls need the scanner and protocol of this person.');
+    else if (r.scanner.same < r.n) w.push((r.scanner.same ? 'Only ' + r.scanner.same + ' of ' + r.n + ' controls have' : 'No control has') + ' the same value for ' + cn(r.scanner.column) + ' as this person. ' + (r.scanner.used ? 'The adjustment for it rests on those few people.' : 'It is not used as a covariate, so a difference between scanners can appear as a difference in this person.') + ' Controls from the same scanner give a clearer answer.');
+    if (r.differ.length) w.push('This scan was not processed or recorded like most controls: ' + r.differ.map(function (d) { return d.name + (!hide || PLAIN.test(d.mine) && PLAIN.test(d.usual) ? ' ' + d.mine + ' (most controls: ' + d.usual + ')' : ''); }).join('; ') + '. The result can reflect this alone.');
+    if (r.mixed.length) w.push('The controls were not all processed or recorded in the same way. They differ in: ' + r.mixed.map(function (d) { return d.name; }).join(', ') + '.');
+    if (r.unknown && !r.simulated) w.push('Processing settings are not known for ' + (r.unknownMe ? 'this person' + (r.unknown > 1 ? ' and ' + P(r.unknown - 1, 'control') : '') : P(r.unknown, 'control')) + ', so equal processing could not be checked. Open the .zip files of "Save measures", or batch_history.json with measures.csv.');
+    if (r.tested >= 5 && some >= 0.8 * r.tested && o.shift <= 0.05 * o.n) w.push('Nearly everything is shifted the same way: ' + m + ' is ' + (s.up > s.down ? 'higher' : 'lower') + ' than expected in ' + some + ' of ' + r.tested + ' tracts, an overall shift larger than in ' + (o.n - o.shift) + ' of ' + o.n + ' controls. A different scanner, protocol or amount of motion does this. Check these before any single tract.');
+    if (o.tooMany) w.push('When each control is compared with the others in the same way, ' + o.flagged + ' of ' + o.n + ' have a tract with p below 0.05 by the usual correction (Holm), more than the 5% intended. The controls include unusual scans or are not alike. Only a difference larger than nearly all of theirs is reported here, so smaller ones can be overlooked.');
+    r.place.forEach(function (c) {
+      if (c.kind === 'number' && c.outside) w.push('The ' + cn(c.name) + ' of this person is outside the range of the controls (' + (c.high ? 'above' : 'below') + '). The expected values are extrapolated and can be wrong.'); else if (c.kind === 'number' && c.far) w.push('The ' + cn(c.name) + ' of this person is far from most controls. Controls closer in ' + cn(c.name) + ' give a clearer answer.');
+      else if (c.kind !== 'number' && c.same < 5 && !(r.scanner && r.scanner.column === c.name)) w.push('Only ' + P(c.same, 'control') + ' have the same value for ' + cn(c.name) + ' as this person.');
+    });
+    if (!r.covariatesChosen.some(function (c) { return /motion|movement|displacement|framewise|(^|_)(fd|rms|rel_?rms)(_|$)/i.test(c.name); })) w.push('Head motion is not a covariate. Motion lowers FA, so a person who moved more than the controls can appear to differ in white matter (Yendiki et al., 2014).');
+    if (!r.covariatesChosen.some(function (c) { return /^age/i.test(c.name); })) w.push('Age is not a covariate. FA changes with age, so the controls have to be of a similar age.');
+    if (r.left.length) w.push(P(r.left.length, 'control') + ' not included, without a usable value for a covariate' + (hide ? '' : ': ' + r.left.slice(0, 6).map(function (x) { return x.id; }).join(', ') + (r.left.length > 6 ? ' and ' + (r.left.length - 6) + ' more' : '')) + '.');
+    if (r.constant.length) w.push('The same in everyone, so not used: ' + r.constant.join(', ') + '.');
+    if (r.tried > 1) w.push(r.tried + ' different comparisons have been run since the data were opened. The correction covers the tracts within one comparison, not the number of comparisons. Report all of them.');
+    return w;
+  }
+  function ranked(r) { return r.tracts.filter(function (x) { return x.tested; }).sort(function (a, b) { return a.p - b.p || Math.abs(b.t) - Math.abs(a.t); }); }
+  function lower(x) { return x.name.charAt(0).toLowerCase() + x.name.slice(1); }
+  function answer(r) {
+    var t = ranked(r), hit = t.filter(function (x) { return x.pFwe < r.alpha; }), m = X.short(r.measure), o = r.others;
+    return (r.simulated ? 'Simulated data. ' : '') + 'One person was compared with ' + r.n + ' controls' + (r.covariatesChosen.length ? ', adjusted for ' + r.covariatesChosen.map(function (c) { return c.name === MOTION ? 'head motion' : c.name; }).join(', ') : ', without covariates') + '. ' +
+      (hit.length ? 'Mean ' + m + ' was outside what is expected in ' + hit.length + ' of ' + X.plural(r.tested, 'tract') + ' (corrected p below 0.05): ' + hit.slice(0, 6).map(function (x) { return lower(x) + ' (' + (x.t < 0 ? 'lower' : 'higher') + ')'; }).join(', ') + (hit.length > 6 ? ' and ' + (hit.length - 6) + ' more' : '') + '. About 1 in 20 people like the controls would also have such a tract, by chance alone.' : 'In none of ' + X.plural(r.tested, 'tract') + ' was mean ' + m + ' outside what is expected, after correction for their number.') +
+      (r.sum.holm > r.sum.corrected ? ' ' + (hit.length ? 'Another ' : '') + X.plural(r.sum.holm - r.sum.corrected, 'tract') + ' passed the usual correction (Holm), but ' + (r.sum.holm - r.sum.corrected === 1 ? 'is' : 'are') + ' not reported: at least ' + r.held + ' of ' + o.n + ' controls ' + (r.held === 1 ? 'has' : 'have') + ' a tract that is as unusual.' : '') +
+      ' Without correction, ' + r.sum.nominal + (r.sum.nominal === 1 ? ' tract has' : ' tracts have') + ' p below 0.05. In the controls, each compared with the others, the median of that number is ' + o.median + ' and the largest is ' + o.most + '.';
+  }
+  /* hide: the second rule's limit is the p value of one control, so the connector gives that of the first rule */
+  function reach(r, hide) { return 'With ' + r.n + ' controls, one tract chosen beforehand has an 80% chance of being detected if the person truly differs by ' + r.detect.one.toFixed(1) + ' standard deviations. With correction for ' + X.plural(r.tested, 'tract') + ', the difference has to be about ' + (hide ? r.detect.holm.toFixed(1) + ' or more, depending on how unusual the controls themselves are' : r.detect.all.toFixed(1)) + '. Smaller differences are mostly overlooked, so "none detected" does not mean "none present".'; }
+  function untraced(r) { return r.tracts.filter(function (x) { return x.why === 'not traced in this person'; }); }
+  var LIMITS = ['One scan of one person. A second scan, made in the same way, shows whether a difference is repeatable.', 'The controls have to share the scanner, the protocol and the processing, and be of similar age. A correction by statistics cannot replace this.', 'In a test on 88 real people, controls from another scanner made 18% to 35% stand out by mistake. With their own scanner it was 3% to 5%.', 'FA falls where fibres cross, and it changes with motion, noise and the way a tract was traced. A difference does not identify its cause.', 'The expected range of each tract assumes that the controls\' values follow a normal distribution around the adjusted mean. The corrected p value also asks for more than any such assumption: the tract has to be more unusual than those of nearly all controls.', 'A tract outside the range is not a finding about health, and a person with no such tract can still differ from the controls.'];
+  function methods(r) {
+    var cn = r.covariatesChosen.map(function (c) { return c.name === MOTION ? 'head motion (mean displacement between consecutive volumes, linear)' : c.name + (c.kind === 'category' ? ' (categorical)' : ' (linear)'); });
+    return (r.simulated ? 'Simulated data. ' : '') + 'Comparison of one person with controls in Tract Explorer (TractOne ' + r.version + '). ' + X.label(r.measure) + ', averaged over each tract, was compared between one person and ' + r.n + ' controls. ' + (cn.length ? 'For each tract, a linear regression on ' + cn.join(', ') + ' was fitted to the controls, and the person\'s value was compared with the value it predicted (Crawford and Garthwaite, 2006). ' : 'For each tract, the person\'s value was compared with the mean of the controls by the modified t test of Crawford and Howell (1998). ') +
+      X.plural(r.tested, 'tract') + (r.chosen ? ', selected by the user,' : '') + ' traced in the person, in at least ' + TRACT + ' controls and in at least half of them ' + (r.tested === 1 ? 'was' : 'were') + ' tested, with ' + r.df + ' degrees of freedom when traced in every control. P values are two-sided. Two corrections across tracts were computed and the larger p value is reported. The first is that of Holm (1979). For the second, each control was compared with the remaining controls in the same way. The tract was ranked among the most unusual tract of each control (after Westfall and Young, 1993). The false discovery rate was computed as well (Benjamini and Hochberg, 1995). ' +
+      'Distances are in residual standard deviations of the controls. Of the ' + r.others.n + ' controls compared in that way, ' + r.others.flagged + ' had a tract with p below 0.05 by the method of Holm alone. ' + (r.tried > 1 ? r.tried + ' different comparisons were run on these data. ' : '') + X.DISCLAIMER;
+  }
+  return { VERSION: VERSION, LEAST: LEAST, holm: holm, compare: compare, ranked: ranked, warnings: warnings, answer: answer, reach: reach, untraced: untraced, methods: methods, LIMITS: LIMITS };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = TractOne;
+if (typeof window !== 'undefined') window.TractOne = TractOne;
+</script>
 <script>/* The Group comparison page (site/groups.html): opens tables of measures, asks who is in which group, runs TractGroups (groupstats.js) in small steps
    so the page stays responsive, and shows and saves the result. Reading the tables and the sentences of the result are in grouptable.js. Nothing is stored in the browser: closing the page forgets the people. */
 (function () {
   'use strict';
-  var G = window.TractGroups, $ = function (id) { return document.getElementById(id); }, GT = window.TractGroupTable, MOTION = GT.MOTION, DISCLAIMER = GT.DISCLAIMER;
-  var P = [], HIST = {}, COLS = ['group', 'age', 'sex'], SIM = false, RES = null, SEL = null, RUN = null, TRIED = {}, OFF = {}, KIND = {}, F = {};
+  var G = window.TractGroups, $ = function (id) { return document.getElementById(id); }, GT = window.TractGroupTable, ONE = window.TractOne, MOTION = GT.MOTION, DISCLAIMER = GT.DISCLAIMER;
+  var P = [], HIST = {}, COLS = ['group', 'age', 'sex'], SIM = false, RES = null, SEL = null, RUN = null, TRIED = {}, OFF = {}, KIND = {}, F = {}, MODE = 'groups', RES1 = null, SEL1 = null;
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var plural = GT.plural, label = GT.label, short = GT.short, unit = GT.unit, scale = GT.scale, num = GT.num, pv = GT.pv, dz = GT.dz, blank = GT.blank, warnings = GT.warnings, methods = GT.methods, UNIT = GT.UNIT;
 
@@ -733,9 +927,9 @@ if (typeof require === 'function' && typeof module !== 'undefined' && require.ma
   }
   function maps() { return GT.maps(P); }
   function tractList() { return GT.tractList(P); }
-  function reset() { P = []; HIST = {}; COLS = ['group', 'age', 'sex']; SIM = false; RES = null; SEL = null; TRIED = {}; OFF = {}; KIND = {}; F = {}; stop(); $('s-result').hidden = true; $('people-say').textContent = ''; $('files-err').hidden = true; $('run-err').hidden = true; $('run-say').textContent = ''; drawAll(); }
-  function simulate() {
-    reset(); SIM = true; var made = window.TractGroupCase.make(), files = window.TractGroupCase.files(made); P = G.readMeasures(files.batch);
+  function reset() { P = []; HIST = {}; COLS = ['group', 'age', 'sex']; SIM = false; RES = null; SEL = null; RES1 = null; SEL1 = null; TRIED = {}; OFF = {}; KIND = {}; F = {}; stop(); $('s-result').hidden = $('s-one').hidden = true; $('people-say').textContent = ''; $('files-err').hidden = true; $('run-err').hidden = true; $('run-say').textContent = ''; drawAll(); }
+  function simulate(single) {
+    reset(); SIM = true; MODE = single ? 'one' : 'groups'; var made = single ? window.TractGroupCase.single() : window.TractGroupCase.make(), files = window.TractGroupCase.files(made); P = G.readMeasures(files.batch);
     P.forEach(function (p, i) { p.from = p.id; p.row = { group: made[i].group, age: String(made[i].age), sex: made[i].sex }; p.row[MOTION] = String(made[i].motion); }); changed(); drawAll();
   }
 
@@ -744,7 +938,7 @@ if (typeof require === 'function' && typeof module !== 'undefined' && require.ma
     var j = GT.join(P, await f.text()), found = j.found, without = j.without, unknown = j.unknown, twice = j.twice;
     if (j.unreadable) { $('people-say').textContent = f.name + ' could not be read as a table with one row per person.'; return; }
     if (!found) { $('people-say').textContent = 'No name in the column "' + j.idColumn + '" of ' + f.name + ' matches a person above (' + unknown.slice(0, 3).join(', ') + '). The table was not used.'; return; }
-    COLS = j.columns; KIND = {}; F.group = null;
+    COLS = j.columns; KIND = {}; F.group = null; F.picked = null;
     $('people-say').textContent = plural(found, 'person') + ' matched.' + (without.length ? ' Not in the table: ' + without.slice(0, 5).map(function (p) { return p.id; }).join(', ') + (without.length > 5 ? ' and ' + (without.length - 5) + ' more' : '') + '.' : '') + (unknown.length ? ' In the table but without measures: ' + unknown.slice(0, 5).join(', ') + (unknown.length > 5 ? ' and ' + (unknown.length - 5) + ' more' : '') + '.' : '') + (twice.length ? ' Listed twice, first row used: ' + twice.slice(0, 5).join(', ') + '.' : '');
     changed(); drawAll();
   }
@@ -763,31 +957,66 @@ if (typeof require === 'function' && typeof module !== 'undefined' && require.ma
     return GT.usual(P, c);
   }
   function select(id, text, options, value) { return '<label>' + esc(text) + '<select id="' + id + '">' + options.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === value ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>'; }
+  /* which people are the controls: everyone else, or those with one value of one column */
+  function controlChoices() {
+    var o = [['', 'Everyone else', null, null]]; cols().forEach(function (c) { var v = values(c); if (c === MOTION || v.length < 1 || v.length > 12 || kindOf(c) === 'number' && !GT.GROUPISH.test(c)) return; v.forEach(function (x) { o.push([JSON.stringify([c, x]), c + ': ' + x, c, x]); }); }); return o;
+  }
+  function drawOne() {
+    var ch = controlChoices(), ms = maps(), c = cols(), at = function () { return ch.filter(function (x) { return x[0] === F.controls; })[0]; }, isC = function (p) { var k = at(); return !k[2] || blank(p.row[k[2]]) === k[3]; }, own = F.picked = F.picked || {};
+    /* what the visitor chose stays; everything else is worked out again, because the groups are often entered after the measures. A guess is made only when
+       it is certain: a value that means controls, and the one person who is not among them. */
+    ch.unshift(['?', 'Choose the controls', null, null]); if (!own.controls || !at()) { own.controls = false; F.controls = (ch.filter(function (x) { return x[2] && GT.GROUPISH.test(x[2]) && GT.CONTROLS.test(x[3]); })[0] || (ch.some(function (x) { return x[2] && GT.GROUPISH.test(x[2]); }) ? ch[0] : ch[1]))[0]; }
+    if (!own.person || !P.some(function (p) { return p.id === F.person; })) { own.person = false; var rest = P.filter(function (p) { return !isC(p); }); F.person = rest.length === 1 ? rest[0].id : ''; }
+    if (ms.indexOf(F.measure) < 0) F.measure = ms[0];
+    var n = function (x) { return P.filter(function (p) { return p.id !== F.person && (!x[2] || blank(p.row[x[2]]) === x[3]); }).length; };
+    $('fields').innerHTML = select('f-person', 'Person', [['', 'Choose the person']].concat(P.map(function (p) { return [p.id, p.id]; })), F.person) + select('f-controls', 'Controls', ch.filter(function (x) { return x[0] !== '?' || F.controls === '?'; }).map(function (x) { return [x[0], x[0] === '?' ? x[1] : x[1] + ' (' + n(x) + ')']; }), F.controls) + select('f-measure', 'Measure', ms.map(function (x) { return [x, label(x)]; }), F.measure);
+    ['person', 'controls', 'measure'].forEach(function (k) { $('f-' + k).addEventListener('change', function () { F[k] = this.value; own[k] = true; changed(); if (k !== 'measure') { drawTest(); $('f-' + k).focus(); } }); });
+    return c.filter(function (x) { return x !== at()[2]; });
+  }
+  function mode(m) { MODE = m; changed(); drawTest(); }
   function drawTest() {
+    var one = MODE === 'one'; $('mode-groups').setAttribute('aria-pressed', !one); $('mode-one').setAttribute('aria-pressed', one); $('run').textContent = one ? 'Compare person' : 'Compare groups'; $('limits-one').hidden = !one; $('limits-groups').hidden = one;
+    $('mode-say').textContent = one ? 'Ranks every tract by its distance from the controls. At least ' + ONE.LEAST + ' controls are needed, of similar age and from the same scanner and protocol.' : 'Compares the averages of two groups of people.';
+    var cc = one ? drawOne() : drawGroups();
+    $('covs').innerHTML = cc.map(function (x, i) {
+      return select('cov-' + i, x === MOTION ? 'head motion (mm)' : x, [['', 'Not used']].concat(kindOf(x) === 'number' ? [['number', 'Used, as a number']] : [], [['category', 'Used, as categories']]), used(x));
+    }).join('') || '<p class="hint">No covariates in the table.</p>';
+    cc.forEach(function (x, i) { $('cov-' + i).addEventListener('change', function () { KIND[x] = this.value; changed(); }); });
+    var tr = tractList(); $('picks').innerHTML = tr.map(function (t) { return '<label><input type="checkbox" data-t="' + esc(t[0]) + '"' + (OFF[t[0]] ? '' : ' checked') + '> ' + esc(t[1]) + '</label>'; }).join(''); whichSay();
+  }
+  function drawGroups() {
     var c = cols(), ms = maps(), two = c.filter(function (x) { return values(x).length >= 2 && values(x).length <= 12; });
     if (c.indexOf(F.group) < 0) F.group = two.filter(function (x) { return GT.GROUPISH.test(x); })[0] || c.filter(function (x) { return /^group$/i.test(x); })[0] || two[0] || c[0];
     var v = values(F.group); if (v.indexOf(F.a) < 0) F.a = v.filter(function (x) { return x !== F.b && GT.CONTROLS.test(x); })[0] || v.filter(function (x) { return x !== F.b; })[0]; if (v.indexOf(F.b) < 0 || F.b === F.a) F.b = v.filter(function (x) { return x !== F.a; })[0];
     if (ms.indexOf(F.measure) < 0) F.measure = ms[0]; F.perms = F.perms || '5000';
     var count = function (x) { return x + ' (' + P.filter(function (p) { return blank(p.row[F.group]) === x; }).length + ')'; }, none = [['', 'Enter the groups above']];
     $('fields').innerHTML = select('f-group', 'Column with the groups', c.map(function (x) { return [x, x]; }), F.group) + select('f-a', 'Reference group (A)', v.length ? v.map(function (x) { return [x, count(x)]; }) : none, F.a) + select('f-b', 'Compared group (B)', v.length > 1 ? v.map(function (x) { return [x, count(x)]; }) : none, F.b) + select('f-measure', 'Measure', ms.map(function (x) { return [x, label(x)]; }), F.measure) + select('f-perms', 'Permutations', [['1000', '1,000 (quick look)'], ['5000', '5,000 (standard)'], ['20000', '20,000 (finer p values)']], F.perms);
-    var cc = c.filter(function (x) { return x !== F.group; });
-    $('covs').innerHTML = cc.map(function (x, i) {
-      return select('cov-' + i, x === MOTION ? 'head motion (mm)' : x, [['', 'Not used']].concat(kindOf(x) === 'number' ? [['number', 'Used, as a number']] : [], [['category', 'Used, as categories']]), used(x));
-    }).join('') || '<p class="hint">No covariates in the table.</p>';
-    cc.forEach(function (x, i) { $('cov-' + i).addEventListener('change', function () { KIND[x] = this.value; changed(); }); });
     ['group', 'a', 'b', 'measure', 'perms'].forEach(function (k) { $('f-' + k).addEventListener('change', function () { F[k] = this.value; if (k === 'group') { F.a = F.b = null; KIND[F.group] = null; } if (k === 'a' && F.a === F.b) F.b = null; if (k === 'b' && F.a === F.b) F.a = null; changed(); if (k === 'group' || k === 'a' || k === 'b') { drawTest(); $('f-' + k).focus(); } }); });
-    var tr = tractList(); $('picks').innerHTML = tr.map(function (t) { return '<label><input type="checkbox" data-t="' + esc(t[0]) + '"' + (OFF[t[0]] ? '' : ' checked') + '> ' + esc(t[1]) + '</label>'; }).join(''); whichSay();
+    return c.filter(function (x) { return x !== F.group; });
   }
   function whichSay() { var t = tractList(), n = t.filter(function (x) { return !OFF[x[0]]; }).length; $('which-sum').textContent = 'Tracts tested: ' + (n === t.length ? 'all ' + n : n + ' of ' + t.length); }
   function drawAll() {
     var have = P.length > 0; $('s-people').hidden = $('s-test').hidden = $('clear').hidden = !have;
-    $('files-say').textContent = have ? (SIM ? 'Simulated study, drawn from formulas, not from scans: ' : '') + plural(P.length, 'person') + ', ' + plural(tractList().length, 'tract') + ', measures: ' + maps().map(short).join(', ') + '.' + (SIM ? ' Group B has lower FA along the whole left arcuate fasciculus and in one segment of the right corticospinal tract, and moves more. Nothing else differs.' : '') : '';
+    $('files-say').textContent = have ? (SIM ? 'Simulated study, drawn from formulas, not from scans: ' : '') + plural(P.length, 'person') + ', ' + plural(tractList().length, 'tract') + ', measures: ' + maps().map(short).join(', ') + '.' + (SIM && MODE === 'one' ? ' The person has lower FA along the whole left arcuate fasciculus. Nothing else differs.' : SIM ? ' Group B has lower FA along the whole left arcuate fasciculus and in one segment of the right corticospinal tract, and moves more. Nothing else differs.' : '') : '';
     if (have) { drawPeople(); drawTest(); }
   }
-  function changed() { if (RUN) RUN.changed = true; if (RES) $('stale').hidden = false; }
+  function changed() { if (RUN) RUN.changed = true; if (RES) $('stale').hidden = false; if (RES1) $('o-stale').hidden = false; }
   function stop() { if (RUN) RUN.off = true; RUN = null; $('stop').hidden = $('bar').hidden = true; $('run').disabled = false; }
+  function rowsOf() { return P.map(function (p) { var r = {}; cols().forEach(function (c) { r[c] = blank(p.row[c]); }); return { id: p.id, tracts: p.tracts, settings: p.settings, row: r }; }); }
+  function runOne() {
+    if (!F.person || F.controls === '?') { $('run-err').hidden = false; $('run-err').textContent = !F.person ? 'Choose the person to compare.' : 'Choose which people are the controls.'; $('run-say').textContent = ''; return; }
+    var people = rowsOf(), k = controlChoices().filter(function (x) { return x[0] === F.controls; })[0], covs = cols().filter(function (c) { return c !== k[2] && used(c); }).map(function (c) { return { name: c, kind: used(c) }; }), on = tractList().map(function (t) { return t[0]; }).filter(function (t) { return !OFF[t]; });
+    var o = { person: P.findIndex(function (p) { return p.id === F.person; }), controls: people.map(function (p, i) { return i; }).filter(function (i) { return !k[2] || people[i].row[k[2]] === k[3]; }), covariates: covs, measure: F.measure, tracts: on };
+    stop(); $('run-err').hidden = true; $('run-say').textContent = 'Computing'; $('run').disabled = true; var me = RUN = { off: false }, t0 = Date.now();
+    setTimeout(function () {                               /* after the page has shown that it is computing; the whole of it takes about a second */
+      if (me.off) return; var r; try { if (!on.length) throw new Error('No tract is selected.'); r = ONE.compare(people, o); } catch (e) { stop(); $('run-say').textContent = ''; $('run-err').hidden = false; $('run-err').textContent = e.message; return; }
+      TRIED[JSON.stringify(['one', F.person, F.controls, covs, o.measure, on.join()])] = 1; r.tried = Object.keys(TRIED).length; r.simulated = SIM; r.chosen = on.length < tractList().length ? on : null; r.controlsAre = k[1]; RES1 = r; RES = SEL = null;
+      stop(); $('run-say').textContent = 'Done in ' + Math.max(0.1, (Date.now() - t0) / 1000).toFixed(1) + ' s.'; showOne(); $('o-stale').hidden = !me.changed; $('h-one').focus({ preventScroll: true }); $('s-one').scrollIntoView({ block: 'start' });
+    }, 30);
+  }
   function run() {
-    var people = P.map(function (p) { var r = {}; cols().forEach(function (c) { r[c] = blank(p.row[c]); }); return { id: p.id, tracts: p.tracts, settings: p.settings, row: r }; }), covs = cols().filter(function (c) { return c !== F.group && used(c); }).map(function (c) { return { name: c, kind: used(c) }; });
+    if (MODE === 'one') return runOne();
+    var people = rowsOf(), covs = cols().filter(function (c) { return c !== F.group && used(c); }).map(function (c) { return { name: c, kind: used(c) }; });
     var on = tractList().map(function (t) { return t[0]; }).filter(function (t) { return !OFF[t]; }), o = { group: F.group, a: F.a, b: F.b, covariates: covs, measure: F.measure, permutations: +F.perms, seed: 1, tracts: on }, job;
     stop(); $('run-err').hidden = true; $('run-say').textContent = '';
     try { if (!F.a || !F.b) throw new Error('Two groups are needed. Enter a group for each person, or open a people table.'); if (!on.length) throw new Error('No tract is selected.'); job = G.compare(people, o); } catch (e) { $('run-err').hidden = false; $('run-err').textContent = e.message; return; }
@@ -802,7 +1031,7 @@ if (typeof require === 'function' && typeof module !== 'undefined' && require.ma
   /* ---------- 4. the result ---------- */
   function show() {
     var r = RES, m = r.measure, t = r.tracts.filter(function (x) { return x.tested; }).sort(function (a, b) { return a.mean.p - b.mean.p; }), hit = t.filter(function (x) { return x.mean.pFwe < r.alpha; }), along = t.filter(function (x) { return x.profile && x.profile.runs.length; }), out = r.tracts.filter(function (x) { return !x.tested; }), w = warnings(r);
-    $('s-result').hidden = false; $('stale').hidden = true; var L = function (x) { return x.name.charAt(0).toLowerCase() + x.name.slice(1); };
+    $('s-result').hidden = false; $('s-one').hidden = true; RES1 = SEL1 = null; $('stale').hidden = true; var L = function (x) { return x.name.charAt(0).toLowerCase() + x.name.slice(1); };
     $('answer').textContent = GT.answer(r);
     $('checks').hidden = !w.length; $('checks').innerHTML = '<b>Points to consider</b><ul>' + w.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
     $('reach').textContent = GT.reach(r);
@@ -841,7 +1070,7 @@ if (typeof require === 'function' && typeof module !== 'undefined' && require.ma
     var full = H + (standalone ? 60 : 0); return { S: S, D: D, sx: sx, L: L, R: R, top: T1, bottom: T2 + H2, svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + full + '" width="' + w + '" height="' + full + '" role="img" aria-label="' + esc(x.name + ': profile of each group and their difference; described in the text below') + '"' + (standalone ? ' font-family="sans-serif"><rect width="' + w + '" height="' + full + '" fill="' + c.bg + '"/>' : '>') + out + (standalone ? '' : '<line id="cross" y1="' + T1 + '" y2="' + (T2 + H2) + '" stroke="' + c.muted + '" visibility="hidden"/>') + '</svg>' };
   }
   function drawChart() {
-    if (!SEL || !SEL.profile || $('s-result').hidden) return; var box = $('chart'), w = Math.max(300, Math.round(box.clientWidth)), g = figure(SEL, w), m = RES.measure; box.innerHTML = g.svg + '<div id="tip" hidden></div>';
+    if (!SEL || !SEL.profile || $('s-result').hidden) return; var box = $('chart'), w = Math.max(300, Math.round(box.clientWidth)), g = figure(SEL, w), m = RES.measure; box.innerHTML = g.svg + '<div id="tip" class="tip" hidden></div>';
     var svg = box.firstChild, tip = $('tip'), cross = $('cross'), pts = SEL.profile.points;
     svg.addEventListener('pointermove', function (e) {
       var r = svg.getBoundingClientRect(), i = Math.max(0, Math.min(G.NODES - 1, Math.round(((e.clientX - r.left) * w / r.width - g.L) / (w - g.L - g.R) * (G.NODES - 1)))), a = g.S[0][i], b = g.S[1][i], p = pts[i]; if (!a || !b || !p) return;
@@ -849,6 +1078,55 @@ if (typeof require === 'function' && typeof module !== 'undefined' && require.ma
       tip.innerHTML = '<b>Point ' + (i + 1) + '</b><br>' + esc(RES.a) + ' ' + num(a.m, m) + '<br>' + esc(RES.b) + ' ' + num(b.m, m) + '<br>Difference ' + num(p.diff, m, true) + '<br>p, corrected ' + pv(p.pFwe); var x = g.sx(i) * r.width / w; tip.style.left = Math.max(0, x + tip.offsetWidth + 14 > r.width ? x - tip.offsetWidth - 10 : x + 10) + 'px'; tip.style.top = '20px';
     });
     svg.addEventListener('pointerleave', function () { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); });
+  }
+
+  /* ---------- 4. the result for one person ---------- */
+  function showOne() {
+    var r = RES1, m = r.measure, t = ONE.ranked(r), w = ONE.warnings(r), out = r.tracts.filter(function (x) { return !x.tested; }), u = unit(m) ? ' (' + unit(m) + ')' : '';
+    $('s-one').hidden = false; $('s-result').hidden = true; $('o-stale').hidden = true; $('o-who').textContent = 'Person: ' + r.id + '. Controls: ' + (r.controlsAre === 'Everyone else' ? 'everyone else' : r.controlsAre) + '.'; $('o-answer').textContent = ONE.answer(r); $('o-reach').textContent = ONE.reach(r);
+    $('o-checks').hidden = !w.length; $('o-checks').innerHTML = '<b>Points to consider</b><ul>' + w.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
+    var half = function (x) { return (x.high - x.expected) / Math.abs((x.value - x.expected) / x.d); }, H = t.map(function (x) { return x.d ? half(x) : 2; }), big = Math.max.apply(null, t.map(function (x) { return Math.abs(x.d); }).concat(H, [3])) * 1.05, W = 150, at = function (v) { return (W / 2 + v / big * (W / 2 - 5)).toFixed(1); };
+    $('o-tracts').innerHTML = '<table><thead><tr><th scope="col">Tract</th><th scope="col" class="n">Person' + esc(u) + '</th><th scope="col" class="n">Expected</th><th scope="col" class="n">95% of controls</th><th scope="col">Position</th><th scope="col" class="n">Distance (SD)</th><th scope="col" class="n">Controls below</th><th scope="col" class="n">p, corrected</th><th scope="col" class="n">FDR</th></tr></thead><tbody>' + t.map(function (x, i) {
+      var s = x.pFwe < r.alpha, c = 'var(--' + (s ? 'accent' : 'soft') + ')';
+      return '<tr data-t="' + esc(x.code) + '"><th scope="row"><button type="button" aria-pressed="false">' + esc(x.name) + '</button>' + (x.n < r.n ? '<br><span class="hint">' + x.n + ' controls</span>' : '') + '</th><td class="n">' + num(x.value, m) + '</td><td class="n">' + num(x.expected, m) + '</td><td class="n">' + num(x.low, m) + ' to ' + num(x.high, m) + '</td><td><svg width="' + W + '" height="16" aria-hidden="true"><rect x="' + at(-H[i]) + '" y="4" width="' + (at(H[i]) - at(-H[i])).toFixed(1) + '" height="8" rx="2" fill="var(--g-a)" fill-opacity=".35"/><line x1="' + W / 2 + '" x2="' + W / 2 + '" y1="1" y2="15" stroke="var(--g-a)"/><circle cx="' + at(x.d) + '" cy="8" r="4" fill="' + c + '"/></svg></td><td class="n">' + dz(x.d) + '</td><td class="n">' + share(x.below) + '</td><td class="n' + (s ? ' yes sig' : '') + '">' + pv(x.pFwe) + '</td><td class="n">' + pv(x.q) + '</td></tr>'; }).join('') + '</tbody></table>';
+    var why = {}; out.forEach(function (x) { (why[x.why] = why[x.why] || []).push(x.name + (x.value === null && x.n ? ', traced in ' + x.n + ' of ' + r.n + ' controls' : '')); });
+    $('o-note').textContent = 'Expected: the value the controls predict for a person with these covariates. "95% of controls" is the range that holds 95% of such people; about 1 tract in 20 falls outside it by chance. "Controls below" is the estimated share of such people with a lower value. "p, corrected" is the chance of any tract this far away when the person is like the controls. FDR: the expected share of false findings if this tract and all above it are reported. It relies on a normal distribution, so it can be too small.' + (out.length ? ' Not compared: ' + Object.keys(why).map(function (k) { return why[k].join('; ') + ' (' + k + ')'; }).join('. ') + '. A tract that was not traced can still be present: the method could not follow it with these settings.' : '');
+    $('o-methods').textContent = ONE.methods(r); pickOne(t[0].code);
+  }
+  function share(p) { return p < 0.001 ? '<0.1%' : p > 0.999 ? '>99.9%' : (100 * p).toFixed(p < 0.01 || p > 0.99 ? 1 : 0) + '%'; }
+  function pickOne(code) {
+    var x = SEL1 = RES1.tracts.filter(function (t) { return t.code === code; })[0], has = !!x.profile; $('o-tracts').querySelectorAll('tr[data-t]').forEach(function (e) { var on = e.dataset.t === code; e.classList.toggle('on', on); e.querySelector('button').setAttribute('aria-pressed', on); });
+    $('o-title').textContent = x.name + (has ? ': ' + short(RES1.measure) + ' along the tract' : ''); $('o-legend').hidden = $('o-fig').hidden = !has; $('o-chart').innerHTML = '';
+    if (!has) { $('o-say').textContent = G.SHAPES[RES1.measure] ? 'This measure has one value per tract, so there is no profile.' : 'No profile of this tract can be compared.'; return; }
+    $('o-legend').innerHTML = '<span><i style="background:var(--g-b)"></i>person</span><span><i style="background:var(--g-a)"></i>controls, expected value and range of 95%</span>';
+    $('o-say').textContent = x.profile.outside + ' of ' + x.profile.of + ' points lie outside the range that holds 95% of controls. In a person like the controls about 5 in 100 do so by chance, usually side by side. The points are shown to locate a difference and are not tested.'; chartOne();
+  }
+  function figureOne(x, w, alone) {
+    var m = RES1.measure, k = scale(m), L = 58, R = 12, T = 18, H1 = 230, H = T + H1 + 46, pts = x.profile.points, c = alone ? { text: '#16202a', muted: '#5b6978', line: '#d3d9e0', a: '#2a78d6', b: '#c9540f' } : { text: 'var(--text)', muted: 'var(--muted)', line: 'var(--line)', a: 'var(--g-a)', b: 'var(--g-b)' };
+    var ok = pts.filter(Boolean), lo = Math.min.apply(null, ok.map(function (p) { return Math.min(p.low, p.value) * k; })), hi = Math.max.apply(null, ok.map(function (p) { return Math.max(p.high, p.value) * k; })), pad = (hi - lo || 1) * 0.06; lo -= pad; hi += pad;
+    var sx = function (i) { return L + (w - L - R) * i / (G.NODES - 1); }, y = function (v) { return T + H1 * (hi - v * k) / (hi - lo); }, txt = function (a, b, s, an, col) { return '<text x="' + a + '" y="' + b + '" text-anchor="' + (an || 'start') + '" fill="' + (col || c.muted) + '" font-size="12">' + esc(s) + '</text>'; }, n = nice(lo, hi, 5);
+    var line = function (f) { var d = '', pen = false; pts.forEach(function (p, i) { if (!p) { pen = false; return; } d += (pen ? 'L' : 'M') + sx(i).toFixed(1) + ' ' + y(p[f]).toFixed(1); pen = true; }); return d; }, up = [], dn = []; pts.forEach(function (p, i) { if (p) { up.push(sx(i).toFixed(1) + ' ' + y(p.high).toFixed(1)); dn.unshift(sx(i).toFixed(1) + ' ' + y(p.low).toFixed(1)); } });
+    var out = n.at.map(function (v) { var yy = y(v / k).toFixed(1); return '<line x1="' + L + '" x2="' + (w - R) + '" y1="' + yy + '" y2="' + yy + '" stroke="' + c.line + '"/>' + txt(L - 6, +yy + 4, (v < 0 ? '−' : '') + Math.abs(v).toFixed(n.dp), 'end'); }).join('') + '<path d="M' + up.concat(dn).join('L') + 'Z" fill="' + c.a + '" fill-opacity=".22"/><path d="' + line('expected') + '" fill="none" stroke="' + c.a + '" stroke-width="2"/><path d="' + line('value') + '" fill="none" stroke="' + c.b + '" stroke-width="2.5"/>' + txt(L, T - 6, short(m) + (unit(m) ? ', ' + unit(m) : ''), '', c.text);
+    [1, 20, 40, 60, 80, 100].forEach(function (i) { out += txt(sx(i - 1).toFixed(1), T + H1 + 16, i, i === 1 ? 'start' : i === 100 ? 'end' : 'middle'); }); out += txt(L, H - 8, x.profile.from, 'start', c.text) + txt(w - R, H - 8, x.profile.to, 'end', c.text) + (w > 480 ? txt((L + w - R) / 2, H - 8, 'point along the tract', 'middle') : '');
+    if (alone) out += '<g transform="translate(0,' + H + ')">' + txt(L, 14, x.name + '. ' + (RES1.simulated ? 'Simulated data.' : ''), '', c.text) + '<rect x="' + L + '" y="26" width="16" height="3" fill="' + c.b + '"/>' + txt(L + 22, 32, 'person') + '<rect x="' + (L + 120) + '" y="26" width="16" height="3" fill="' + c.a + '"/>' + txt(L + 142, 32, RES1.n + ' controls, expected value and range of 95%') + txt(L, 50, DISCLAIMER) + '</g>';
+    var full = H + (alone ? 60 : 0); return { sx: sx, L: L, R: R, top: T, bottom: T + H1, svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + full + '" width="' + w + '" height="' + full + '" role="img" aria-label="' + esc(x.name + ': the person and the range of the controls; described in the text below') + '"' + (alone ? ' font-family="sans-serif"><rect width="' + w + '" height="' + full + '" fill="#ffffff"/>' : '>') + out + (alone ? '' : '<line class="cross" y1="' + T + '" y2="' + (T + H1) + '" stroke="' + c.muted + '" visibility="hidden"/>') + '</svg>' };
+  }
+  function chartOne() {
+    if (!SEL1 || !SEL1.profile || $('s-one').hidden) return; var box = $('o-chart'), w = Math.max(300, Math.round(box.clientWidth)), g = figureOne(SEL1, w), m = RES1.measure, pts = SEL1.profile.points; box.innerHTML = g.svg + '<div class="tip" hidden></div>';
+    var svg = box.firstChild, tip = box.lastChild, cross = svg.querySelector('.cross');
+    svg.addEventListener('pointermove', function (e) {
+      var r = svg.getBoundingClientRect(), i = Math.max(0, Math.min(G.NODES - 1, Math.round(((e.clientX - r.left) * w / r.width - g.L) / (w - g.L - g.R) * (G.NODES - 1)))), p = pts[i]; if (!p) return; cross.setAttribute('x1', g.sx(i)); cross.setAttribute('x2', g.sx(i)); cross.setAttribute('visibility', 'visible'); tip.hidden = false;
+      tip.innerHTML = '<b>Point ' + (i + 1) + '</b><br>Person ' + num(p.value, m) + '<br>Expected ' + num(p.expected, m) + '<br>95% of controls ' + num(p.low, m) + ' to ' + num(p.high, m); var x = g.sx(i) * r.width / w; tip.style.left = Math.max(0, x + tip.offsetWidth + 14 > r.width ? x - tip.offsetWidth - 10 : x + 10) + 'px'; tip.style.top = '20px';
+    });
+    svg.addEventListener('pointerleave', function () { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); });
+  }
+  function oneFiles(r) {
+    var t = [['tract', 'name', 'person', 'expected', 'range95_low', 'range95_high', 'distance_sd', 'share_of_controls_below', 't', 'df', 'p', 'p_familywise', 'p_holm', 'p_rank_among_controls', 'q_fdr', 'controls_traced', 'points_outside_range95', 'note']], p = [['tract', 'name', 'point', 'profile_from', 'profile_to', 'person', 'expected', 'range95_low', 'range95_high']];
+    ONE.ranked(r).forEach(function (x) { t.push([x.code, x.name, x.value, x.expected, x.low, x.high, x.d, x.below, x.t, x.df, x.p, x.pFwe, x.pHolm, x.pRank, x.q, x.n, x.profile ? x.profile.outside : '', '']); if (x.profile) x.profile.points.forEach(function (q, i) { if (q) p.push([x.code, x.name, i + 1, x.profile.from, x.profile.to, q.value, q.expected, q.low, q.high]); }); });
+    r.tracts.forEach(function (x) { if (!x.tested) t.push([x.code, x.name, x.value === null ? '' : x.value, '', '', '', '', '', '', '', '', '', '', '', '', x.n, '', x.why]); });
+    var files = [{ name: 'tracts.csv', data: csv(t) }, { name: 'methods.txt', data: ONE.methods(r) + '\n\nPoints to consider\n' + ONE.warnings(r).concat(ONE.LIMITS).map(function (x) { return '- ' + x; }).join('\n') + '\n' },
+      { name: 'settings.json', data: JSON.stringify({ software: 'Tract Explorer (TractOne ' + r.version + ')', made: new Date().toISOString(), simulated: r.simulated, person: r.id, controlsChosen: r.controlsAre, controls: r.controls, leftOut: r.left, measure: r.measure, unit: UNIT[r.measure] ? 'mm2/s' : unit(r.measure) || 'dimensionless', covariates: r.covariatesChosen, degreesOfFreedom: r.df, alpha: r.alpha, tractsChosen: r.chosen, comparisonsRun: r.tried, detectable: r.detect, controlsAgainstEachOther: r.others, settingsUnlikeControls: r.differ }, null, 1) + '\n' }];
+    if (p.length > 1) files.splice(1, 0, { name: 'along_tracts.csv', data: csv(p) }); return files;
   }
   function csv(rows) { return '\uFEFF' + rows.map(function (r) { return r.map(function (v) { return typeof v === 'number' ? isFinite(v) ? String(+v.toPrecision(8)) : '' : v == null ? '' : '"' + String(v).replace(/"/g, '""') + '"'; }).join(','); }).join('\n') + '\n'; }
   function resultFiles(r) {
@@ -866,19 +1144,24 @@ if (typeof require === 'function' && typeof module !== 'undefined' && require.ma
   $('open').onclick = function () { $('pick').click(); }; $('pick').onchange = function () { var l = Array.from(this.files); this.value = ''; if (l.length) openFiles(l); };
   $('open-people').onclick = function () { $('pick-people').click(); }; $('pick-people').onchange = function () { var f = this.files[0]; this.value = ''; if (f) openPeople(f); };
   $('save-people').onclick = function () { var c = cols(); offer(new Blob([csv([['id'].concat(c)].concat(P.map(function (p) { return [p.id].concat(c.map(function (k) { return p.row[k] || ''; })); })))], { type: 'text/csv' }), 'people.csv', function (t) { $('people-say').textContent = t; }); };
-  $('example').onclick = simulate; $('clear').onclick = reset; $('run').onclick = run; $('stop').onclick = function () { stop(); $('run-say').textContent = 'Stopped.'; };
+  $('mode-groups').onclick = function () { mode('groups'); }; $('mode-one').onclick = function () { mode('one'); }; $('limits-one').innerHTML = ONE.LIMITS.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('');
+  $('example').onclick = function () { simulate(false); }; $('example-one').onclick = function () { simulate(true); }; $('clear').onclick = reset; $('run').onclick = run; $('stop').onclick = function () { stop(); $('run-say').textContent = 'Stopped.'; };
   $('people').addEventListener('change', function (e) { var d = e.target.dataset; if (d.p == null) return; P[+d.p].row[cols()[+d.c]] = e.target.value.trim(); changed(); drawTest(); });
   $('picks').addEventListener('change', function (e) { OFF[e.target.dataset.t] = !e.target.checked; whichSay(); changed(); });
   $('all-on').onclick = function () { OFF = {}; changed(); drawTest(); }; $('all-off').onclick = function () { tractList().forEach(function (t) { OFF[t[0]] = true; }); changed(); drawTest(); };
   $('tracts').addEventListener('click', function (e) { var r = e.target.closest('tr[data-t]'); if (r) pick(r.dataset.t); });
+  var said = function (t) { $('o-saved').textContent = t; }; $('o-tracts').addEventListener('click', function (e) { var r = e.target.closest('tr[data-t]'); if (r) pickOne(r.dataset.t); });
+  $('o-save').onclick = function () { offer(zip(oneFiles(RES1)), 'one_person_' + RES1.measure + '.zip', said); }; $('o-fig').onclick = function () { offer(new Blob([figureOne(SEL1, 820, true).svg], { type: 'image/svg+xml' }), 'one_person_' + RES1.measure + '_' + SEL1.code.replace(/[^\w-]+/g, '_') + '.svg', said); };
+  $('o-copy').onclick = function () { copy(ONE.methods(RES1), said); };
   $('save').onclick = function () { offer(zip(resultFiles(RES)), 'group_comparison_' + RES.measure + '.zip', say); }; $('save-fig').onclick = function () { offer(new Blob([figure(SEL, 820, true).svg], { type: 'image/svg+xml' }), 'group_comparison_' + RES.measure + '_' + SEL.code.replace(/[^\w-]+/g, '_') + '.svg', say); };
-  $('copy').onclick = function () { navigator.clipboard.writeText(methods(RES)).then(function () { say('Copied.'); }, function () { say('Copying was refused by the browser. Select the text under "Methods text".'); }); };
+  function copy(text, say) { navigator.clipboard.writeText(text).then(function () { say('Copied.'); }, function () { say('Copying was refused by the browser. Select the text under "Methods text".'); }); }
+  $('copy').onclick = function () { copy(methods(RES), say); };
   var theme = function () { var l = document.documentElement.getAttribute('data-theme') === 'light', b = $('theme'); b.setAttribute('aria-pressed', l); b.textContent = l ? '☾' : '☀'; b.title = l ? 'Dark mode' : 'Light mode'; b.setAttribute('aria-label', b.title); }; theme();
   $('theme').onclick = function () { var l = document.documentElement.getAttribute('data-theme') !== 'light'; if (l) document.documentElement.setAttribute('data-theme', 'light'); else document.documentElement.removeAttribute('data-theme'); try { localStorage.setItem('tract-explorer.theme', l ? 'light' : 'dark'); } catch (e) { /* not kept */ } theme(); };
   addEventListener('dragover', function (e) { e.preventDefault(); $('s-files').classList.add('over'); }); addEventListener('dragleave', function () { $('s-files').classList.remove('over'); });
   addEventListener('drop', function (e) { e.preventDefault(); $('s-files').classList.remove('over'); var l = Array.from(e.dataTransfer.files); if (l.length) openFiles(l); });
-  var wide = 0; addEventListener('resize', function () { var w = $('chart').clientWidth; if (w !== wide) { wide = w; drawChart(); } });
-  window.__groups = { get result() { return RES; }, get people() { return P; }, files: resultFiles, unzip: unzip, ready: true };
+  var wide = 0; addEventListener('resize', function () { var w = $('app').clientWidth; if (w !== wide) { wide = w; drawChart(); chartOne(); } });
+  window.__groups = { get result() { return RES; }, get one() { return RES1; }, oneFiles: oneFiles, get people() { return P; }, files: resultFiles, unzip: unzip, ready: true };
 })();
 </script>
 </body>
