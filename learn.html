@@ -484,7 +484,11 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
 #intro .in-pick:hover, #intro .in-pick:focus-visible { border-color: var(--accent); outline: none; box-shadow: 0 0 0 1px var(--accent); }
 #intro .in-pick b { font-size: 18px; }
 #intro .in-pick span { color: var(--soft); font-size: 13.5px; line-height: 1.45; }
+#intro .in-claude { max-width: 614px; padding: 9px 16px; border: 1px solid var(--line); border-radius: 12px; color: var(--soft); font-size: 13.5px; line-height: 1.45; text-decoration: none; }
+#intro .in-claude b { color: var(--accent); margin-right: 6px; }
+#intro .in-claude:hover, #intro .in-claude:focus-visible { border-color: var(--accent); outline: none; }
 #intro .in-foot { margin: 0; max-width: 760px; color: var(--muted); font-size: 12px; }
+@media (max-height: 640px) { #intro .in-stage { min-height: 170px; } #intro .in-body { gap: 10px; padding-bottom: 12px; } }
 @media (max-width: 640px) { #intro .in-picks { grid-template-columns: minmax(0, 1fr); } #intro .in-stage { min-height: 200px; } }
 #pane-lab .lab-sl { display: grid; grid-template-columns: 7.5em 1fr 4.5em; align-items: center; gap: 4px 8px; }
 #pane-lab .lab-sl output { font-variant-numeric: tabular-nums; text-align: right; color: var(--text); }
@@ -746,7 +750,7 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
   #app[data-layout="dock"] #tracts-side #g-tracts > .row:first-child { margin-top: 2px; scroll-margin-top: 62px; }   /* a new search brings this row back under the pinned box */
   /* the Details panel: a row of tabs, then one pane at a time */
   #app[data-layout="dock"] #tabrow { display: flex; flex: none; align-items: center; gap: 4px; padding: 6px 10px 0 6px; min-width: 0; flex-wrap: wrap; }
-  #app[data-layout="dock"] #tab-head { order: 3; flex: 1 0 100%; text-align: left; padding: 4px 6px 6px; font-weight: 600; font-size: 13px; color: var(--accent); }
+  #app[data-layout="dock"] :is(#tab-head, #tab-claude) { order: 3; flex: 1 0 100%; text-align: left; padding: 4px 6px 6px; font-weight: 600; font-size: 13px; color: var(--accent); }
   #app[data-layout="dock"] #tabs { flex: 1; min-width: 0; padding: 0; flex-wrap: wrap; column-gap: 4px; }
   #app[data-layout="dock"] .tab { flex: 1 1 auto; padding: 8px 6px 9px; font-size: 13px; min-width: max-content; white-space: nowrap; }   /* each tab at least as wide as its word, with room either side, the space left shared out; when the words do not fit one row the tabs wrap to a second row rather than squeeze into each other */
   #app[data-layout="dock"] #fold-r { flex: none; margin-bottom: 4px; }
@@ -958,6 +962,7 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
         <button class="tab" role="tab" id="tab-quiz" aria-selected="false" aria-controls="pane-quiz" type="button">Quiz</button>
       </div>
       <a class="tab" id="tab-groups" href="groups.html" title="Compares tract measures between two groups of people (opens its own page)" hidden>Group comparison</a>
+      <a class="tab" id="tab-claude" href="claude.html" title="What Claude adds to this site, and how to connect it (opens its own page)" hidden>Connect Claude</a>
       <a class="tab" id="tab-head" href="head.html" title="The layered head: scalp, skull, meninges, cerebrospinal fluid, vessels and cortical layers (opens its own page)" hidden>Head layers</a>
       <button class="mini foldbtn" id="fold-r" type="button" aria-expanded="true" aria-controls="details" aria-label="Collapse the Details panel" title="Collapse the Details panel">›</button>
     </div>
@@ -1039,6 +1044,7 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; }
       <h2 id="in-title">Tract Explorer</h2>
       <p class="in-lead" id="in-lead">Three-dimensional white matter tractography in the web browser. Select a section to begin.</p>
       <div class="in-picks"><button class="in-pick" id="in-tg" type="button"><b>Tractographer</b><span id="in-tg-text">Open tractography files, or reconstruct tracts from a diffusion MRI scan. All processing takes place on this device.</span></button><a class="in-pick" id="in-ll" href="learn.html"><b>Learning Lab</b><span id="in-ll-text">Study the 87 tracts of the HCP-1065 atlas: their anatomy, cortical terminations, the effects of lesions, the layers of the head, and a self-assessment quiz.</span></a></div>
+      <a class="in-claude" id="in-claude" href="claude.html"><b>Connect Claude</b> <span>Ask questions in plain words, and have results explained</span></a>
       <p class="in-foot" id="in-foot">A learning tool. Not for diagnosis, treatment or surgical planning, or any decision about a person's care. Tracts shown: HCP-1065 tract atlas (Yeh, 2022), CC BY-SA 4.0.</p>
     </div>
   </section>
@@ -7138,7 +7144,8 @@ var START_JUMPS = [
   ['Transmitter systems', 'Dopamine, serotonin, noradrenaline and acetylcholine, from the cells that make them to the areas they reach.', 'head.html#show=da,ht,ne,ach'],
   ['Type a thought', 'Type a word such as fear, faces or sleep and see where studies report activity. It shows reported findings, not a real thought.', function () { wordsGo(true); }],
   ['Action potential', 'Watch one calculated from the Hodgkin-Huxley equations, with threshold and the refractory period.', function () { DIA.fig = 'neuron'; setMode('dia'); }],
-  ['Work out a stroke from the signs', 'Thirteen cases: read the signs, choose where the damage is, then see the answer and its source.', function () { setMode('lab'); }]
+  ['Work out a stroke from the signs', 'Thirteen cases: read the signs, choose where the damage is, then see the answer and its source.', function () { setMode('lab'); }],
+  ['Connect Claude', 'Ask questions about any tract, structure or topic in plain words, with answers from this site and links to the 3D view.', 'claude.html']
 ];
 function startPage(on) {
   var el = $('lstart');
@@ -7921,6 +7928,7 @@ function panes() {
   });
   $('pane-words').setAttribute('aria-labelledby', tab === 'stim' ? 'tab-stim' : 'tab-words');
   $('tab-groups').hidden = ROOM === 'learn' || PHONE.matches;   /* the group comparison (groups.html): reads the Tractographer's saved measures, on its own page; not offered in a phone's short sheet */
+  $('tab-claude').hidden = $('tab-groups').hidden;   /* Connect Claude (claude.html); the Learning Lab links to it from its start page, a phone from the opening page */
   $('tab-head').hidden = ROOM !== 'learn' || (PHONE.matches && cur === 'quiz');   /* the layered head (head.html): a subsection of the Learning Lab, on its own page; on a phone the quiz needs the sheet's every line */
   $('tabs').hidden = three ? false : !any;
   var none = !QUIZ_OK; $('pane-quiz').classList.toggle('noquiz', none); $('quiz-none').hidden = !none; $('quiz-none').textContent = QUIZ_WORDS.none(EMBED && EMBED.bundles ? EMBED.bundles.length : 87, three);
@@ -10999,6 +11007,7 @@ function closeIntro() {
   $('open').focus({ preventScroll: true });
 }
 window.addEventListener('resize', function () { if (IN.on) introSize(); });
+if (window.ResizeObserver) new ResizeObserver(function () { if (IN.on) introSize(); }).observe($('in-gl').parentNode);   /* the stage changes height when the fonts arrive, without a resize of the window */
 $('in-tg').onclick = function () { closeIntro(); };
 $('home-btn').onclick = function () { if (ROOM === 'learn') window.location.href = './'; else showIntro(); };
 /* light and dark mode: the dark studio look (tract colours read best against black) or the light paper look; kept on this browser */
