@@ -360,7 +360,7 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
 .grip { display: flex; position: sticky; top: 0; z-index: 3; flex: none; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; min-height: 40px; padding: 6px 0 2px; border: 0; background: var(--panel); color: var(--muted); font-size: var(--fs-1); touch-action: none; }   /* the handle of the phone sheet */
 .grip::before { content: ""; width: 38px; height: 4px; border-radius: var(--r-1); background: var(--line-2); }
 #side > .grip { display: none; }
-.dock-nav { display: none; }
+.barbtn, .pagelinks { display: none; } .barbox { display: contents; } .pagelinks a { padding: 8px 0; font-size: var(--fs-2); font-weight: 600; color: var(--accent); text-decoration: none; } .pagelinks a:hover { text-decoration: underline; }   /* only the Tractographer's View bar on a computer makes them a button and a box, and only its Details panel has the links */
 /* the wrappers that the three-panel look places; everywhere else they are as if they were not there, and the groups keep their old order */
 .tabrow, #view-bar, #tracts-side, #details { display: contents; }
 #ex-side { display: flex; flex-direction: column; gap: 12px; }
@@ -689,24 +689,36 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
   #app[data-mode="learn"] #tabrow #tabs { padding: 0; }
   #app[data-mode="learn"] #rail.down #tabrow { display: none; }
 }
-/* a phone on its side: the Learning Lab's panel stays beside the picture, with a one-line head, the sections in a row that scrolls sideways, and a short foot */
+/* a phone on its side: the panel stays beside the picture, with a one-line head and a short foot, and the Learning Lab's sections in a row that scrolls sideways */
 @media (min-width: 600px) and (max-height: 500px) {
-  #app[data-mode="learn"] { --rail: 340px; flex-direction: row; }
-  #app[data-mode="learn"] #rail, #app[data-mode="learn"] #rail.down { width: var(--rail); height: 100%; border-top: 0; border-right: 1px solid var(--line); }
-  #app[data-mode="learn"] #rail.down :is(.pane, .foot) { display: flex; } #app[data-mode="learn"] #rail.down .foot { display: block; } #app[data-mode="learn"] #rail.down :is(#tabrow, .tabs) { display: flex; }   /* folded upright, then turned */
-  #app[data-mode="learn"] #sheetbtn { display: none; }
-  #app[data-mode="learn"] .head { padding: 4px 12px; display: flex; align-items: center; gap: 8px; }
-  #app[data-mode="learn"] .head h1 { font-size: var(--fs-3); margin: 0; flex: 1; }
-  #app[data-mode="learn"] .head :is(.eyebrow, .sub, .modebar) { display: none; }
+  #app[data-mode] { --rail: 340px; flex-direction: row; }
+  #app[data-mode] #rail, #app[data-mode] #rail.down { width: var(--rail); height: 100%; border-top: 0; border-right: 1px solid var(--line); }
+  #app[data-mode] #rail.down :is(.pane, .foot) { display: flex; } #app[data-mode] #rail.down .foot { display: block; } #app[data-mode="learn"] #rail.down :is(#tabrow, .tabs) { display: flex; }   /* folded upright, then turned */
+  #app[data-mode] #sheetbtn { display: none; }
+  #app[data-mode] .head { padding: 4px 12px; display: flex; align-items: center; gap: 8px; }
+  #app[data-mode] .head h1 { font-size: var(--fs-3); margin: 0; flex: 1; }
+  #app[data-mode] .head :is(.eyebrow, .sub, .modebar) { display: none; }
   #app[data-mode="learn"] #tabrow { display: flex; flex: none; order: -1; overflow-x: auto; scrollbar-width: none; padding: 0 8px; }
   #app[data-mode="learn"] #tabrow :is(#tabs, .tab) { flex: none; white-space: nowrap; padding-top: 0; padding-bottom: 0; }
   #app[data-mode="learn"] #tabrow .tab { padding: 0 9px; font-size: var(--fs-2); }
   #app[data-mode="learn"] #tabrow #tabs { padding: 0; }
   #app[data-mode="learn"] #tabrow #tab-head { line-height: 46px; }   /* a link, not a button: a line as tall as the tabs, so its words stand level with theirs */
-  #app[data-mode="learn"] .pane { padding: 10px 14px 14px; }
-  #app[data-mode="learn"] .foot { padding: 4px 12px 2px; font-size: var(--fs-1); line-height: 1.3; }
-  #app[data-mode="learn"] #credits { margin: -12px 0 0; padding-top: 0; padding-bottom: 0; }
+  #app[data-mode] .pane { padding: 10px 14px 14px; }
+  #app[data-mode] .foot { padding: 4px 12px 2px; font-size: var(--fs-1); line-height: 1.3; }
+  #app[data-mode] #credits { margin: -12px 0 0; padding-top: 0; padding-bottom: 0; }
 }
+/* phones, the Tractographer: the view buttons in one strip, a short foot with the full credits one tap away, and a folded card that always shows its title and buttons */
+@media (max-width: 999px), (max-height: 500px) {
+  #app[data-mode="lab"] #views { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
+  #app[data-mode="lab"] #views > :first-child { margin-left: auto; } #app[data-mode="lab"] #views > * { flex: none; }
+  #app[data-mode="lab"] .footwrap { display: flex; flex-wrap: wrap; align-items: center; flex: none; border-top: 1px solid var(--line); }
+  #app[data-mode="lab"] .footwrap > .foot { border-top: 0; } #app[data-mode="lab"] #foot { flex: 1 1 0; min-width: 0; padding: 4px 8px 4px 12px; }
+  #app[data-mode="lab"] #credits { flex: none; margin: 0; padding: 0 12px 0 0; } #app[data-mode="lab"] #credits:has([aria-expanded="true"]) { flex: 1 1 100%; padding: 0 12px 4px; }
+  #app[data-mode="lab"] #credits:has([aria-expanded="false"]) #cred-lic { display: none; }
+  #app[data-mode="lab"] #rail.down .footwrap { display: none; }
+  #app[data-mode="lab"] #side:not(.big) { max-height: max(176px, min(46%, calc(100% - 244px))); }
+}
+@media (min-width: 600px) and (max-height: 500px) { #app[data-mode="lab"] #rail.down .footwrap { display: flex; } }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
 
 /* ---------- design options: each is one attribute on #app, so a look is a handful of switches ---------- */
@@ -755,15 +767,15 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
   /* the text-size zoom goes on each part the grid places (the rail has no box of its own here). The card, the results box and the scan panel
      keep their own zoom, so the panes that hold them are left alone: an element zoomed inside a zoomed one is drawn wrongly by some browsers */
   #app[data-layout="dock"][data-size="compact"] #rail, #app[data-layout="dock"][data-size="large"] #rail { zoom: normal; font-size: 13px; --fs-1: 12px; --fs-2: 13px; --fs-3: 15px; --fs-4: 18px; --fs-5: 24px; }
-  #app[data-layout="dock"][data-size="compact"] :is(.head, #tabrow, #tracts-side, #pane-wiring, #am-intro, #am-list, #pane-lab, #pane-quiz, #tract-empty, #view-bar, .foot, .dock-nav, .railbtn) { zoom: .88; font-size: calc(13px / .88); --fs-1: calc(12px / .88); --fs-2: calc(13px / .88); --fs-3: calc(15px / .88); --fs-4: calc(18px / .88); --fs-5: calc(24px / .88); }
+  #app[data-layout="dock"][data-size="compact"] :is(.head, #tabrow, #tracts-side, #pane-wiring, #am-intro, #am-list, #pane-lab, #pane-quiz, #tract-empty, #view-bar, .foot, .pagelinks, .railbtn) { zoom: .88; font-size: calc(13px / .88); --fs-1: calc(12px / .88); --fs-2: calc(13px / .88); --fs-3: calc(15px / .88); --fs-4: calc(18px / .88); --fs-5: calc(24px / .88); }
   #app[data-layout="dock"][data-size="compact"] :is(#foot, #credits) { font-size: var(--fs-1); }
-  #app[data-layout="dock"][data-size="large"] :is(.head, #tabrow, #tracts-side, #pane-wiring, #am-intro, #am-list, #pane-lab, #pane-quiz, #tract-empty, #view-bar, .foot, .dock-nav, .railbtn) { zoom: 1.15; }
+  #app[data-layout="dock"][data-size="large"] :is(.head, #tabrow, #tracts-side, #pane-wiring, #am-intro, #am-list, #pane-lab, #pane-quiz, #tract-empty, #view-bar, .foot, .pagelinks, .railbtn) { zoom: 1.15; }
   /* the Tracts panel: head, then one scrolling column with the search kept at the top */
   #app[data-layout="dock"] .head { grid-area: head; border-bottom: 0; border-right: 1px solid var(--line); background: var(--panel); padding: 12px 12px 8px 18px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; }
   #app[data-layout="dock"] .head .eyebrow { grid-column: 1; grid-row: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #app[data-layout="dock"] .head .htools { grid-column: 2; grid-row: 1; margin: 0; }
   #app[data-layout="dock"] .head h1 { grid-column: 1 / -1; grid-row: 2; margin: 2px 0 0; font-size: var(--fs-4); }
-  #app[data-layout="dock"] .head .sub { grid-column: 1; grid-row: 3; }
+  #app[data-layout="dock"] .head .sub { grid-column: 1; grid-row: 3; } #app[data-layout="dock"][data-mode="lab"] .head .sub { grid-column: 1 / -1; }
   #app[data-layout="dock"] #tracts-side { grid-area: left; min-height: 0; overflow-y: auto; overscroll-behavior: contain; background: var(--panel); border-right: 1px solid var(--line); padding: 0 18px 18px; display: flex; flex-direction: column; gap: 12px; }
   #app[data-layout="dock"] #tracts-side #g-tracts { display: contents; }
   #app[data-layout="dock"] #tracts-side #search { order: -2; position: sticky; top: 0; z-index: 2; margin-top: 12px; box-shadow: 0 -4px 0 18px var(--panel); }   /* first, and kept in view; the shadow is a solid band across the panel, 14 px deep under the box, so nothing that scrolls past shows beside or just under it */
@@ -772,7 +784,7 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
   #app[data-layout="dock"] #tracts-side #g-tracts > .row:first-child { margin-top: 2px; scroll-margin-top: 62px; }   /* a new search brings this row back under the pinned box */
   /* the Details panel: a row of tabs, then one pane at a time */
   #app[data-layout="dock"] #tabrow { display: flex; flex: none; align-items: center; gap: 4px; padding: 6px 10px 0 6px; min-width: 0; flex-wrap: wrap; }
-  #app[data-layout="dock"] :is(#tab-head, #tab-claude) { order: 3; flex: 1 0 100%; text-align: left; padding: 4px 6px 6px; font-weight: 600; font-size: var(--fs-2); color: var(--accent); }
+  #app[data-layout="dock"] #tab-head { order: 3; flex: 1 0 100%; text-align: left; padding: 4px 6px 6px; font-weight: 600; font-size: var(--fs-2); color: var(--accent); }
   #app[data-layout="dock"] #tabs { flex: 1; min-width: 0; padding: 0; flex-wrap: wrap; column-gap: 4px; }
   #app[data-layout="dock"] .tab { flex: 1 1 auto; padding: 8px 6px 9px; font-size: var(--fs-2); min-width: max-content; white-space: nowrap; }   /* each tab at least as wide as its word, with room either side, the space left shared out; when the words do not fit one row the tabs wrap to a second row rather than squeeze into each other */
   #app[data-layout="dock"] #fold-r { flex: none; margin-bottom: 4px; }
@@ -800,24 +812,34 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
   #app[data-layout="dock"] #qfb { flex: 1 1 auto; min-height: 0; overflow: hidden; }   /* a long answer scrolls in its own box from its first line; "Next tract" stays in view */
   #app[data-layout="dock"] #qfbtext { min-height: 0; overflow-y: auto; }
   #app[data-layout="dock"] #qnext { flex: none; align-self: flex-start; }
-  /* the View bar: groups side by side in two rows (Colour over Layers; the others take both rows); it scrolls sideways only when the window is too narrow */
-  #app[data-layout="dock"] #view-bar { grid-area: bar; position: relative; display: grid; grid-auto-flow: column dense; grid-template-rows: auto auto; grid-auto-columns: max-content; gap: 12px 20px; align-content: start; height: 250px; padding: 12px 18px; background: var(--panel); border-top: 1px solid var(--line); overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
-  #app[data-layout="dock"] #view-bar.wide { padding-right: 230px; }   /* room for "More groups to the side" at the end */
-  #app[data-layout="dock"] #view-bar > .group { grid-row: 1 / 3; max-height: 226px; overflow-y: auto; }
-  /* a group taller than the bar scrolls inside it (Slices with its key, Save with every button, a larger text size): a fade with a word says there is more below, as in the scan panel. The fade adds no height: it takes back its 36 px and the gap before it (--gap, set with each group's own gap) */
-  #app[data-layout="dock"]:not([data-mode="learn"]) #view-bar > .group::after, .group.sg-below::after { content: "More below"; position: sticky; bottom: 0; flex: none; box-sizing: border-box; margin-top: calc(-36px - var(--gap, 8px)); height: 36px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 2px; font: 600 var(--fs-1) var(--ui); color: var(--muted); background: linear-gradient(to bottom, transparent, var(--panel) 75%); pointer-events: none; opacity: 0; }
-  #app[data-layout="dock"]:not([data-mode="learn"]) #view-bar > .group.more-below::after, .group.sg-below.more-below::after { opacity: 1; }
-  #app[data-layout="dock"] #view-bar > #g-colour { grid-row: 1; max-height: none; }   /* Colour over Layers: Layers is missing for a scan with no outline, and Colour then stays at the top */
-  #app[data-layout="dock"] #view-bar > #g-layers { grid-row: 2; max-height: none; }
-  #app[data-layout="dock"] #g-data { width: 320px; }
-  #app[data-layout="dock"] #g-layers, #app[data-layout="dock"] #g-colour { width: 236px; }
-  #app[data-layout="dock"] #g-slices { width: 250px; gap: 2px; --gap: 2px; } #app[data-layout="dock"] #g-slices .sl-row input[type="range"] { min-height: 20px; } #app[data-layout="dock"] #g-slices .sl-head .seg button { padding-top: 0; padding-bottom: 0; }
-  #app[data-layout="dock"] #sl-slab-hint { display: none; }   /* the bar is 250 px tall: in 2D the corner line of the 3D view says it instead */
-  #app[data-layout="dock"] #g-pick { width: 220px; }
-  #app[data-layout="dock"] #g-save { width: 250px; }
-  #app[data-layout="dock"] .dock-nav { display: flex; grid-area: bar; justify-self: end; align-self: start; margin: 8px 18px 0 0; z-index: 2; gap: 6px; align-items: center; padding: 2px 0 2px 8px; background: var(--panel); }
-  #app[data-layout="dock"] .dock-nav[hidden] { display: none; }
-  #app[data-layout="dock"] .dock-nav span { font-size: var(--fs-1); color: var(--muted); }
+  /* the View bar: one slim row. What is used all the time is in the row; Slices, Save and, when the row is full, Layers (.slim, set by the page) open from
+     a button as a box above the bar (.barbox), which the page keeps clear of the disclaimer. The lasso's own buttons open the same way while it is in use */
+  #app[data-layout="dock"] #view-bar { grid-area: bar; position: relative; background: var(--panel); border-top: 1px solid var(--line); }
+  #app[data-layout="dock"][data-mode="lab"] #view-bar { z-index: 6; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; min-height: 52px; padding: 8px 18px; }
+  #app[data-layout="dock"][data-mode="lab"] #view-bar > .group { flex: none; flex-direction: row; align-items: center; gap: 12px; white-space: nowrap; }
+  #app[data-layout="dock"][data-mode="lab"] #view-bar .seg button { padding: 3px 12px; }
+  #app[data-layout="dock"][data-mode="lab"] :is(#g-data, #g-pick, #g-layers, #g-save) > .label, #app[data-layout="dock"][data-mode="lab"] :is(#g-data, #g-layers) > .sl-head > .label { display: none; }   /* the control beside it says the same */
+  #app[data-layout="dock"][data-mode="lab"] #g-data { flex-direction: row-reverse; }
+  #app[data-layout="dock"][data-mode="lab"] #g-colour { order: 1; } #app[data-layout="dock"][data-mode="lab"] #g-layers { order: 2; margin-right: auto; } #app[data-layout="dock"][data-mode="lab"] :is(#g-pick, #g-slices) { order: 3; } #app[data-layout="dock"][data-mode="lab"] #g-save { order: 4; }
+  #app[data-layout="dock"][data-mode="lab"] #row-shell { display: flex; align-items: center; gap: 12px; }
+  #app[data-layout="dock"][data-mode="lab"] #row-shell .sl-show { grid-template-columns: auto 110px; }
+  #app[data-layout="dock"][data-mode="lab"] .barbtn { display: inline-flex; align-items: center; gap: 8px; }
+  .barbtn::after { content: ""; width: 5px; height: 5px; margin-top: 3px; border: solid currentColor; border-width: 1.5px 0 0 1.5px; transform: rotate(45deg); } .barbtn[aria-expanded="true"]::after { margin-top: -3px; transform: rotate(225deg); }   /* opens upwards */
+  #app[data-layout="dock"][data-mode="lab"] #view-bar:not(.slim) #m-layers, #app[data-layout="dock"][data-mode="lab"] .barbtn.none { display: none; }
+  #app[data-layout="dock"][data-mode="lab"] #view-bar.slim .barbox, #app[data-layout="dock"][data-mode="lab"] .barbox:not(#b-layers) { display: none; position: absolute; left: 0; bottom: calc(100% + 8px); box-sizing: border-box; width: 290px; max-height: calc(100vh - 120px); overflow-y: auto; overscroll-behavior: contain; flex-direction: column; gap: 8px; padding: 12px 16px; white-space: normal; background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--r-3); box-shadow: 0 8px 30px rgba(0,0,0,.35); }
+  #app[data-layout="dock"][data-mode="lab"] #view-bar .barbox.open { display: flex; }
+  #app[data-layout="dock"][data-mode="lab"] #view-bar.tight { gap: 6px 8px; padding: 8px 12px; } #app[data-layout="dock"][data-mode="lab"] #view-bar.tight > .group { gap: 8px; } #app[data-layout="dock"][data-mode="lab"] #view-bar.tight #g-colour > .label { display: none; }   /* the fullest row (a scan open, lines deleted, a narrow window) */
+  #app[data-layout="dock"][data-mode="lab"] #view-bar.slim #row-shell { flex-direction: column; align-items: stretch; gap: 8px; }
+  #app[data-layout="dock"][data-mode="lab"] #view-bar.slim #row-shell .sl-show { grid-template-columns: auto minmax(0, 1fr); }
+  /* a box taller than the window scrolls: a fade with a word says there is more below, as in the scan panel. The fade adds no height: it takes back its 36 px and the gap before it (--gap, set with each group's own gap) */
+  .barbox.open::after, .group.sg-below::after { content: "More below"; position: sticky; bottom: 0; flex: none; box-sizing: border-box; margin-top: calc(-36px - var(--gap, 8px)); height: 36px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 2px; font: 600 var(--fs-1) var(--ui); color: var(--muted); background: linear-gradient(to bottom, transparent, var(--panel) 75%); pointer-events: none; opacity: 0; }
+  .barbox.open::after { bottom: -12px; }   /* over the box's own padding */
+  .barbox.more-below::after, .group.sg-below.more-below::after { opacity: 1; }
+  #app[data-layout="dock"] #sl-slab-hint { display: none; }   /* in 2D the corner line of the 3D view says it instead */
+  /* the key to the direction colours belongs to the picture, so it sits in the 3D view's corner, above "Drag to rotate" (the page moves it there and sets its height) */
+  #app[data-layout="dock"] #stage > #dirlegend:not([hidden]) { position: absolute; right: 14px; bottom: 34px; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-1); pointer-events: none; z-index: 1; }
+  /* links to the site's other pages, under the tabs' panel: they are not tabs */
+  #app[data-layout="dock"][data-mode="lab"] .pagelinks { display: flex; flex: none; margin-top: auto; gap: 20px; padding: 0 18px; border-top: 1px solid var(--line); }
   /* the credit and the disclaimer sit at the foot of the 3D view, just above the bar; "Drag to turn" at its right */
   #app[data-layout="dock"] .footwrap { display: block; grid-area: stage; align-self: end; justify-self: start; z-index: 2; max-width: min(760px, 56.5%); }   /* the disclaimer and the credits line stacked in one block, so neither covers the other */
   #app[data-layout="dock"] .foot { border-top: 0; padding: 0 18px 8px; line-height: 1.3; }
@@ -889,18 +911,24 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
       </div>
       <div class="group" id="g-pick" hidden>
         <div class="label">Lasso select</div>
-        <div class="row"><button class="mini" id="pk-on" type="button" aria-pressed="false">Lasso select</button><button class="mini" id="pk-del" type="button" hidden>Delete selected</button><button class="mini" id="pk-keep" type="button" hidden>Keep only selected</button><button class="mini" id="pk-clear" type="button" hidden>Clear selection</button><button class="mini" id="pk-undo" type="button" hidden>Undo</button></div>
+        <div class="row"><button class="mini" id="pk-on" type="button" aria-pressed="false" title="Remove streamlines manually: draw around them on the model to select them">Lasso select</button><button class="mini" id="pk-undo" type="button" hidden>Undo</button></div>
+        <div class="barbox" id="b-pick"><div class="row"><button class="mini" id="pk-del" type="button" hidden>Delete selected</button><button class="mini" id="pk-keep" type="button" hidden>Keep only selected</button><button class="mini" id="pk-clear" type="button" hidden>Clear selection</button></div>
         <p class="pk-count" id="pk-count" role="status"></p>
-        <p class="hint" id="pk-hint"></p>
+        <p class="hint" id="pk-hint"></p></div>
       </div>
       <div class="group" id="g-layers">
         <div class="sl-head"><div class="label">Layers</div><div class="seg" id="draw" role="group" aria-label="Render tracts as lines or tubes"><button type="button" data-v="lines" aria-pressed="true">Lines</button><button type="button" data-v="tubes" aria-pressed="false">Tubes</button></div></div>
         <p class="hint" id="draw-hint" hidden>Too many streamlines for tubes: hide some tracts.</p>
+        <button class="mini barbtn" id="m-layers" type="button" aria-expanded="false" aria-controls="b-layers">Layers</button>
+        <div class="barbox" id="b-layers">
         <div id="row-shell"><label class="check"><input type="checkbox" id="l-shell" checked> <span id="shell-name">Glass brain</span></label><div class="sl-show"><label for="l-shell-op">Outline opacity</label><input type="range" id="l-shell-op" min="2" max="60" value="14"></div></div>
         <label class="check" id="row-wm"><input type="checkbox" id="l-wm"> <span id="wm-name">White matter surface</span></label>
         <label class="check" id="row-deep"><input type="checkbox" id="l-deep" checked> <span id="deep-name">Deep structures</span></label>
+        </div>
       </div>
       <div class="group" id="g-slices" hidden>
+        <button class="mini barbtn" id="m-slices" type="button" aria-expanded="false" aria-controls="b-slices">Slices</button>
+        <div class="barbox" id="b-slices">
         <div class="sl-head"><div class="label" id="sl-label">Slices of the scan</div><div class="seg" id="sl-dim" role="group" aria-label="Slices in 3D, or one slice flat in 2D"><button type="button" data-v="3d" aria-pressed="true">3D</button><button type="button" data-v="2d" aria-pressed="false">2D</button></div></div>
         <div class="seg" id="sl-plane" role="group" aria-label="The slice shown flat" hidden><button type="button" data-v="top" aria-pressed="true" title="Axial slice, viewed from above: the left hemisphere is on the left">Axial</button><button type="button" data-v="front" aria-pressed="false" title="Coronal slice, viewed from behind: the left hemisphere is on the left">Coronal</button><button type="button" data-v="side" aria-pressed="false" title="Sagittal slice, viewed from the left: anterior is on the left">Sagittal</button></div>
         <div class="sl-row"><label class="check"><input type="checkbox" id="sl-top"> Axial</label><input type="range" id="sl-top-at" min="0" max="1" value="0" disabled aria-label="Move the axial slice, inferior to superior"><output id="sl-top-v"></output></div>
@@ -910,6 +938,7 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
         <p class="hint" id="sl-slab-hint" hidden>Only streamlines within a slab around the slice are shown.</p>
         <div class="sl-show"><label for="sl-show">Show</label><select id="sl-show"><option value="dec">Fibre direction (colour)</option><option value="fa">FA (grey)</option><option value="md">Mean diffusivity (MD)</option><option value="ad">Axial diffusivity (AD)</option><option value="rd">Radial diffusivity (RD)</option><option value="b0">b = 0 volume</option><option value="t1">T1 scan</option></select></div>
         <div id="sl-key"></div>
+        </div>
       </div>
       <div class="group" id="g-colour">
         <div class="label">Colour</div>
@@ -924,6 +953,8 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
       </div>
       <div class="group" id="g-save" hidden>
         <div class="label">Save</div>
+        <button class="mini barbtn" id="m-save" type="button" aria-expanded="false" aria-controls="b-save">Save</button>
+        <div class="barbox" id="b-save">
         <div class="row"><button class="mini" id="sv-tracts" type="button" hidden>Save tracts</button><button class="mini" id="sv-measures" type="button" hidden>Save measures</button><button class="mini" id="sv-conn" type="button" hidden>Save connections</button><button class="mini" id="sv-model" type="button" aria-expanded="false" aria-controls="sv-model-box" hidden>Save fibre model</button><button class="mini" id="sv-scan" type="button" hidden>Save the aligned scan</button><button class="mini" id="sv-maps" type="button" hidden>Save maps</button></div>
         <div id="sv-atlas-row" class="sl-show" hidden><label for="sv-atlas">Regions for connections</label><select id="sv-atlas"></select></div>
         <div id="sv-model-box" hidden></div>
@@ -931,6 +962,7 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
         <div class="row sv-pic"><button class="mini" id="sv-pic" type="button" title="Saves the 3D view as an image, with the credit and the note that this is a learning tool.">Save image</button><select id="sv-size" aria-label="Image size"><option value="screen">As on screen</option><option value="sharp">Double resolution</option><option value="hd">1920 × 1080</option></select></div>
         <p class="hint" id="sv-hint">Made on this device and sent to your downloads folder.</p>
         <p class="fine" id="sv-msg" aria-live="polite"></p>
+        </div>
       </div>
       </div>
       <div id="tracts-side">
@@ -983,8 +1015,6 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
         <button class="tab" role="tab" id="tab-scan" aria-selected="false" aria-controls="pane-scan" type="button" hidden>Scan</button>
         <button class="tab" role="tab" id="tab-quiz" aria-selected="false" aria-controls="pane-quiz" type="button">Quiz</button>
       </div>
-      <a class="tab" id="tab-groups" href="groups.html" title="Compares tract measures between two groups of people (opens its own page)" hidden>Group comparison</a>
-      <a class="tab" id="tab-claude" href="claude.html" title="What Claude adds to this site, and how to connect it (opens its own page)" hidden>Connect Claude</a>
       <a class="tab" id="tab-head" href="head.html" title="The layered head: scalp, skull, meninges, cerebrospinal fluid, vessels and cortical layers (opens its own page)" hidden>Head layers</a>
       <button class="mini foldbtn" id="fold-r" type="button" aria-expanded="true" aria-controls="details" aria-label="Collapse the Details panel" title="Collapse the Details panel">›</button>
     </div>
@@ -1052,11 +1082,14 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
         <button class="primary" id="qnext" type="button">Next tract</button>
       </div>
     </div>
+    <nav class="pagelinks" id="pagelinks" aria-label="Related pages">
+      <a id="tab-groups" href="groups.html" title="Compares tract measures between two groups of people (opens its own page)" hidden>Group comparison</a>
+      <a id="tab-claude" href="claude.html" title="What Claude adds to this site, and how to connect it (opens its own page)" hidden>Connect Claude</a>
+    </nav>
     </div>
 
-    <div class="dock-nav" id="dock-nav" hidden><span>More groups to the side</span><button class="mini" id="dock-left" type="button" aria-label="Show the groups to the left">← Back</button><button class="mini" id="dock-right" type="button" aria-label="Show more groups to the right">More →</button></div>
     <div class="footwrap" id="footwrap"><div class="foot" id="foot">A learning tool. Not for diagnosis, treatment or surgical planning, or any decision about a person's care.</div>
-    <p class="foot" id="credits"><span id="cred-full" hidden>Uses methods ported from DIPY (BSD 3-Clause) and MRtrix3 (Mozilla Public License 2.0), the HCP-1065 tract atlas (Yeh, 2022; CC BY-SA 4.0), built from Human Connectome Project data (WU-Minn Consortium), and the region atlases of Schaefer (2018), Tian (2020), Diedrichsen (2009) and Iglesias (2015). </span><a href="LICENSE-notices.txt" target="_blank" rel="noopener">Credits and licences</a> · <button class="linkish" id="cred-btn" type="button" aria-expanded="false" aria-controls="cred-full">Show credits</button></p></div>
+    <p class="foot" id="credits"><span id="cred-full" hidden>Uses methods ported from DIPY (BSD 3-Clause) and MRtrix3 (Mozilla Public License 2.0), the HCP-1065 tract atlas (Yeh, 2022; CC BY-SA 4.0), built from Human Connectome Project data (WU-Minn Consortium), and the region atlases of Schaefer (2018), Tian (2020), Diedrichsen (2009) and Iglesias (2015). </span><span id="cred-lic"><a href="LICENSE-notices.txt" target="_blank" rel="noopener">Credits and licences</a> · </span><button class="linkish" id="cred-btn" type="button" aria-expanded="false" aria-controls="cred-full">Show credits</button></p></div>
   </aside>
 
   <section id="intro" hidden aria-labelledby="in-title">
@@ -11263,7 +11296,9 @@ var SCAN_NEED = {
   reverse: ['Reverse phase-encoded b = 0 image (optional)', 'one or a few b = 0 volumes acquired with the opposite phase-encoding direction. Its distortion runs the other way. The file name often contains "reverse", "PA" or "AP", or ends in _epi.nii.gz in a folder called fmap'],
   mask: ['Brain mask (optional)', 'a mask of this scan made in other software, 0 outside and 1 inside the brain, as one .nii or .nii.gz file. It replaces the automatic mask'],
   keep: 'Changed settings are kept if the new scan has the same dimensions and volumes; otherwise they return to their defaults.',
-  more: ['On a computer, hold Cmd or Ctrl to select more than one file.', 'The T1-weighted image is registered to the diffusion scan and segmented into grey matter, white matter and cerebrospinal fluid. Tracking then applies anatomical constraints (ACT).', 'Susceptibility differences near the air-filled sinuses distort diffusion images along the phase-encoding direction. An image acquired with the opposite phase encoding is distorted in the opposite direction, so the pair allows the distortion to be estimated and corrected. Select its .json sidecar too, if available.', 'Files are read on this device and are not uploaded.'],
+  more: ['On a computer, hold Cmd or Ctrl to select more than one file.', 'Files are read on this device and are not uploaded.'],
+  extra: 'Optional files',
+  why: ['The T1-weighted image is registered to the diffusion scan and segmented into grey matter, white matter and cerebrospinal fluid. Tracking then applies anatomical constraints (ACT).', 'Susceptibility differences near the air-filled sinuses distort diffusion images along the phase-encoding direction. An image acquired with the opposite phase encoding is distorted in the opposite direction, so the pair allows the distortion to be estimated and corrected. Select its .json sidecar too, if available.'],
   go: 'Select files'
 };
 /* What the two choices under "What to make" give, said before the run (checked by test_content.js) */
@@ -11525,13 +11560,13 @@ function chrome() {
   var files = D && D.meta && D.meta.kind === 'files', ui = (D && D.meta && D.meta.ui) || {}, srcs = {};
   if (files) D.bundles.forEach(function (b) { srcs[b.src] = 1; });
   UI = ui;
-  $('eyebrow').textContent = !D ? 'No data yet' : files ? 'Your files' : (ui.eyebrow || 'Sample');
+  $('eyebrow').textContent = !D ? 'No data yet' : files ? 'Your files' : (ROOM === 'learn' ? ui.eyebrow || 'Sample' : (ui.eyebrow || 'Sample').replace(/^Sample: | atlas$/g, ''));
   $('sub').textContent = !D ? 'Open tract files to see them in 3D' : files ? plural(D.bundles.length, 'tract') + ' from ' + plural(Object.keys(srcs).length, 'file') : (ui.sub || plural(D.bundles.length, 'tract'));
   $('foot').textContent = files ? 'Rendered from your files, subsampled for speed. ' + DISCLAIMER : (ui.foot || DISCLAIMER) + (brainOk() ? ' ' + BRAIN_CREDIT + (strOk() ? ' ' + STR_CREDIT : '') : '');
   $('back').hidden = !(files && EMBED); $('back').textContent = (EMBED && EMBED.meta && EMBED.meta.ui && EMBED.meta.ui.back) || 'Back to the sample';
   $('clear').hidden = !(files && !EMBED);
   var made = !!(D && D.meta && D.meta.kind === 'files' && D.meta.trackedHere === true && SCAN && (SCAN.result || SCAN.named));
-  if (made) { $('eyebrow').textContent = 'Made from the opened scan'; $('sub').textContent = (D.meta.namedHere ? plural(D.bundles.length, 'named tract') : plural(SCAN.result.count, 'streamline')) + ' tracked on this device'; $('foot').textContent = (D.meta.namedHere ? 'Tracked here from the opened scan and named by their best match to the HCP-1065 tract atlas (Yeh, 2022), CC BY-SA 4.0.' : 'Tracked here from the opened scan.') + ' ' + (SCAN.madeModel && SCAN.madeModel.denoising ? 'Noise reduced. ' : '') + (SCAN.madeModel && SCAN.madeModel.ringing ? 'Ringing removed. ' : '') + (SCAN.madeModel && SCAN.madeModel.correction ? 'Head motion' + (SCAN.madeModel.correction.summary.model === 'rigid' ? '' : ' and eddy currents') + ' corrected; ' + (SCAN.madeModel.unwarp ? sinusDone(SCAN.madeModel) : 'distortion not corrected.') : 'No motion or distortion correction.') + atlasMatchNote() + ' ' + DISCLAIMER; }
+  if (made) { $('eyebrow').textContent = 'Opened scan'; $('sub').textContent = (D.meta.namedHere ? plural(D.bundles.length, 'named tract') : plural(SCAN.result.count, 'streamline')) + ' tracked on this device'; $('foot').textContent = (D.meta.namedHere ? 'Tracked here from the opened scan and named by their best match to the HCP-1065 tract atlas (Yeh, 2022), CC BY-SA 4.0.' : 'Tracked here from the opened scan.') + ' ' + (SCAN.madeModel && SCAN.madeModel.denoising ? 'Noise reduced. ' : '') + (SCAN.madeModel && SCAN.madeModel.ringing ? 'Ringing removed. ' : '') + (SCAN.madeModel && SCAN.madeModel.correction ? 'Head motion' + (SCAN.madeModel.correction.summary.model === 'rigid' ? '' : ' and eddy currents') + ' corrected; ' + (SCAN.madeModel.unwarp ? sinusDone(SCAN.madeModel) : 'distortion not corrected.') : 'No motion or distortion correction.') + atlasMatchNote() + ' ' + DISCLAIMER; }
   var w = W();
   $('row-shell').hidden = !shell || DES.outline === 'off'; $('l-shell-op').previousElementSibling.textContent = brainOk() ? 'Brain opacity' : 'Outline opacity'; $('shell-name').textContent = brainOk() ? 'Brain' : D && D.meta && D.meta.shellAuto ? 'Outline' : w.shell; $('shell-name').title = brainOk() ? 'The ICBM 152 average brain: the average of 152 adults\' scans (Fonov et al., 2011)' : D && D.meta && D.meta.shellAuto ? 'Estimated from the tracts, not taken from a scan' : '';
   $('wm-name').textContent = w.wm; $('deep-name').textContent = w.deep;
@@ -11589,7 +11624,7 @@ function refresh() {
   if (wm) wm.visible = $('l-wm').checked && S.mode !== 'quiz';
   if (!exLike()) deep.visible = (brainOk() && BR.focus ? true : $('l-deep').checked) && S.mode !== 'wiring';   /* the learning room shows the deep regions a process uses even with the box off */
   wiring.visible = S.mode === 'wiring'; LAB.mesh.visible = S.mode === 'lab' && labOk() && !sgnOpen(); if (WD.dots) WD.dots.visible = S.mode === 'words' && !tpGet() && wordsOk() && wordsMoving(); if (NET.dots) NET.dots.visible = NET.arcs.visible = S.mode === 'net' && netMoving(); if (ACT.dots) ACT.dots.visible = ACT.arcs.visible = S.mode === 'act' && actMoving();   /* the Network tab's signals travel along its connections, as the Words tab's do along tracts */ sliceGroup.visible = pickLine.visible = S.mode === 'tracts';   /* the slice controls are in the Tracts tab */
-  need = true; dockNav();
+  need = true; barFit();
 }
 /* the quiz's tract in one violet until the answer is given: the list beside it shows every tract's own colour */
 function tractColours(B) {
@@ -11600,7 +11635,7 @@ function tractColours(B) {
 function setColour(v) {
   S.colour = v;
   bundles.forEach(function (B) { var a = B.line.geometry.attributes.color; a.array.set(tractColours(B)); a.needsUpdate = true; tubeColour(B); });
-  $('dirlegend').hidden = v !== 'dir'; need = true;
+  $('dirlegend').hidden = v !== 'dir'; need = true; if (threePanel()) offset();
 }
 
 /* recolour everything for the current theme: tract colours need less lightness on a light background */
@@ -11817,7 +11852,7 @@ function select(B) {
   S.sel = B; if (B) { OPEN[groupOf(B)] = true; B.on = true; B.twinShown = null; if (threePanel()) { DT = 'tract'; panes(); } }   /* a chosen tract opens the Tract tab */
   buildList(); card(); refresh(); if (B) $('start').hidden = true;
 }
-var CARD_OPEN = { on: false };
+var CARD_OPEN = { on: null };   /* the description's fold: null until the visitor opens or closes one. In the Tractographer on a computer it starts open, because the panel has the room */
 function card() {
   var c = $('card'), B = S.sel;
   placeCard();
@@ -11843,7 +11878,7 @@ function card() {
   h += '<div class="row card-acts">' + (t ? '<button class="mini" type="button" id="c-twin" title="Show the tract in both hemispheres">Both hemispheres</button>' : '') + '<button class="mini" type="button" id="c-solo" title="Hide every other tract">Isolate</button>' + (d.meas ? '<button class="mini" type="button" id="c-measures">Save measures</button>' : '') + '</div>';
   if (!files && !made) info += '<p class="fine" id="c-atlas">' + esc(CARD_WORDS.atlas) + '</p>';   /* the sample: the numbers are the atlas's */
   if (!files && !made) info += atlasFacts(d.id);
-  if (info) h += '<details class="fold" id="c-info"' + (CARD_OPEN.on ? ' open' : '') + '><summary>Description</summary><div class="c-info">' + info + '</div></details>';   /* the sample's tract only: never on a card made from a file or a scan, even when a visitor's tract has the same name */
+  if (info) h += '<details class="fold" id="c-info"' + ((CARD_OPEN.on === null ? ROOM !== 'learn' && threePanel() : CARD_OPEN.on) ? ' open' : '') + '><summary>Description</summary><div class="c-info">' + info + '</div></details>';   /* the sample's tract only: never on a card made from a file or a scan, even when a visitor's tract has the same name */
   if (made) h += '<p class="fine" id="c-within">' + esc(CARD_WORDS.within) + '</p>' + (D.meta.namedHere ? '<p class="fine" id="c-shaped">' + esc(CARD_WORDS.shaped) + '</p>' + (SCAN && SCAN.named && SCAN.named.settings ? '<p class="fine" id="c-rule">' + esc(CARD_WORDS.rule(d.id, SCAN.named.settings, SCAN.named.reg)) + '</p>' : '') : '');
   else if (files) h += '<p class="fine" id="c-within">' + esc(CARD_WORDS.file) + '</p>';   /* opened tract files: the same rule as a scan's tracts */
   var ms = d.meas;
@@ -11867,7 +11902,7 @@ function card() {
     h += '<p class="fine">' + esc(notes.join(' ')) + '</p>';
   }
   c.innerHTML = h; c.hidden = false; offset();
-  if ($('c-info')) $('c-info').addEventListener('toggle', function () { CARD_OPEN.on = this.open; offset(); });   /* opened once, it stays open for the next tract */
+  if ($('c-info')) $('c-info').querySelector('summary').addEventListener('click', function () { CARD_OPEN.on = !this.parentNode.open; requestAnimationFrame(offset); });   /* opened or closed once, it stays so for the next tract */
   c.querySelector('.close').onclick = function () { select(null); };
   if (t) $('c-twin').onclick = function () { t.on = true; B.twinShown = B.twinShown ? null : t; buildList(); refresh(); };
   if (ms) $('c-measures').onclick = saveMeasures;
@@ -13864,6 +13899,7 @@ function arrange() {
   var three = threePanel(), mk = $('maker');
   if (three) { placeCard(); $('pane-results').appendChild($('note')); $('pane-scan').appendChild(mk); mk.removeAttribute('role'); mk.removeAttribute('aria-modal'); }
   else { var sd = $('side'); sd.appendChild($('card')); sd.appendChild($('note')); $('stage').insertBefore(mk, $('gloss')); mk.setAttribute('role', 'dialog'); mk.setAttribute('aria-modal', 'false'); }
+  var key = $('dirlegend'), home = three && ROOM !== 'learn' ? $('stage') : $('g-colour'); if (key.parentNode !== home) home.appendChild(key);   /* the key to the direction colours: in the corner of the picture on a computer */
   learnArrange(three); foldState();
 }
 function placeCard() {   /* on three panels the tract card sits in the Tract tab and a region card at the top of the Connectome tab */
@@ -14143,8 +14179,9 @@ function scanNeed() {
   if (MK.running || busy) return;
   closeGloss(); if (!threePanel()) note('');   /* as a pop-up it would cover the results box; as a tab the results keep their own tab */
   var el = $('maker'), N = SCAN_NEED, h = '<button class="close" type="button" aria-label="Close">×</button><div class="eyebrow">Diffusion scan</div><h2 id="mk-title">' + esc(N.title) + '</h2>';
-  h += '<p class="mk-lead">' + esc(N.lead) + '</p><div class="mk-opt"><label>' + esc(N.ask) + '</label><ul class="mk-need">' + N.files.concat([N.optional, N.reverse, N.mask]).map(function (f) { return '<li><b>' + esc(f[0]) + ':</b> ' + esc(f[1]) + '</li>'; }).join('') + '</ul></div>';
-  h += N.more.map(function (t) { return '<p class="hint">' + esc(t) + '</p>'; }).join('') + (SCAN ? '<p class="hint" id="mk-keep">' + esc(N.keep) + '</p>' : '') + footHtml(N.go, 'mk-choose');
+  var rows = function (l) { return '<ul class="mk-need">' + l.map(function (f) { return '<li><b>' + esc(f[0]) + ':</b> ' + esc(f[1]) + '</li>'; }).join('') + '</ul>'; }, hints = function (l) { return l.map(function (t) { return '<p class="hint">' + esc(t) + '</p>'; }).join(''); }, extra = [N.optional, N.reverse, N.mask];
+  h += '<div class="mk-opt"><label>' + esc(N.ask) + '</label>' + rows(N.files) + '</div>' + hints(N.more) + '<p class="mk-lead">' + esc(N.lead) + '</p>';   /* the files that are needed first; what can be added is folded below */
+  h += '<details class="fold" id="mk-extra"><summary>' + esc(N.extra) + ' <span class="fold-n">' + extra.length + '</span></summary><div class="fold-g">' + rows(extra) + hints(N.why) + '</div></details>' + (SCAN ? '<p class="hint" id="mk-keep">' + esc(N.keep) + '</p>' : '') + footHtml(N.go, 'mk-choose');
   el.innerHTML = h; el.hidden = false; MK.view = 'need'; el.scrollTop = 0; showMaker();
   el.querySelector('.close').onclick = $('mk-cancel').onclick = function () { if (busy) { MK.readStop = true; return; } el.hidden = true; ($('scan').hidden ? $('open') : $('scan')).focus({ preventScroll: true }); };   /* the scan button shows only once a scan is open; before that, Open files */
   $('mk-choose').onclick = function () { if (busy) return; $('pick').value = ''; $('pick').click(); };
@@ -15598,7 +15635,7 @@ function howText() { return PK.on ? 'Lasso selection: draw around streamlines ·
 function pickable() { return !!(D && D.meta && D.meta.kind === 'files' && bundles.length && bundles.every(function (B) { return B.d.from && B.d.from.tg && B.d.idx; })); }
 function pickReset() { PK.sel = []; PK.undo = []; PK.msg = ''; pickDraw(); pickMode(false); }
 function pickMode(on) {
-  PK.on = !!on && pickable(); if (PK.on) { REG.placing = false; regionRows(); stopSpin(); } else { PK.loop = null; lasso(null); }
+  PK.on = !!on && pickable(); if (PK.on) { PK.away = false; REG.placing = false; regionRows(); stopSpin(); } else { PK.loop = null; lasso(null); }
   canvas.classList.toggle('picking', PK.on); $('how').textContent = howText(); howFade(); pickRows();
 }
 function lasso(pts) { var svg = $('lasso'), t = '', i; if (!pts || pts.length < 4) { svg.setAttribute('hidden', ''); return; } for (i = 0; i < pts.length; i += 2) t += pts[i].toFixed(1) + ',' + pts[i + 1].toFixed(1) + ' '; Array.prototype.forEach.call(svg.querySelectorAll('polygon'), function (g) { g.setAttribute('points', t.trim()); }); svg.removeAttribute('hidden'); }   /* an SVG element has no .hidden property: the attribute it is */
@@ -15629,9 +15666,14 @@ function pickDraw() {
   var g = pickLine.geometry; g.setAttribute('position', new THREE.BufferAttribute(out, 3)); g.computeBoundingSphere();
   pickLine.material.color.set(getComputedStyle($('app')).getPropertyValue('--pick').trim() || '#b98cff'); PK.drawn = drawn; need = true;
 }
+/* the lasso's box above the View bar: not over another open box, and Escape puts it away (Lasso select brings it back) with the selection kept */
+function pickBox() {
+  $('b-pick').classList.toggle('open', !BAR.open && (PK.on || !!PK.msg || (pickCount() > 0 && !PK.away))); requestAnimationFrame(function () { barPlace($('b-pick')); });
+}
 function pickRows() {
   var box = $('g-pick'); if (!box) return; var ok = pickable(), n = pickCount(); box.hidden = !ok; if (!ok) return;
   $('pk-on').setAttribute('aria-pressed', PK.on);
+  pickBox();
   $('pk-del').hidden = $('pk-keep').hidden = $('pk-clear').hidden = !n; $('pk-undo').hidden = !PK.undo.length;
   $('pk-count').textContent = PK.msg || (n ? plural(n, 'streamline') + ' picked.' + (PK.drawn < n ? ' ' + PK.drawn.toLocaleString() + ' of them are rendered. The rest are omitted from the display for smooth rotation, but they also pass through the lasso.' : '') : '');
   $('pk-hint').textContent = PK.on ? 'Draw a lasso around streamlines to select them. Each lasso adds to the selection. Dragging does not rotate the brain while this is on.' : n ? '"Keep only selected" keeps the selected streamlines of each tract that has any; other tracts are unchanged.' : 'Remove streamlines manually: turn on "Lasso select", then draw around them on the model. Only visible tracts can be selected; with one tract chosen, only its streamlines.';
@@ -16258,7 +16300,7 @@ var FITR = null, FITD = null, PHONE = window.matchMedia('(max-width: 999px), (ma
 function offset() {
   var w = canvas.clientWidth, h = canvas.clientHeight, c = $('card'), wide = w > 900, L = 0, R = 0, col = sideColumn();
   var st = $('stage').getBoundingClientRect(), vb = $('views').getBoundingClientRect(), low = st.bottom;
-  sheetState(); dockNav();
+  sheetState(); barFit();
   if (PHONE.matches && w && h) {  /* a phone: draw the brain as if the stage were only the part between the view buttons and the sheet, so it is whole and centred there */
     var sh = $('side').getBoundingClientRect(), top = vb.height ? Math.max(0, vb.bottom - st.top + 6) : 0, bot = sh.height ? Math.min(h, sh.top - st.top) : h, left = 0;
     var vw = Math.max(60, w - left), vh = Math.max(60, bot - top);
@@ -16268,7 +16310,8 @@ function offset() {
     need = true; return;
   }
   camera.aspect = w / h;
-  [$('foot'), $('how')].forEach(function (e) { var r = e.getBoundingClientRect(); if (r.width && r.height && r.right > st.left && r.top < st.bottom && r.top > st.top) low = Math.min(low, r.top); });
+  if ($('dirlegend').parentNode === $('stage')) $('dirlegend').style.bottom = Math.round(st.bottom - $('how').getBoundingClientRect().top + 6) + 'px';
+  [$('foot'), $('how'), $('dirlegend')].forEach(function (e) { var r = e.getBoundingClientRect(); if (r.width && r.height && r.right > st.left && r.top < st.bottom && r.top > st.top) low = Math.min(low, r.top); });
   if (col) {      /* the column starts under the view buttons and ends above the credit line and the "Drag to turn" line */
     $('side').style.setProperty('--side-top', Math.round(Math.max(14, vb.bottom - st.top + 10)) + 'px');
     $('side').style.setProperty('--side-bottom', Math.round(st.bottom - low + 10) + 'px');
@@ -16301,23 +16344,40 @@ function sheetBig(on) { if (SHEET.big === !!on) return; SHEET.big = !!on; sheetS
   g.addEventListener('pointerup', function () { y0 = null; }); g.addEventListener('pointercancel', function () { y0 = null; });
   if (window.MutationObserver) new MutationObserver(function () { requestAnimationFrame(offset); }).observe($('note'), { attributes: true, attributeFilter: ['hidden'] });   /* the results box opens and closes without calling offset */
 })();
-/* On a computer the bottom bar's groups can be wider than the window: the bar then scrolls sideways, with the tract list kept in view at its
-   right, and "More groups to the side" with Back and More buttons in its top row. */
-/* each group that scrolls inside the bar says "More below" until its foot is in view */
-function groupEdges() { [].forEach.call($('view-bar').children, function (g) { g.classList.toggle('more-below', threePanel() && g.scrollHeight - g.scrollTop - g.clientHeight > 4); }); }
-$('view-bar').addEventListener('scroll', function (e) { if (e.target !== $('view-bar')) groupEdges(); }, { capture: true, passive: true });
-function dockNav() {
-  groupEdges();
-  var pn = $('view-bar'), nav = $('dock-nav'), cs = getComputedStyle(pn), room = pn.classList.contains('wide') ? parseFloat(cs.paddingRight) - parseFloat(cs.paddingLeft) : 0,   /* the room kept for the buttons is not part of the groups' width, or a bar once too wide would stay wide after the window grows back */
-    more = threePanel() && pn.scrollWidth - room > pn.clientWidth + 1;
-  pn.classList.toggle('wide', more);
-  nav.hidden = !more; if (!more) return;
-  $('dock-left').disabled = pn.scrollLeft <= 1; $('dock-right').disabled = pn.scrollLeft >= pn.scrollWidth - pn.clientWidth - 1;
+/* The Tractographer's View bar on a computer is one slim row: Slices, Save and, when the row is full, Layers open from a button as a box above the bar.
+   One is open at a time. Its button, Escape or a press elsewhere closes it; turning the brain leaves Slices and Layers open, because they are used while looking.
+   The lasso's box (pickBox) is open while the lasso is on, holds lines or has something to say, and steps aside while another box is open. */
+var BAR = { open: null };
+function barRow() { return ROOM !== 'learn' && threePanel(); }
+function barPlace(box) {   /* above its button, but never over the disclaimer, and inside the window */
+  if (!box.classList.contains('open')) return;
+  var bar = $('view-bar'), z = parseFloat(getComputedStyle(bar).zoom) || 1, w = box.getBoundingClientRect().width, at = box.parentNode.getBoundingClientRect().left;
+  at = Math.min(Math.max(at, $('footwrap').getBoundingClientRect().right + 8), window.innerWidth - w - 8);
+  box.style.left = Math.round((at - bar.getBoundingClientRect().left) / z) + 'px';
 }
-$('view-bar').addEventListener('scroll', dockNav, { passive: true }); if (window.ResizeObserver) new ResizeObserver(dockNav).observe($('view-bar'));
-if (window.MutationObserver) new MutationObserver(function () { requestAnimationFrame(dockNav); }).observe($('view-bar'), { attributes: true, attributeFilter: ['hidden'], subtree: true, childList: true });   /* a group shown or hidden (slices, pick lines, save) changes the bar's width without resizing it */
-$('dock-left').onclick = function () { var pn = $('view-bar'); pn.scrollBy({ left: -0.7 * pn.clientWidth, behavior: 'smooth' }); };
-$('dock-right').onclick = function () { var pn = $('view-bar'); pn.scrollBy({ left: 0.7 * pn.clientWidth, behavior: 'smooth' }); };
+function barBox(id, back) {
+  var was = BAR.open; BAR.open = id;
+  ['layers', 'slices', 'save'].forEach(function (k) { $('b-' + k).classList.toggle('open', k === id); $('m-' + k).setAttribute('aria-expanded', k === id); });
+  pickBox(); if (id) { barPlace($('b-' + id)); groupEdges(); } else if (back && was) $('m-' + was).focus({ preventScroll: true });
+}
+['layers', 'slices', 'save'].forEach(function (k) { $('m-' + k).onclick = function () { barBox(BAR.open === k ? null : k); }; });
+document.addEventListener('pointerdown', function (e) {
+  if (barRow() && PK.msg && !PK.on && !$('g-pick').contains(e.target)) { PK.msg = ''; pickRows(); }   /* read, then put away */
+  if (!BAR.open || $('g-' + BAR.open).contains(e.target) || (BAR.open !== 'save' && $('stage').contains(e.target))) return;
+  barBox(null);
+}, true);
+/* each box that scrolls says "More below" until its foot is in view */
+function groupEdges() { [].forEach.call(document.querySelectorAll('#view-bar .barbox'), function (g) { g.classList.toggle('more-below', g.classList.contains('open') && g.scrollHeight - g.scrollTop - g.clientHeight > 4); }); }
+$('view-bar').addEventListener('scroll', groupEdges, { capture: true, passive: true });
+function barFit() {
+  var bar = $('view-bar'), none = !['row-shell', 'row-wm', 'row-deep'].some(function (k) { return !$(k).hidden; });
+  bar.classList.remove('slim', 'tight'); $('m-layers').classList.toggle('none', none);
+  if (barRow()) { bar.style.flexWrap = 'nowrap'; bar.classList.toggle('slim', bar.scrollWidth > bar.clientWidth + 1); bar.classList.toggle('tight', bar.scrollWidth > bar.clientWidth + 1); bar.style.flexWrap = ''; }
+  if (BAR.open && (!barRow() || $('g-' + BAR.open).hidden || (BAR.open === 'layers' && !bar.classList.contains('slim')))) barBox(null);
+  [].forEach.call(bar.querySelectorAll('.barbox'), barPlace); groupEdges();
+}
+if (window.ResizeObserver) new ResizeObserver(barFit).observe($('view-bar'));
+if (window.MutationObserver) new MutationObserver(function () { requestAnimationFrame(barFit); }).observe($('view-bar'), { attributes: true, attributeFilter: ['hidden'], subtree: true, childList: true });   /* a group shown or hidden (slices, lasso, save) changes the row without resizing it */
 /* ---------- frame loop ---------- */
 var AXN = [['ax-l', 0, -1], ['ax-r', 0, 1], ['ax-a', 2, -1], ['ax-p', 2, 1], ['ax-s', 1, 1], ['ax-i', 1, -1]], tmp = new THREE.Vector3(), BOX = null, FREE = null;
 /* Front, back, left and right sit just outside the box around everything drawn, as seen on screen, and inside the free part of the stage
@@ -16342,8 +16402,8 @@ function orient() {
 }
 function size() {
   var r = $('stage').getBoundingClientRect(); if (!r.width || !r.height) return;
-  renderer.setSize(r.width, r.height, false); camera.aspect = r.width / r.height;
-  R0 = RAD * (r.width < 520 ? 5.8 : 4.8 * Math.max(1, Math.min(1.21, 1.25 * r.height / r.width)));   /* further back in a narrow or square view (a panel open on each side), so the brain and the direction words beside it fit */
+  renderer.setSize(Math.round(r.width), Math.round(r.height), false); camera.aspect = r.width / r.height;
+  R0 = RAD * (r.width < 520 ? 5.8 : 4.8 * Math.max(1, Math.min(ROOM === 'learn' ? 1.21 : 1.5, 1.25 * r.height / r.width)));   /* further back in a narrow or square view (a panel open on each side), so the brain and the direction words beside it fit */
   if (!PHONE.matches && (FITD === null || Math.abs(cam.r - FITD) < 1e-6)) cam.r = R0;   /* the stage changed shape (a panel folded, the window resized): the whole brain stays in view, unless the visitor zoomed */
   if (!PHONE.matches) FITD = R0;
   camera.updateProjectionMatrix(); offset(); need = true;
@@ -16411,7 +16471,7 @@ window.addEventListener('keydown', function (e) {
   if ((e.key === 'n' || e.key === 'N') && stepGo(1)) { e.preventDefault(); return; }
   if ((e.key === 'p' || e.key === 'P') && stepGo(-1)) e.preventDefault();
 });
-window.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (!$('dhelp').hidden) closeDhelp(); else if (!$('gloss').hidden) closeGloss(); else if (PK.on) pickMode(false); else if (S.mode === 'wiring') pickNode(null); else if (S.mode === 'explore') exPick(null); else if (S.mode === 'tracts') select(null); } });
+window.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (BAR.open) barBox(null, true); else if (!$('dhelp').hidden) closeDhelp(); else if (!$('gloss').hidden) closeGloss(); else if (PK.on) pickMode(false); else if (barRow() && $('b-pick').classList.contains('open')) { PK.away = true; PK.msg = ''; pickRows(); $('pk-on').focus({ preventScroll: true }); } else if (S.mode === 'wiring') pickNode(null); else if (S.mode === 'explore') exPick(null); else if (S.mode === 'tracts') select(null); } });
 
 /* ---------- share and save: the view in the link, scenes and pictures ----------
    The view is one small plain object (viewNow): which tract is chosen and which are ticked (the sample only), the hemisphere, the families,

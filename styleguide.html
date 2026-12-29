@@ -359,7 +359,7 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
 .grip { display: flex; position: sticky; top: 0; z-index: 3; flex: none; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; min-height: 40px; padding: 6px 0 2px; border: 0; background: var(--panel); color: var(--muted); font-size: var(--fs-1); touch-action: none; }   /* the handle of the phone sheet */
 .grip::before { content: ""; width: 38px; height: 4px; border-radius: var(--r-1); background: var(--line-2); }
 #side > .grip { display: none; }
-.dock-nav { display: none; }
+.barbtn, .pagelinks { display: none; } .barbox { display: contents; } .pagelinks a { padding: 8px 0; font-size: var(--fs-2); font-weight: 600; color: var(--accent); text-decoration: none; } .pagelinks a:hover { text-decoration: underline; }   /* only the Tractographer's View bar on a computer makes them a button and a box, and only its Details panel has the links */
 /* the wrappers that the three-panel look places; everywhere else they are as if they were not there, and the groups keep their old order */
 .tabrow, #view-bar, #tracts-side, #details { display: contents; }
 #ex-side { display: flex; flex-direction: column; gap: 12px; }
@@ -688,24 +688,36 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
   #app[data-mode="learn"] #tabrow #tabs { padding: 0; }
   #app[data-mode="learn"] #rail.down #tabrow { display: none; }
 }
-/* a phone on its side: the Learning Lab's panel stays beside the picture, with a one-line head, the sections in a row that scrolls sideways, and a short foot */
+/* a phone on its side: the panel stays beside the picture, with a one-line head and a short foot, and the Learning Lab's sections in a row that scrolls sideways */
 @media (min-width: 600px) and (max-height: 500px) {
-  #app[data-mode="learn"] { --rail: 340px; flex-direction: row; }
-  #app[data-mode="learn"] #rail, #app[data-mode="learn"] #rail.down { width: var(--rail); height: 100%; border-top: 0; border-right: 1px solid var(--line); }
-  #app[data-mode="learn"] #rail.down :is(.pane, .foot) { display: flex; } #app[data-mode="learn"] #rail.down .foot { display: block; } #app[data-mode="learn"] #rail.down :is(#tabrow, .tabs) { display: flex; }   /* folded upright, then turned */
-  #app[data-mode="learn"] #sheetbtn { display: none; }
-  #app[data-mode="learn"] .head { padding: 4px 12px; display: flex; align-items: center; gap: 8px; }
-  #app[data-mode="learn"] .head h1 { font-size: var(--fs-3); margin: 0; flex: 1; }
-  #app[data-mode="learn"] .head :is(.eyebrow, .sub, .modebar) { display: none; }
+  #app[data-mode] { --rail: 340px; flex-direction: row; }
+  #app[data-mode] #rail, #app[data-mode] #rail.down { width: var(--rail); height: 100%; border-top: 0; border-right: 1px solid var(--line); }
+  #app[data-mode] #rail.down :is(.pane, .foot) { display: flex; } #app[data-mode] #rail.down .foot { display: block; } #app[data-mode="learn"] #rail.down :is(#tabrow, .tabs) { display: flex; }   /* folded upright, then turned */
+  #app[data-mode] #sheetbtn { display: none; }
+  #app[data-mode] .head { padding: 4px 12px; display: flex; align-items: center; gap: 8px; }
+  #app[data-mode] .head h1 { font-size: var(--fs-3); margin: 0; flex: 1; }
+  #app[data-mode] .head :is(.eyebrow, .sub, .modebar) { display: none; }
   #app[data-mode="learn"] #tabrow { display: flex; flex: none; order: -1; overflow-x: auto; scrollbar-width: none; padding: 0 8px; }
   #app[data-mode="learn"] #tabrow :is(#tabs, .tab) { flex: none; white-space: nowrap; padding-top: 0; padding-bottom: 0; }
   #app[data-mode="learn"] #tabrow .tab { padding: 0 9px; font-size: var(--fs-2); }
   #app[data-mode="learn"] #tabrow #tabs { padding: 0; }
   #app[data-mode="learn"] #tabrow #tab-head { line-height: 46px; }   /* a link, not a button: a line as tall as the tabs, so its words stand level with theirs */
-  #app[data-mode="learn"] .pane { padding: 10px 14px 14px; }
-  #app[data-mode="learn"] .foot { padding: 4px 12px 2px; font-size: var(--fs-1); line-height: 1.3; }
-  #app[data-mode="learn"] #credits { margin: -12px 0 0; padding-top: 0; padding-bottom: 0; }
+  #app[data-mode] .pane { padding: 10px 14px 14px; }
+  #app[data-mode] .foot { padding: 4px 12px 2px; font-size: var(--fs-1); line-height: 1.3; }
+  #app[data-mode] #credits { margin: -12px 0 0; padding-top: 0; padding-bottom: 0; }
 }
+/* phones, the Tractographer: the view buttons in one strip, a short foot with the full credits one tap away, and a folded card that always shows its title and buttons */
+@media (max-width: 999px), (max-height: 500px) {
+  #app[data-mode="lab"] #views { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
+  #app[data-mode="lab"] #views > :first-child { margin-left: auto; } #app[data-mode="lab"] #views > * { flex: none; }
+  #app[data-mode="lab"] .footwrap { display: flex; flex-wrap: wrap; align-items: center; flex: none; border-top: 1px solid var(--line); }
+  #app[data-mode="lab"] .footwrap > .foot { border-top: 0; } #app[data-mode="lab"] #foot { flex: 1 1 0; min-width: 0; padding: 4px 8px 4px 12px; }
+  #app[data-mode="lab"] #credits { flex: none; margin: 0; padding: 0 12px 0 0; } #app[data-mode="lab"] #credits:has([aria-expanded="true"]) { flex: 1 1 100%; padding: 0 12px 4px; }
+  #app[data-mode="lab"] #credits:has([aria-expanded="false"]) #cred-lic { display: none; }
+  #app[data-mode="lab"] #rail.down .footwrap { display: none; }
+  #app[data-mode="lab"] #side:not(.big) { max-height: max(176px, min(46%, calc(100% - 244px))); }
+}
+@media (min-width: 600px) and (max-height: 500px) { #app[data-mode="lab"] #rail.down .footwrap { display: flex; } }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
 
 /* ---------- design options: each is one attribute on #app, so a look is a handful of switches ---------- */
@@ -754,15 +766,15 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
   /* the text-size zoom goes on each part the grid places (the rail has no box of its own here). The card, the results box and the scan panel
      keep their own zoom, so the panes that hold them are left alone: an element zoomed inside a zoomed one is drawn wrongly by some browsers */
   #app[data-layout="dock"][data-size="compact"] #rail, #app[data-layout="dock"][data-size="large"] #rail { zoom: normal; font-size: 13px; --fs-1: 12px; --fs-2: 13px; --fs-3: 15px; --fs-4: 18px; --fs-5: 24px; }
-  #app[data-layout="dock"][data-size="compact"] :is(.head, #tabrow, #tracts-side, #pane-wiring, #am-intro, #am-list, #pane-lab, #pane-quiz, #tract-empty, #view-bar, .foot, .dock-nav, .railbtn) { zoom: .88; font-size: calc(13px / .88); --fs-1: calc(12px / .88); --fs-2: calc(13px / .88); --fs-3: calc(15px / .88); --fs-4: calc(18px / .88); --fs-5: calc(24px / .88); }
+  #app[data-layout="dock"][data-size="compact"] :is(.head, #tabrow, #tracts-side, #pane-wiring, #am-intro, #am-list, #pane-lab, #pane-quiz, #tract-empty, #view-bar, .foot, .pagelinks, .railbtn) { zoom: .88; font-size: calc(13px / .88); --fs-1: calc(12px / .88); --fs-2: calc(13px / .88); --fs-3: calc(15px / .88); --fs-4: calc(18px / .88); --fs-5: calc(24px / .88); }
   #app[data-layout="dock"][data-size="compact"] :is(#foot, #credits) { font-size: var(--fs-1); }
-  #app[data-layout="dock"][data-size="large"] :is(.head, #tabrow, #tracts-side, #pane-wiring, #am-intro, #am-list, #pane-lab, #pane-quiz, #tract-empty, #view-bar, .foot, .dock-nav, .railbtn) { zoom: 1.15; }
+  #app[data-layout="dock"][data-size="large"] :is(.head, #tabrow, #tracts-side, #pane-wiring, #am-intro, #am-list, #pane-lab, #pane-quiz, #tract-empty, #view-bar, .foot, .pagelinks, .railbtn) { zoom: 1.15; }
   /* the Tracts panel: head, then one scrolling column with the search kept at the top */
   #app[data-layout="dock"] .head { grid-area: head; border-bottom: 0; border-right: 1px solid var(--line); background: var(--panel); padding: 12px 12px 8px 18px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; }
   #app[data-layout="dock"] .head .eyebrow { grid-column: 1; grid-row: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #app[data-layout="dock"] .head .htools { grid-column: 2; grid-row: 1; margin: 0; }
   #app[data-layout="dock"] .head h1 { grid-column: 1 / -1; grid-row: 2; margin: 2px 0 0; font-size: var(--fs-4); }
-  #app[data-layout="dock"] .head .sub { grid-column: 1; grid-row: 3; }
+  #app[data-layout="dock"] .head .sub { grid-column: 1; grid-row: 3; } #app[data-layout="dock"][data-mode="lab"] .head .sub { grid-column: 1 / -1; }
   #app[data-layout="dock"] #tracts-side { grid-area: left; min-height: 0; overflow-y: auto; overscroll-behavior: contain; background: var(--panel); border-right: 1px solid var(--line); padding: 0 18px 18px; display: flex; flex-direction: column; gap: 12px; }
   #app[data-layout="dock"] #tracts-side #g-tracts { display: contents; }
   #app[data-layout="dock"] #tracts-side #search { order: -2; position: sticky; top: 0; z-index: 2; margin-top: 12px; box-shadow: 0 -4px 0 18px var(--panel); }   /* first, and kept in view; the shadow is a solid band across the panel, 14 px deep under the box, so nothing that scrolls past shows beside or just under it */
@@ -771,7 +783,7 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
   #app[data-layout="dock"] #tracts-side #g-tracts > .row:first-child { margin-top: 2px; scroll-margin-top: 62px; }   /* a new search brings this row back under the pinned box */
   /* the Details panel: a row of tabs, then one pane at a time */
   #app[data-layout="dock"] #tabrow { display: flex; flex: none; align-items: center; gap: 4px; padding: 6px 10px 0 6px; min-width: 0; flex-wrap: wrap; }
-  #app[data-layout="dock"] :is(#tab-head, #tab-claude) { order: 3; flex: 1 0 100%; text-align: left; padding: 4px 6px 6px; font-weight: 600; font-size: var(--fs-2); color: var(--accent); }
+  #app[data-layout="dock"] #tab-head { order: 3; flex: 1 0 100%; text-align: left; padding: 4px 6px 6px; font-weight: 600; font-size: var(--fs-2); color: var(--accent); }
   #app[data-layout="dock"] #tabs { flex: 1; min-width: 0; padding: 0; flex-wrap: wrap; column-gap: 4px; }
   #app[data-layout="dock"] .tab { flex: 1 1 auto; padding: 8px 6px 9px; font-size: var(--fs-2); min-width: max-content; white-space: nowrap; }   /* each tab at least as wide as its word, with room either side, the space left shared out; when the words do not fit one row the tabs wrap to a second row rather than squeeze into each other */
   #app[data-layout="dock"] #fold-r { flex: none; margin-bottom: 4px; }
@@ -799,24 +811,34 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
   #app[data-layout="dock"] #qfb { flex: 1 1 auto; min-height: 0; overflow: hidden; }   /* a long answer scrolls in its own box from its first line; "Next tract" stays in view */
   #app[data-layout="dock"] #qfbtext { min-height: 0; overflow-y: auto; }
   #app[data-layout="dock"] #qnext { flex: none; align-self: flex-start; }
-  /* the View bar: groups side by side in two rows (Colour over Layers; the others take both rows); it scrolls sideways only when the window is too narrow */
-  #app[data-layout="dock"] #view-bar { grid-area: bar; position: relative; display: grid; grid-auto-flow: column dense; grid-template-rows: auto auto; grid-auto-columns: max-content; gap: 12px 20px; align-content: start; height: 250px; padding: 12px 18px; background: var(--panel); border-top: 1px solid var(--line); overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
-  #app[data-layout="dock"] #view-bar.wide { padding-right: 230px; }   /* room for "More groups to the side" at the end */
-  #app[data-layout="dock"] #view-bar > .group { grid-row: 1 / 3; max-height: 226px; overflow-y: auto; }
-  /* a group taller than the bar scrolls inside it (Slices with its key, Save with every button, a larger text size): a fade with a word says there is more below, as in the scan panel. The fade adds no height: it takes back its 36 px and the gap before it (--gap, set with each group's own gap) */
-  #app[data-layout="dock"]:not([data-mode="learn"]) #view-bar > .group::after, .group.sg-below::after { content: "More below"; position: sticky; bottom: 0; flex: none; box-sizing: border-box; margin-top: calc(-36px - var(--gap, 8px)); height: 36px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 2px; font: 600 var(--fs-1) var(--ui); color: var(--muted); background: linear-gradient(to bottom, transparent, var(--panel) 75%); pointer-events: none; opacity: 0; }
-  #app[data-layout="dock"]:not([data-mode="learn"]) #view-bar > .group.more-below::after, .group.sg-below.more-below::after { opacity: 1; }
-  #app[data-layout="dock"] #view-bar > #g-colour { grid-row: 1; max-height: none; }   /* Colour over Layers: Layers is missing for a scan with no outline, and Colour then stays at the top */
-  #app[data-layout="dock"] #view-bar > #g-layers { grid-row: 2; max-height: none; }
-  #app[data-layout="dock"] #g-data { width: 320px; }
-  #app[data-layout="dock"] #g-layers, #app[data-layout="dock"] #g-colour { width: 236px; }
-  #app[data-layout="dock"] #g-slices { width: 250px; gap: 2px; --gap: 2px; } #app[data-layout="dock"] #g-slices .sl-row input[type="range"] { min-height: 20px; } #app[data-layout="dock"] #g-slices .sl-head .seg button { padding-top: 0; padding-bottom: 0; }
-  #app[data-layout="dock"] #sl-slab-hint { display: none; }   /* the bar is 250 px tall: in 2D the corner line of the 3D view says it instead */
-  #app[data-layout="dock"] #g-pick { width: 220px; }
-  #app[data-layout="dock"] #g-save { width: 250px; }
-  #app[data-layout="dock"] .dock-nav { display: flex; grid-area: bar; justify-self: end; align-self: start; margin: 8px 18px 0 0; z-index: 2; gap: 6px; align-items: center; padding: 2px 0 2px 8px; background: var(--panel); }
-  #app[data-layout="dock"] .dock-nav[hidden] { display: none; }
-  #app[data-layout="dock"] .dock-nav span { font-size: var(--fs-1); color: var(--muted); }
+  /* the View bar: one slim row. What is used all the time is in the row; Slices, Save and, when the row is full, Layers (.slim, set by the page) open from
+     a button as a box above the bar (.barbox), which the page keeps clear of the disclaimer. The lasso's own buttons open the same way while it is in use */
+  #app[data-layout="dock"] #view-bar { grid-area: bar; position: relative; background: var(--panel); border-top: 1px solid var(--line); }
+  #app[data-layout="dock"][data-mode="lab"] #view-bar { z-index: 6; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; min-height: 52px; padding: 8px 18px; }
+  #app[data-layout="dock"][data-mode="lab"] #view-bar > .group { flex: none; flex-direction: row; align-items: center; gap: 12px; white-space: nowrap; }
+  #app[data-layout="dock"][data-mode="lab"] #view-bar .seg button { padding: 3px 12px; }
+  #app[data-layout="dock"][data-mode="lab"] :is(#g-data, #g-pick, #g-layers, #g-save) > .label, #app[data-layout="dock"][data-mode="lab"] :is(#g-data, #g-layers) > .sl-head > .label { display: none; }   /* the control beside it says the same */
+  #app[data-layout="dock"][data-mode="lab"] #g-data { flex-direction: row-reverse; }
+  #app[data-layout="dock"][data-mode="lab"] #g-colour { order: 1; } #app[data-layout="dock"][data-mode="lab"] #g-layers { order: 2; margin-right: auto; } #app[data-layout="dock"][data-mode="lab"] :is(#g-pick, #g-slices) { order: 3; } #app[data-layout="dock"][data-mode="lab"] #g-save { order: 4; }
+  #app[data-layout="dock"][data-mode="lab"] #row-shell { display: flex; align-items: center; gap: 12px; }
+  #app[data-layout="dock"][data-mode="lab"] #row-shell .sl-show { grid-template-columns: auto 110px; }
+  #app[data-layout="dock"][data-mode="lab"] .barbtn { display: inline-flex; align-items: center; gap: 8px; }
+  .barbtn::after { content: ""; width: 5px; height: 5px; margin-top: 3px; border: solid currentColor; border-width: 1.5px 0 0 1.5px; transform: rotate(45deg); } .barbtn[aria-expanded="true"]::after { margin-top: -3px; transform: rotate(225deg); }   /* opens upwards */
+  #app[data-layout="dock"][data-mode="lab"] #view-bar:not(.slim) #m-layers, #app[data-layout="dock"][data-mode="lab"] .barbtn.none { display: none; }
+  #app[data-layout="dock"][data-mode="lab"] #view-bar.slim .barbox, #app[data-layout="dock"][data-mode="lab"] .barbox:not(#b-layers) { display: none; position: absolute; left: 0; bottom: calc(100% + 8px); box-sizing: border-box; width: 290px; max-height: calc(100vh - 120px); overflow-y: auto; overscroll-behavior: contain; flex-direction: column; gap: 8px; padding: 12px 16px; white-space: normal; background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--r-3); box-shadow: 0 8px 30px rgba(0,0,0,.35); }
+  #app[data-layout="dock"][data-mode="lab"] #view-bar .barbox.open { display: flex; }
+  #app[data-layout="dock"][data-mode="lab"] #view-bar.tight { gap: 6px 8px; padding: 8px 12px; } #app[data-layout="dock"][data-mode="lab"] #view-bar.tight > .group { gap: 8px; } #app[data-layout="dock"][data-mode="lab"] #view-bar.tight #g-colour > .label { display: none; }   /* the fullest row (a scan open, lines deleted, a narrow window) */
+  #app[data-layout="dock"][data-mode="lab"] #view-bar.slim #row-shell { flex-direction: column; align-items: stretch; gap: 8px; }
+  #app[data-layout="dock"][data-mode="lab"] #view-bar.slim #row-shell .sl-show { grid-template-columns: auto minmax(0, 1fr); }
+  /* a box taller than the window scrolls: a fade with a word says there is more below, as in the scan panel. The fade adds no height: it takes back its 36 px and the gap before it (--gap, set with each group's own gap) */
+  .barbox.open::after, .group.sg-below::after { content: "More below"; position: sticky; bottom: 0; flex: none; box-sizing: border-box; margin-top: calc(-36px - var(--gap, 8px)); height: 36px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 2px; font: 600 var(--fs-1) var(--ui); color: var(--muted); background: linear-gradient(to bottom, transparent, var(--panel) 75%); pointer-events: none; opacity: 0; }
+  .barbox.open::after { bottom: -12px; }   /* over the box's own padding */
+  .barbox.more-below::after, .group.sg-below.more-below::after { opacity: 1; }
+  #app[data-layout="dock"] #sl-slab-hint { display: none; }   /* in 2D the corner line of the 3D view says it instead */
+  /* the key to the direction colours belongs to the picture, so it sits in the 3D view's corner, above "Drag to rotate" (the page moves it there and sets its height) */
+  #app[data-layout="dock"] #stage > #dirlegend:not([hidden]) { position: absolute; right: 14px; bottom: 34px; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-1); pointer-events: none; z-index: 1; }
+  /* links to the site's other pages, under the tabs' panel: they are not tabs */
+  #app[data-layout="dock"][data-mode="lab"] .pagelinks { display: flex; flex: none; margin-top: auto; gap: 20px; padding: 0 18px; border-top: 1px solid var(--line); }
   /* the credit and the disclaimer sit at the foot of the 3D view, just above the bar; "Drag to turn" at its right */
   #app[data-layout="dock"] .footwrap { display: block; grid-area: stage; align-self: end; justify-self: start; z-index: 2; max-width: min(760px, 56.5%); }   /* the disclaimer and the credits line stacked in one block, so neither covers the other */
   #app[data-layout="dock"] .foot { border-top: 0; padding: 0 18px 8px; line-height: 1.3; }
@@ -1011,10 +1033,11 @@ body{overflow:auto;height:auto}#app.sg{height:auto;min-height:100%;display:block
     </div>
     <p class="hint">A chart's read-out line (<code>.read</code>, soft 12.5 px) under the FA chart on a card: pointing at the line, or touching or dragging a finger across it, writes the value there. (No card shows a left-against-right chart since 1 November 2026: a size depends on the settings and the method.)</p>
     <div style="max-width:300px" class="group"><p class="read">Point 37 of 100 from one end: FA 0.52.</p></div>
-    <p class="hint">On a computer, a View bar group taller than the bar (Slices with its key, Save with every button, or a larger text size) scrolls inside it, and a fade with the words "More below" lies over its foot until its last line is in view (<code>.more-below</code>, the same fade as the scan panel's footer).</p>
-    <div style="max-width:300px;max-height:120px;overflow-y:auto" class="group sg-below more-below"><div class="label">Save</div><div class="row"><button class="mini" type="button">Save tracts</button><button class="mini" type="button">Save measures</button><button class="mini" type="button">Save maps</button></div><div class="row"><button class="mini" type="button">Copy link</button><button class="mini" type="button">Save scene</button></div><p class="hint">Made on this device and sent to your downloads folder.</p></div>
-    <p class="hint">On a computer, when the View bar's groups are wider than the window, the bar scrolls sideways and its top right corner shows the hint with two buttons (<code>.dock-nav</code>).</p>
-    <div class="row" style="align-items:center;gap:6px"><span style="font-size: var(--fs-1);color:var(--muted)">More groups to the side</span><button class="mini" type="button" disabled>← Back</button><button class="mini" type="button">More →</button></div>
+    <p class="hint">The View bar of the Tractographer on a computer is one slim row. Slices, Save and, in a full row, Layers are buttons (<code>.barbtn</code>, <code>aria-expanded</code>) that open a box above the bar (<code>.barbox</code>), one at a time. Escape closes the box and returns the focus to its button. A box taller than its room scrolls, and a fade with the words "More below" lies over its foot until its last line is in view (<code>.more-below</code>).</p>
+    <div style="max-width:290px;max-height:120px;overflow-y:auto;padding:12px 16px;border:1px solid var(--line-2);border-radius:var(--r-3);background:var(--panel)" class="group sg-below more-below"><div class="row"><button class="mini" type="button">Save tracts</button><button class="mini" type="button">Save measures</button><button class="mini" type="button">Save maps</button></div><div class="row"><button class="mini" type="button">Copy link</button><button class="mini" type="button">Save scene</button></div><p class="hint">Generated on this device and saved to your downloads folder.</p></div>
+    <div class="row" style="gap:12px"><button class="mini barbtn" style="display:inline-flex;align-items:center;gap:8px" type="button" aria-expanded="false">Slices</button><button class="mini barbtn" style="display:inline-flex;align-items:center;gap:8px" type="button" aria-expanded="true">Save</button></div>
+    <p class="hint">Links to the site's related pages sit at the foot of the Details panel (<code>.pagelinks</code>). They are links, not tabs.</p>
+    <nav class="pagelinks" style="display:flex;gap:20px" aria-label="Example of links to related pages"><a href="groups.html">Group comparison</a><a href="claude.html">Connect Claude</a></nav>
   </section>
 
   <section class="sg-sec" aria-labelledby="sg-scan">
@@ -1072,7 +1095,7 @@ body{overflow:auto;height:auto}#app.sg{height:auto;min-height:100%;display:block
     <p class="hint">The panel head (eyebrow, the section name, one line about the data) with the fold button (<code>.foldbtn</code>) at its top right; the folded rail (<code>.railbtn</code>, <code>.railword</code>): one button the height of the panel, with a glyph and the panel's name written upwards; the tab row (<code>.tabrow</code>): the tabs share the width, the chosen one is marked by the accent line, and the fold button sits at the end. The tabs are a real tab list: the arrow keys move along them. The Tract tab shows this hint until a tract is chosen.</p>
     <div style="max-width:300px" class="group"><div class="label">Save</div><div class="row"><button class="mini" type="button">Save tracts (.tck)</button><button class="mini" type="button">Save measures</button><button class="mini" type="button">Save connections</button><button class="mini" type="button">Save maps</button><button class="mini" type="button" aria-expanded="true">Save fibre model</button></div><div class="seg" role="group" aria-label="Example: program the files are for"><button type="button" aria-pressed="true">MRtrix3</button><button type="button" aria-pressed="false">DIPY</button></div><label class="check"><input type="checkbox" checked> Fibre orientation distributions</label><div class="row"><button class="mini" type="button">Save files</button></div><div class="row"><button class="mini" type="button">Copy link</button><button class="mini" type="button">Save scene</button></div><div class="row sv-pic"><button class="mini" type="button">Save picture</button><select aria-label="Example: picture size"><option>As on screen</option><option>Twice as sharp</option><option>1920 × 1080</option></select></div><p class="hint">Made on this device and sent to your downloads folder. Change the tract file type in the Results tab.</p></div>
     <div style="max-width:300px" class="group"><div class="sl-head"><div class="label">Layers</div><div class="seg" role="group" aria-label="Example: draw the tracts as thin lines or as tubes"><button type="button" aria-pressed="false">Lines</button><button type="button" aria-pressed="true">Tubes</button></div></div><p class="hint">Too many lines for tubes: hide some.</p><div class="row"><label class="check"><input type="checkbox" checked> Glass brain</label><input type="range" min="2" max="60" value="14" aria-label="Example: outline opacity"></div></div>
-    <p class="hint">The Save group of the View bar (<code>#g-save</code>): every file the page can make, in one place, each button doing the same as the one next to its subject (the tract card, the Results tab, the Connectome tab, the scan panel). Only the files there are to save are offered. Under them are three that every view has: "Copy link" (the view in the address, never a scan or files), "Save scene" (one small .json with the view, the settings, the regions and the names of the files that were open) and "Save picture" (a PNG of the 3D view in the size beside it: as on screen, twice as sharp, or 1920 × 1080, with the credit line, the learning-tool note and, for colour by direction, the colour key drawn in). A line replaces the hint to say where a file went and stays one or two short lines, so the group fits the 250 px bar. The size is a <code>select</code> in <code>.sv-pic</code>, dressed as in <code>.sl-show</code>. The Layers group above it has "Lines" or "Tubes" at its right (the same <code>.sl-head</code> and <code>.seg</code> as the slices): tubes are shaded ribbons that always face the viewer; above 300,000 line pieces drawn the hint line asks for some to be hidden and thin lines are drawn instead. "Save maps" (after tracts are made from a scan) gives FA, MD, AD, RD and the brain mask as .nii.gz files in one .zip.</p>
+    <p class="hint">The Save group of the View bar (<code>#g-save</code>): every file the page can make, in one place, each button doing the same as the one next to its subject (the tract card, the Results tab, the Connectome tab, the scan panel). Only the files there are to save are offered. Under them are three that every view has: "Copy link" (the view in the address, never a scan or files), "Save scene" (one small .json with the view, the settings, the regions and the names of the files that were open) and "Save picture" (a PNG of the 3D view in the size beside it: as on screen, twice as sharp, or 1920 × 1080, with the credit line, the learning-tool note and, for colour by direction, the colour key drawn in). A line replaces the hint to say where a file went and stays one or two short lines, so the box stays short. The size is a <code>select</code> in <code>.sv-pic</code>, dressed as in <code>.sl-show</code>. The Layers group above it has "Lines" or "Tubes" at its right (the same <code>.sl-head</code> and <code>.seg</code> as the slices): tubes are shaded ribbons that always face the viewer; above 300,000 line pieces drawn the hint line asks for some to be hidden and thin lines are drawn instead. "Save maps" (after tracts are made from a scan) gives FA, MD, AD, RD and the brain mask as .nii.gz files in one .zip.</p>
     <h3 class="label">Own files (.own-row, in the Regions box and the scan panel)</h3>
     <div style="max-width:300px" class="group"><div class="own-row"><b>atlas.nii.gz</b><button class="mini" type="button" aria-label="Example: close the file">×</button><select aria-label="Example: coordinate space"><option>This scan</option><option>MNI152</option></select><small>Atlas, 116 regions.</small></div><div class="legend"><span><i class="own-key"></i>own file</span><span><i class="own-key auto"></i>automatic</span></div></div>
     <p class="hint">A file of the person's own in the Regions box (<code>.own-row</code>): its name, the coordinate space it is read in, a button to close it and one line on what it holds. In the scan panel, "Brain mask" shows the file's outline in the accent colour and the automatic mask's in blue (<code>.own-key</code>) on three sections of the b = 0 image (<code>.own-view</code>). "Large set" is a plain <code>select</code> row under "Number of streamlines"; while it is on, the Clean-up filters are off and dimmed.</p>
