@@ -2854,24 +2854,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
     for (var r = 0; r < 3; r++) { for (var c = 0; c < 3; c++) M[4 * r + c] = R[3 * r + c] * S[c]; M[4 * r + 3] = a0[r] + par[r] - (M[4 * r] * p0[0] + M[4 * r + 1] * p0[1] + M[4 * r + 2] * p0[2]); }
     return M;
   }
-  /* A lining-up matrix can carry a bend (M.bend, set by bendJob): a displacement field in atlas mm added after the matrix (scan to atlas,
-     bend.after) or before it (the inverse, atlas to scan). apply() and invert() honour it, so everything that maps points with the
-     lining-up (names, where atlas tracts are looked for, region ends, named regions) follows the bend without knowing about it. */
-  function fieldAt(B, x, y, z, out) {                    /* the field's displacement at a point in atlas mm; held at the grid's faces outside it */
-    var n = B.n, nx = n[0], ny = n[1], nz = n[2], d = B.d; x = (x - B.o[0]) / B.h; y = (y - B.o[1]) / B.h; z = (z - B.o[2]) / B.h;
-    x = x < 0 ? 0 : x > nx - 1 ? nx - 1 : x; y = y < 0 ? 0 : y > ny - 1 ? ny - 1 : y; z = z < 0 ? 0 : z > nz - 1 ? nz - 1 : z;
-    var x0 = Math.min(nx - 2, Math.floor(x)), y0 = Math.min(ny - 2, Math.floor(y)), z0 = Math.min(nz - 2, Math.floor(z)), a = x - x0, b = y - y0, c = z - z0, p = 3 * (x0 + nx * (y0 + ny * z0)), sy = 3 * nx, sz = 3 * nx * ny;
-    for (var q = 0; q < 3; q++, p++) out[q] = (1 - c) * ((1 - b) * ((1 - a) * d[p] + a * d[p + 3]) + b * ((1 - a) * d[p + sy] + a * d[p + sy + 3])) + c * ((1 - b) * ((1 - a) * d[p + sz] + a * d[p + sz + 3]) + b * ((1 - a) * d[p + sz + sy] + a * d[p + sz + sy + 3]));
-    return out;
-  }
-  var SHIFT = [0, 0, 0];
   function apply(M, src, n, dst) {
-    var B = M.bend, pre = B && !B.after, post = B && B.after;
     for (var i = 0; i < 3 * n; i += 3) {
       var x = src[i], y = src[i + 1], z = src[i + 2];
-      if (pre) { fieldAt(B, x, y, z, SHIFT); x += SHIFT[0]; y += SHIFT[1]; z += SHIFT[2]; }
       dst[i] = M[0] * x + M[1] * y + M[2] * z + M[3]; dst[i + 1] = M[4] * x + M[5] * y + M[6] * z + M[7]; dst[i + 2] = M[8] * x + M[9] * y + M[10] * z + M[11];
-      if (post) { fieldAt(B, dst[i], dst[i + 1], dst[i + 2], SHIFT); dst[i] += SHIFT[0]; dst[i + 1] += SHIFT[1]; dst[i + 2] += SHIFT[2]; }
     }
     return dst;
   }
@@ -2879,7 +2865,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
     var a = M[0], b = M[1], c = M[2], d = M[4], e = M[5], f = M[6], g = M[8], h = M[9], i = M[10], det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
     var R = [(e * i - f * h) / det, (c * h - b * i) / det, (b * f - c * e) / det, (f * g - d * i) / det, (a * i - c * g) / det, (c * d - a * f) / det, (d * h - e * g) / det, (b * g - a * h) / det, (a * e - b * d) / det], O = new Float64Array(12);
     for (var r = 0; r < 3; r++) { O[4 * r] = R[3 * r]; O[4 * r + 1] = R[3 * r + 1]; O[4 * r + 2] = R[3 * r + 2]; O[4 * r + 3] = -(R[3 * r] * M[3] + R[3 * r + 1] * M[7] + R[3 * r + 2] * M[11]); }
-    if (M.bend) O.bend = M.bend.other;
     return O;
   }
 
@@ -3102,188 +3087,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
      job.step(ms) -> 0..1; job.stage says what it is doing; job.result = the lining-up (ok, why, M, inverse, ...; error if it could not start). */
   /* seed: the quick set's own random seed, fixed, so the lining-up never changes with the tracking seed. Between different seeds the
      lining-up moves by 1.3 mm on average on the UCLA scan (worst pair 2.0 mm; 1.0 mm with 24,000 lines): the sampling uncertainty of the method. */
-  /* ---------- image-based refinement (added 11 Nov 2026) ----------
-     The streamline lining-up above depends on which quick lines were drawn (1.3 mm between tracking seeds on UCLA). This step refines it
-     with images, which involves no sampling: the scan's FA is matched to a white-matter density image made from the atlas's own lines
-     (every HCP-1065 streamline, drawn on a 2 mm grid in atlas space, smoothed by 2 mm, square-rooted), by the Pearson correlation of the
-     two over a 4 mm grid of atlas points, with Nelder-Mead over shift, turn and a stretch per axis (9 numbers) composed onto the
-     streamline answer. Only atlas points that land inside the scan's brain mask count, so a scan covering part of the head still works;
-     if under half of them land inside, or the correlation does not improve, the streamline answer is kept and the result says why. */
-  var IMAGE_DEFAULTS = { grid: 2, step: 4, smooth: 2, minOverlap: 0.5, evals: 500, levels: [{ smooth: 12, step: 8 }, { smooth: 8, step: 6 }, { smooth: 4, step: 4 }], rounds: 4, clearlyBetter: 0.002, maxStretch: 0.10 };   /* maxStretch: a backstop between the two cases known: +8% toward the truth on the made-up atlas scan, +14 to 18% wrong on a real scan */   /* coarse to fine: the smoothed pair has one broad best fit, which the sharper pairs refine */
-  function atlasDensity(atlas, smooth) {
-    smooth = smooth || IMAGE_DEFAULTS.smooth; atlas._densities = atlas._densities || {};
-    if (atlas._densities[smooth]) return atlas._densities[smooth];
-    var P = atlas.pts, n = P.length / 3, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], i, c, h = IMAGE_DEFAULTS.grid;
-    for (i = 0; i < n; i++) for (c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], P[3 * i + c]); hi[c] = Math.max(hi[c], P[3 * i + c]); }
-    var o = lo.map(function (v) { return v - 10; }), dn = hi.map(function (v, k) { return Math.ceil((v + 10 - o[k]) / h) + 1; }), nx = dn[0], ny = dn[1], nz = dn[2], d = new Float32Array(nx * ny * nz);
-    var lines = n / K, SUB = 6;
-    for (var s = 0; s < lines; s++) for (var k = 0; k < K - 1; k++) for (var t = 0; t < SUB; t++) {
-      var q = 3 * (s * K + k), f = t / SUB, x = (P[q] + f * (P[q + 3] - P[q]) - o[0]) / h, y = (P[q + 1] + f * (P[q + 4] - P[q + 1]) - o[1]) / h, z = (P[q + 2] + f * (P[q + 5] - P[q + 2]) - o[2]) / h;
-      d[Math.round(x) + nx * (Math.round(y) + ny * Math.round(z))] += 1;
-    }
-    var sg = smooth / h, r = Math.ceil(3 * sg), w = [], ws = 0; for (i = -r; i <= r; i++) { w.push(Math.exp(-i * i / (2 * sg * sg))); ws += w[w.length - 1]; } w = w.map(function (v) { return v / ws; });
-    [1, nx, nx * ny].forEach(function (str, ax) {           /* separable Gaussian along x, y, z */
-      var len = dn[ax], tmp = new Float32Array(d.length);
-      for (var idx = 0; idx < d.length; idx++) { var pos = Math.floor(idx / str) % len, sum = 0; for (var j = -r; j <= r; j++) { var pp = pos + j; if (pp >= 0 && pp < len) sum += w[j + r] * d[idx + j * str]; } tmp[idx] = sum; }
-      d = tmp;
-    });
-    for (i = 0; i < d.length; i++) d[i] = Math.sqrt(d[i]);
-    atlas._densities[smooth] = { o: o, h: h, n: dn, d: d };
-    return atlas._densities[smooth];
-  }
-  function smoothScan(v, dims, voxel, mm) {             /* separable Gaussian of a scan-grid map, sigma in mm per axis */
-    var out = Float32Array.from(v), n = [dims[0], dims[1], dims[2]], str = [1, n[0], n[0] * n[1]];
-    for (var ax = 0; ax < 3; ax++) {
-      var sg = mm / voxel[ax]; if (!(sg > 0.3)) continue; var r = Math.ceil(3 * sg), w = [], ws = 0, i, j; for (i = -r; i <= r; i++) { w.push(Math.exp(-i * i / (2 * sg * sg))); ws += w[w.length - 1]; }
-      var tmp = new Float32Array(out.length), len = n[ax], st = str[ax];
-      for (var idx = 0; idx < out.length; idx++) { var pos = Math.floor(idx / st) % len, sum = 0, wsum = 0; for (j = -r; j <= r; j++) { var pp = pos + j; if (pp >= 0 && pp < len) { sum += w[j + r] * out[idx + j * st]; wsum += w[j + r]; } } tmp[idx] = sum / wsum; }
-      out = tmp;
-    }
-    return out;
-  }
-  /* A start for the image step that uses no traced lines, so it cannot depend on which were drawn: the scan's FA-weighted centre and
-     spread along each axis (FA above 0.2, inside the brain mask) matched to the atlas density's, with no turn. */
-  function momentsStart(model, atlas) {
-    var D = atlasDensity(atlas, IMAGE_DEFAULTS.smooth), A = model.affine, nx = model.dims[0], ny = model.dims[1], nz = model.dims[2], fa = model.fa, m = model.mask;
-    function stat(each) { var w = 0, c = [0, 0, 0], q = [0, 0, 0]; each(function (x, y, z, v) { w += v; c[0] += v * x; c[1] += v * y; c[2] += v * z; }); c = c.map(function (t) { return t / w; }); each(function (x, y, z, v) { q[0] += v * (x - c[0]) * (x - c[0]); q[1] += v * (y - c[1]) * (y - c[1]); q[2] += v * (z - c[2]) * (z - c[2]); }); return { c: c, s: q.map(function (t) { return Math.sqrt(t / w); }), w: w }; }
-    var sc = stat(function (f) { for (var k = 0; k < nz; k++) for (var j = 0; j < ny; j++) for (var i = 0; i < nx; i++) { var b = i + nx * (j + ny * k); if ((m && !m[b]) || !(fa[b] > 0.2)) continue; f(A[0] * i + A[1] * j + A[2] * k + A[3], A[4] * i + A[5] * j + A[6] * k + A[7], A[8] * i + A[9] * j + A[10] * k + A[11], fa[b]); } });
-    var at = stat(function (f) { for (var k = 0; k < D.n[2]; k++) for (var j = 0; j < D.n[1]; j++) for (var i = 0; i < D.n[0]; i++) { var v = D.d[i + D.n[0] * (j + D.n[1] * k)]; if (v > 0) f(D.o[0] + i * D.h, D.o[1] + j * D.h, D.o[2] + k * D.h, v); } });
-    if (!(sc.w > 0)) return null;
-    var M = new Float64Array(12); for (var r = 0; r < 3; r++) { var g = Math.min(1.3, Math.max(0.77, at.s[r] / sc.s[r])); M[4 * r + r] = g; M[4 * r + 3] = at.c[r] - g * sc.c[r]; }
-    return M;
-  }
-  /* The image step from both starts: the one without traced lines (momentsStart) is used unless the streamline start ends with a clearly
-     higher correlation (by IMAGE_DEFAULTS.clearlyBetter), as for a head turned far from the usual position. */
-  function imageAlign(pol, model, atlas, options) {
-    if (!pol || !pol.ok) return pol;
-    var M0 = momentsStart(model, atlas), fromLines = imageRefine(pol, model, atlas, options), o = Object.assign({}, IMAGE_DEFAULTS, options || {});
-    var fromMoments = M0 ? imageRefine(Object.assign({}, pol, { M: M0 }), model, atlas, options) : null, im = fromMoments && fromMoments.image, il = fromLines.image;
-    var useM = im && im.used && (!il.used || im.r + o.clearlyBetter >= il.r);
-    var out = useM ? Object.assign({}, fromMoments, { streamlineM: pol.M }) : fromLines;
-    out.image = Object.assign({}, out.image, { start: useM ? 'moments' : 'streamlines', rOther: useM ? (il.used ? il.r : null) : (im && im.used ? im.r : null) });
-    if (out.image.used) { var sc = stretchChange(pol.M, out.M); out.image.stretchChange = sc;
-      if (sc > o.maxStretch) return Object.assign({}, pol, { image: { used: false, why: 'it changed the scaling along one axis by ' + Math.round(100 * sc) + '%, more than ' + Math.round(100 * o.maxStretch) + '%, against the streamlines', r: out.image.rBefore, rTried: out.image.r, stretchChange: sc } }); }
-    return out;
-  }
-  /* The largest relative change in stretch along any scan axis between two 3 x 4 alignments (column lengths of the 3 x 3 part). */
-  function stretchChange(A, B) {
-    var worst = 0; for (var c = 0; c < 3; c++) { var a = Math.hypot(A[c], A[4 + c], A[8 + c]), b = Math.hypot(B[c], B[4 + c], B[8 + c]); worst = Math.max(worst, Math.abs(b / a - 1)); }
-    return worst;
-  }
-  function compose(L, M) {                               /* L after M, both 3 x 4 row by row */
-    var O = new Float64Array(12);
-    for (var r = 0; r < 3; r++) { for (var c = 0; c < 4; c++) O[4 * r + c] = L[4 * r] * M[c] + L[4 * r + 1] * M[4 + c] + L[4 * r + 2] * M[8 + c] + (c === 3 ? L[4 * r + 3] : 0); }
-    return O;
-  }
-  function simplex(cost, n, steps, budget) {             /* Nelder-Mead from zero; returns { x, f, evals } */
-    var S = [new Array(n).fill(0)], k, i; for (k = 0; k < n; k++) { var v = new Array(n).fill(0); v[k] = steps[k]; S.push(v); }
-    var F = S.map(cost), ev = n + 1;
-    while (ev < budget) {
-      var idx = F.map(function (f, j) { return j; }).sort(function (a, b) { return F[a] - F[b]; }); S = idx.map(function (j) { return S[j]; }); F = idx.map(function (j) { return F[j]; });
-      if (F[n] - F[0] < 1e-7) break;
-      var cen = new Array(n).fill(0); for (i = 0; i < n; i++) for (k = 0; k < n; k++) cen[k] += S[i][k] / n;
-      var pt = function (a) { return cen.map(function (c, k) { return c + a * (S[n][k] - c); }); }, xr = pt(-1), fr = cost(xr); ev++;
-      if (fr < F[0]) { var xe = pt(-2), fe = cost(xe); ev++; if (fe < fr) { S[n] = xe; F[n] = fe; } else { S[n] = xr; F[n] = fr; } }
-      else if (fr < F[n - 1]) { S[n] = xr; F[n] = fr; }
-      else { var xc = pt(0.5), fc = cost(xc); ev++; if (fc < F[n]) { S[n] = xc; F[n] = fc; } else { for (i = 1; i <= n; i++) { S[i] = S[i].map(function (v, k) { return S[0][k] + 0.5 * (v - S[0][k]); }); F[i] = cost(S[i]); ev++; } } }
-    }
-    var b = 0; for (i = 1; i <= n; i++) if (F[i] < F[b]) b = i;
-    return { x: S[b], f: F[b], evals: ev };
-  }
-  function imageRefine(reg, model, atlas, options) {
-    if (!reg || !reg.ok || !model || !model.fa) return reg;
-    var o = Object.assign({}, IMAGE_DEFAULTS, options || {}), A = model.affine, nx = model.dims[0], ny = model.dims[1], nz = model.dims[2], mask = model.mask;
-    var Ainv = invert([A[0], A[1], A[2], A[3], A[4], A[5], A[6], A[7], A[8], A[9], A[10], A[11]]), vox = model.voxel || [Math.hypot(A[0], A[4], A[8]), Math.hypot(A[1], A[5], A[9]), Math.hypot(A[2], A[6], A[10])];
-    function setup(lv) {                                 /* one level: the atlas image at this smoothing, the scan's FA smoothed to match, the sample points */
-      var D = atlasDensity(atlas, lv.smooth), fa = lv.smooth > o.smooth ? smoothScan(model.fa, model.dims, vox, Math.sqrt(lv.smooth * lv.smooth - o.smooth * o.smooth)) : model.fa;
-      var pts = [], val = [], st = Math.max(1, Math.round(lv.step / D.h)), c0 = [0, 0, 0], wsum = 0, x, y, z;
-      for (z = 0; z < D.n[2]; z += st) for (y = 0; y < D.n[1]; y += st) for (x = 0; x < D.n[0]; x += st) {
-        var v = D.d[x + D.n[0] * (y + D.n[1] * z)], ax = D.o[0] + x * D.h, ay = D.o[1] + y * D.h, az = D.o[2] + z * D.h;
-        pts.push(ax, ay, az); val.push(v); c0[0] += v * ax; c0[1] += v * ay; c0[2] += v * az; wsum += v;
-      }
-      return { fa: fa, pts: pts, val: val, nP: val.length, c0: c0.map(function (c) { return c / wsum; }) };
-    }
-    function corr(L, Minv) {
-      var fa = L.fa, pts = L.pts, val = L.val, n = 0, sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0;
-      for (var p = 0; p < L.nP; p++) {
-        var X = pts[3 * p], Y = pts[3 * p + 1], Z = pts[3 * p + 2], sx = Minv[0] * X + Minv[1] * Y + Minv[2] * Z + Minv[3], sy = Minv[4] * X + Minv[5] * Y + Minv[6] * Z + Minv[7], sz = Minv[8] * X + Minv[9] * Y + Minv[10] * Z + Minv[11];
-        var i = Ainv[0] * sx + Ainv[1] * sy + Ainv[2] * sz + Ainv[3], j = Ainv[4] * sx + Ainv[5] * sy + Ainv[6] * sz + Ainv[7], k = Ainv[8] * sx + Ainv[9] * sy + Ainv[10] * sz + Ainv[11];
-        var i0 = Math.floor(i), j0 = Math.floor(j), k0 = Math.floor(k); if (i0 < 0 || j0 < 0 || k0 < 0 || i0 >= nx - 1 || j0 >= ny - 1 || k0 >= nz - 1) continue;
-        var b = i0 + nx * (j0 + ny * k0); if (mask && !mask[b]) continue;
-        var fi = i - i0, fj = j - j0, fk = k - k0, sy2 = nx, sz2 = nx * ny;   /* trilinear FA */
-        var f = (1 - fk) * ((1 - fj) * ((1 - fi) * fa[b] + fi * fa[b + 1]) + fj * ((1 - fi) * fa[b + sy2] + fi * fa[b + 1 + sy2])) + fk * ((1 - fj) * ((1 - fi) * fa[b + sz2] + fi * fa[b + 1 + sz2]) + fj * ((1 - fi) * fa[b + sy2 + sz2] + fi * fa[b + 1 + sy2 + sz2]));
-        var a = val[p]; n++; sa += a; sb += f; saa += a * a; sbb += f * f; sab += a * f;
-      }
-      var va = saa - sa * sa / n, vb = sbb - sb * sb / n; return { n: n, r: n > 10 && va > 0 && vb > 0 ? (sab - sa * sb / n) / Math.sqrt(va * vb) : 0 };
-    }
-    var levels = (o.levels || [{ smooth: o.smooth, step: o.step }]).map(setup), fine = levels[levels.length - 1];
-    var M = reg.M, start = corr(fine, invert(M)), n0 = start.n, evals = 0, best = M;
-    if (n0 < 100) return Object.assign({}, reg, { image: { used: false, why: 'too little of the scan overlaps the atlas', r: start.r } });
-    levels.forEach(function (L) {
-      var nL = corr(L, invert(best)).n, bestR = corr(L, invert(best)).r;
-      for (var round = 0; round < o.rounds; round++) {
-        var base = best, res = simplex(function (q) { var C = corr(L, invert(compose(build(q, L.c0, L.c0), base))); return C.n < o.minOverlap * nL ? 1 : -C.r; }, 9, [3, 3, 3, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04], o.evals);
-        evals += res.evals; if (-res.f > bestR + 1e-6) { best = compose(build(res.x, L.c0, L.c0), base); bestR = -res.f; } else break;
-      }
-    });
-    var end = corr(fine, invert(best));
-    if (!(end.r > start.r)) return Object.assign({}, reg, { image: { used: false, why: 'image-based registration did not improve on the streamline-based registration', r: start.r, evals: evals } });
-    var c0 = fine.c0, moved = 0, probe = [c0, [c0[0] + 40, c0[1], c0[2]], [c0[0] - 40, c0[1], c0[2]], [c0[0], c0[1] + 50, c0[2]], [c0[0], c0[1] - 50, c0[2]], [c0[0], c0[1], c0[2] + 40]], I0 = invert(M), I1 = invert(best);
-    probe.forEach(function (p) { var a = apply(I0, p, 1, [0, 0, 0]), b = apply(I1, p, 1, [0, 0, 0]); moved += Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / probe.length; });
-    return Object.assign({}, reg, { M: best, inverse: invert(best), streamlineM: M, image: { used: true, rBefore: start.r, r: end.r, voxels: n0, evals: evals, movedMm: moved, levels: levels.length } });
-  }
-
-  /* ---------- the bend after the straight-line alignment ----------
-     The scan's FA map is drawn on the atlas image's 2 mm grid with the straight-line alignment, then bent to fit the atlas image by TractSyN
-     (syn.js: DIPY's Symmetric Normalization with local cross-correlation, ported). The two displacement fields ride on the result's matrices
-     (see apply): reg.M then takes scan mm to atlas mm with the bend, reg.inverse the other way. reg.bend says what happened. A bend that
-     folds space (a Jacobian determinant of 0 or less) or does not raise the two images' correlation is thrown away.
-     options.static = { d, o, h, n } replaces the atlas image as the target (test_bend.js: a template of the same kind as the scan's FA map). */
-  var BEND_DEFAULTS = { levelIters: [10, 5] };   /* two levels: 4 mm then 2 mm. A third, coarser level (8 mm) made real scans worse (README) */
-  function synLib() { return typeof module === 'object' && module.exports ? require('./syn.js') : (typeof self !== 'undefined' ? self : globalThis).TractSyN; }
-  function faOnAtlasGrid(model, inverse, D) {             /* the scan's FA (0 outside the brain mask) at each voxel of the atlas image */
-    var A = model.affine, Ai = invert([A[0], A[1], A[2], A[3], A[4], A[5], A[6], A[7], A[8], A[9], A[10], A[11]]), T = compose(Ai, inverse), nx = model.dims[0], ny = model.dims[1], nz = model.dims[2], fa = model.fa, mask = model.mask, out = new Float32Array(D.d.length), v = 0, sy = nx, sz = nx * ny;
-    function at(b) { return mask && !mask[b] ? 0 : fa[b]; }
-    for (var z = 0; z < D.n[2]; z++) for (var y = 0; y < D.n[1]; y++) for (var x = 0; x < D.n[0]; x++, v++) {
-      var X = D.o[0] + x * D.h, Y = D.o[1] + y * D.h, Z = D.o[2] + z * D.h, i = T[0] * X + T[1] * Y + T[2] * Z + T[3], j = T[4] * X + T[5] * Y + T[6] * Z + T[7], k = T[8] * X + T[9] * Y + T[10] * Z + T[11];
-      var i0 = Math.floor(i), j0 = Math.floor(j), k0 = Math.floor(k); if (i0 < 0 || j0 < 0 || k0 < 0 || i0 >= nx - 1 || j0 >= ny - 1 || k0 >= nz - 1) continue;
-      var b = i0 + nx * (j0 + ny * k0), fi = i - i0, fj = j - j0, fk = k - k0;
-      out[v] = (1 - fk) * ((1 - fj) * ((1 - fi) * at(b) + fi * at(b + 1)) + fj * ((1 - fi) * at(b + sy) + fi * at(b + 1 + sy))) + fk * ((1 - fj) * ((1 - fi) * at(b + sz) + fi * at(b + 1 + sz)) + fj * ((1 - fi) * at(b + sy + sz) + fi * at(b + 1 + sy + sz)));
-    }
-    return out;
-  }
-  function pearson(a, b) { var n = 0, sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0; for (var i = 0; i < a.length; i++) { if (!(a[i] > 0 || b[i] > 0)) continue; n++; sa += a[i]; sb += b[i]; saa += a[i] * a[i]; sbb += b[i] * b[i]; sab += a[i] * b[i]; } var va = saa - sa * sa / n, vb = sbb - sb * sb / n; return va > 0 && vb > 0 ? (sab - sa * sb / n) / Math.sqrt(va * vb) : 0; }
-  function withBend(reg, toAtlas, toScan, D, info) {     /* a copy of reg whose matrices carry the two fields (toAtlas: added after M; toScan: added before the inverse) */
-    var M = Float64Array.from(reg.M), I = Float64Array.from(reg.inverse || invert(reg.M)), g = { o: D.o, h: D.h, n: D.n };
-    M.bend = Object.assign({ d: toAtlas, after: true }, g); I.bend = Object.assign({ d: toScan, after: false }, g); M.bend.other = I.bend; I.bend.other = M.bend;
-    return Object.assign({}, reg, { M: M, inverse: I, straightM: reg.M, bend: info });
-  }
-  /* job.step(ms) -> 0..1; job.result = reg with the bend (reg.bend.used) or reg as it was (reg.bend.used false, reg.bend.why) */
-  function bendJob(reg, model, atlas, options) {
-    if (!reg || !reg.ok || !model || !model.fa) return { result: reg, step: function () { return 1; } };
-    var S = synLib(), o = Object.assign({}, BEND_DEFAULTS, options || {}), D = o.static || atlasDensity(atlas, IMAGE_DEFAULTS.smooth), h = [D.h, D.h, D.h], moving = faOnAtlasGrid(model, reg.inverse, D), sj = S.synJob(D.d, moving, D.n, h, { levelIters: o.levelIters });
-    var job = { result: null, step: function (ms) {
-      var p = sj.step(ms); if (p < 1) return p;
-      var r = sj.result, jac = S.jacobian(r.backward, r.n, r.h), jf = S.jacobian(r.forward, r.n, r.h), rBefore = pearson(D.d, moving), rAfter = pearson(D.d, S.warp(moving, D.n, h, r.forward, D.n, h)), sum = 0, cnt = 0, worst = 0;
-      for (var v = 0; v < D.d.length; v++) if (moving[v] > 0) { var m = Math.hypot(r.forward[3 * v], r.forward[3 * v + 1], r.forward[3 * v + 2]); sum += m; cnt++; if (m > worst) worst = m; }
-      var info = { used: true, rBefore: rBefore, r: rAfter, meanMm: cnt ? sum / cnt : 0, maxMm: worst, smallest: Math.min(jac.min, jf.min), largest: Math.max(jac.max, jf.max), seconds: r.seconds, levelIters: o.levelIters, iterations: r.iterations, grid: D.h };
-      if (!(Math.min(jac.min, jf.min) > 0)) info = Object.assign(info, { used: false, why: 'the non-linear registration folded the deformation field (non-positive Jacobian)' });
-      else if (!(rAfter > rBefore)) info = Object.assign(info, { used: false, why: 'the non-linear registration did not improve image similarity' });
-      job.result = info.used ? withBend(reg, r.backward, r.forward, D, info) : Object.assign({}, reg, { bend: info });
-      return 1;
-    } };
-    return job;
-  }
-
-  /* image: off at first (15 Nov 2026). On a real 2-shell scan (15 directions per shell, field of view down to the medulla) it stretched the
-     atlas 14% top to bottom (vertical scale 1.12 -> 1.28 to 1.33, moved 3.3 to 3.8 mm), so the right cerebellar hemisphere and the vermis
-     fell off the white matter: CSD named tracts kept 22 lines in CB_R instead of 127, the vermis 37 instead of 91 with GQI. On MASiVar it
-     lost MCP in two of four scans (step 32). Its gain was shown on the made-up atlas scan, where the scan's FA and the atlas's line
-     density agree by construction; on real scans they are different kinds of image. With image: true it is used only if it changes the
-     stretch along no axis by more than IMAGE_DEFAULTS.maxStretch against the streamline answer. */
-  var ALIGN_DEFAULTS = { quick: 8000, seed: 1, image: false, bend: false };
+  var ALIGN_DEFAULTS = { quick: 8000, seed: 1 };
   function alignJob(engine, model, atlas, trackOptions, options) {
-    var o = Object.assign({}, ALIGN_DEFAULTS, options || {}), regJob = null, red = null, pr = 0, straight = null, bj = null;
+    var o = Object.assign({}, ALIGN_DEFAULTS, options || {}), regJob = null, red = null, pr = 0;
     var axesOf = {}; ['flip', 'axes'].forEach(function (k) { if (trackOptions && trackOptions[k] !== undefined) axesOf[k] = trackOptions[k]; });   /* only how the directions are read: the lining-up must not depend on the settings chosen for tracking, so the page and the command line place the atlas alike */
     var quickJob = engine.trackJob(model, Object.assign(axesOf, { follow: 'tensor', tracking: 'det', count: o.quick, maxSeeds: 20 * o.quick, seed: o.seed, minLength: 40, maxLength: 300, regions: null, seeds: null, seedMask: null, accept: null, act: null }));   /* a whole brain needs about 2 starting points per long streamline; a scan with few long ones gives up quickly */
     var job = { result: null, stage: 'Preliminary whole-brain tracking', quick: quickJob, step: function (ms) {
@@ -3292,18 +3098,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
         if (!regJob) { if (quickJob.step(Math.max(5, until - now())) < 1) break; red = reduce(quickJob.result, 40, 250);
           try { regJob = registerJob(red, atlas, o.registration); } catch (e) { job.result = { ok: false, why: e.message, error: e.message }; break; }
           job.stage = 'Registering the scan to the atlas'; }
-        else if (!straight) { if ((pr = regJob.step(Math.max(5, until - now()))) < 1) break; var pol = polish(regJob.result, red, atlas); straight = o.image ? imageAlign(pol, model, atlas, o.image === true ? null : o.image) : pol;
-          if (!o.bend || !straight.ok) job.result = straight; else { bj = bendJob(straight, model, atlas, o.bend === true ? null : o.bend); job.stage = 'Non-linear registration to the atlas'; } }
-        else { var pb = bj.step(Math.max(5, until - now())); if (pb < 1) { pr = 1 + pb; break; } job.result = bj.result; }
+        else { if ((pr = regJob.step(Math.max(5, until - now()))) < 1) break; job.result = polish(regJob.result, red, atlas); }
         if (now() > until) break;
       }
-      return job.result ? 1 : !regJob ? 0.4 * quickJob.kept / o.quick : o.bend ? 0.4 + 0.3 * pr : 0.4 + 0.59 * pr;
+      return job.result ? 1 : !regJob ? 0.4 * quickJob.kept / o.quick : 0.4 + 0.59 * pr;
     } };
     return job;
   }
 
   /* ---------- the whole job: line up, then track every tract asked for ---------- */
-  var JOB_DEFAULTS = { quick: 8000, tracts: null, count: 300, found: 20, bend: false, image: false, large: 5 };
+  var JOB_DEFAULTS = { quick: 8000, tracts: null, count: 300, found: 20, large: 5 };
   /* Tracts that fill a large part of the brain get more streamlines with probabilistic tracking (large times count): with as many as a small
      tract, most of the voxels they pass are never reached. The list is every tract (except the middle cerebellar peduncle, a small rise in one person) whose overlap with the TractoInferno reference rose on
      both sides, in each of the three tuning people who had a reference for it (one person only, for some), between 1,000 and 5,000 streamlines (docs/validation/level.md). */
@@ -3316,7 +3120,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
      put together again (joinNamed): the result is the same as one job's, in the same order, however many there are. */
   function nameJob(engine, model, atlas, trackOptions, options) {
     var o = Object.assign({}, JOB_DEFAULTS, options || {}), t0 = now(), base = Object.assign({}, trackOptions || {});
-    var aj = o.reg ? null : alignJob(engine, model, atlas, base, { quick: o.quick, registration: o.registration, bend: o.bend, image: o.image }), local = null, list = null, at = 0, cur = null, tracts = [], missing = [], reg = null;
+    var aj = o.reg ? null : alignJob(engine, model, atlas, base, { quick: o.quick, registration: o.registration }), local = null, list = null, at = 0, cur = null, tracts = [], missing = [], reg = null;
     var job = { result: null, stage: aj ? aj.stage : 'Tracking named tracts', detail: '', step: function (ms) {
       var until = now() + (ms || 1e12);
       while (!job.result) {
@@ -3420,22 +3224,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
   }
 
   /* A methods paragraph for a finished nameJob. */
-  function imageText(reg) {                            /* the image step, in the methods text */
-    var im = reg && reg.image; if (!im) return '';
-    return im.used ? ' The alignment was then refined with images: the fractional anisotropy map was matched to a white-matter density image made from the atlas streamlines (2 mm grid, square root), by maximising their Pearson correlation over the same nine parameters (Nelder-Mead), coarse to fine (Gaussian smoothing of 12, 8 and 4 mm). ' + (im.start === 'moments' ? 'It was initialised from the intensity-weighted centroids and spreads of the two images rather than from the streamline alignment, so the result does not depend on the sampled streamlines' + (im.rOther != null ? ' (starting from the streamline alignment gave r = ' + im.rOther.toFixed(3) + ')' : '') : 'It was initialised from the streamline alignment, which gave a clearly better fit than initialisation from the image centroids and spreads' + (im.rOther != null ? ' (r = ' + im.rOther.toFixed(3) + ')' : '')) + '; final r = ' + im.r.toFixed(3) + ' at 4 mm smoothing.'
-      : ' An image-based refinement of the alignment was attempted and rejected (' + im.why + ').';
-  }
-  function bendText(reg) {                             /* the bend after the straight-line alignment, in the methods text: which alignment was used */
-    var b = reg && reg.bend;
-    if (!b) return ' No non-linear registration was performed: the alignment to the atlas is linear (the nine parameters above), so atlas tracts and regions may be displaced by a few millimetres where this brain differs in shape.';
-    if (!b.used) return ' A non-linear registration was attempted and rejected (' + b.why + '): the alignment is linear only.';
-    return ' The scan was then registered non-linearly to the atlas (diffeomorphic; experimental): its fractional anisotropy map, resampled to the atlas image\'s ' + b.grid + ' mm grid with the linear alignment, was registered to that image by Symmetric Normalization (SyN; Avants et al., 2008) with local cross-correlation (radius 4 voxels), ported from DIPY, over ' + b.levelIters.length + ' levels (' + b.levelIters.join(' and ') + ' iterations, coarse to fine). Displacement was ' + b.meanMm.toFixed(1) + ' mm on average (at most ' + b.maxMm.toFixed(1) + ' mm), the images\' correlation rose from ' + b.rBefore.toFixed(3) + ' to ' + b.r.toFixed(3) + ', and the local volume change stayed between ' + b.smallest.toFixed(2) + ' and ' + b.largest.toFixed(2) + ' times (no folding). Tract names, the connection table and named regions used the non-linear alignment. The target image is an atlas streamline density map, not an FA template, and on the open test scans the non-linear step did not bring the atlas measurably closer to an alignment derived from the individual T1-weighted image; it should therefore be regarded as experimental.';
-  }
+  var LINEAR_TEXT = ' No non-linear registration was performed: the alignment to the atlas is linear (the nine parameters above), so atlas tracts and regions may be displaced by a few millimetres where this brain differs in shape.';
   function methodsText(engine, model, named) {
     var first = named.tracts[0], s = first ? first.result.settings : null, st = named.settings, n = named.tracts.reduce(function (a, t) { return a + t.result.count; }, 0);
     if (!s) return '';
     return engine.modelText(model, s.follow) + ' ' + engine.trackingText(Object.assign({}, s, { seedRegion: 'atlas' })).replace('a seed region', 'voxels within 3 mm of the atlas tract') +
-      ' Named tracts were reconstructed with atlas guidance. A preliminary whole-brain set of ' + st.quick + ' streamlines, tracked along the main diffusion tensor direction, was aligned to the ' + st.atlas.replace(/,? CC BY-SA 4\.0/, '') + ' by a nine-parameter streamline-based registration (translation, rotation and scaling per axis; streamlines resampled to 12 points and compared by minimum average direct-flip distance), then refined so that streamlines lay close to the atlas tract they resembled.' + imageText(named.reg) + bendText(named.reg) + ' ' +
+      ' Named tracts were reconstructed with atlas guidance. A preliminary whole-brain set of ' + st.quick + ' streamlines, tracked along the main diffusion tensor direction, was aligned to the ' + st.atlas.replace(/,? CC BY-SA 4\.0/, '') + ' by a nine-parameter streamline-based registration (translation, rotation and scaling per axis; streamlines resampled to 12 points and compared by minimum average direct-flip distance), then refined so that streamlines lay close to the atlas tract they resembled.' + LINEAR_TEXT + ' ' +
       'Each atlas tract was trimmed to the part inside the brain mask and tracked from seeds placed along it. A streamline was kept if its distance to that tract was under ' + st.distance + ' mm, ' + (st.margin ? 'no other atlas tract was more than ' + st.margin + ' mm closer' : 'that tract was the nearest atlas tract to it (no other was closer)') + ', and it was at least ' + Math.round(st.complete * 100) + '% as long as the tract. ' + engine.pruneText(s).replace('every other streamline', 'every other streamline of the same tract') +
       (s.core ? 'Within each tract, streamlines were then grouped by QuickBundles (' + s.core.group + ' mm) and a group was removed if its centroid was more than ' + s.core.core + ' mm from every streamline of the atlas tract (the pruning step of RecoBundles, Garyfallidis et al., 2018, as in DIPY). ' : '') +
       named.tracts.length + ' tracts were traced (' + n + ' streamlines; up to ' + st.count + ' per tract' + (st.countLarge > st.count ? ', and up to ' + st.countLarge + ' for the largest: corpus callosum, corticospinal, corticopontine, inferior fronto-occipital and frontal aslant tracts' : '') + ')' + (named.missing.length ? '; ' + named.missing.length + ' were not traced: the method could not reconstruct them with these settings, which does not imply that they are absent' : '') + '. Tract names are the best match to the atlas, not an anatomical confirmation. ' + engine.closingText(s, model);
@@ -3456,7 +3250,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
   }
   var AT = [0, 0, 0];
   function regionAt(regions, M, p, o, search) {          /* p[o..o+2]: a point in scan mm -> region number (0: none) */
-    AT[0] = p[o]; AT[1] = p[o + 1]; AT[2] = p[o + 2]; if (M.bend) apply(M, AT, 1, AT); else { AT[0] = M[0] * p[o] + M[1] * p[o + 1] + M[2] * p[o + 2] + M[3]; AT[1] = M[4] * p[o] + M[5] * p[o + 1] + M[6] * p[o + 2] + M[7]; AT[2] = M[8] * p[o] + M[9] * p[o + 1] + M[10] * p[o + 2] + M[11]; }
+    AT[0] = M[0] * p[o] + M[1] * p[o + 1] + M[2] * p[o + 2] + M[3]; AT[1] = M[4] * p[o] + M[5] * p[o + 1] + M[6] * p[o + 2] + M[7]; AT[2] = M[8] * p[o] + M[9] * p[o + 1] + M[10] * p[o + 2] + M[11];
     var x = AT[0], y = AT[1], z = AT[2], I = regions.inv, d = regions.dims;
     var u = I[0] * x + I[1] * y + I[2] * z + I[3], v = I[4] * x + I[5] * y + I[6] * z + I[7], w = I[8] * x + I[9] * y + I[10] * z + I[11];
     var i = Math.floor(u + 0.5), j = Math.floor(v + 0.5), k = Math.floor(w + 0.5), at = function (a, b, c) { return a < 0 || b < 0 || c < 0 || a >= d[0] || b >= d[1] || c >= d[2] ? 0 : regions.labels[a + d[0] * (b + d[1] * c)]; };
@@ -3817,7 +3611,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
     var own = conn.regions && conn.regions.own ? conn.regions : null, atScan = own && own.space !== 'mni';
     var t = 'Each streamline end was assigned to a ' + (own ? 'region of an atlas supplied by the user (' + own.source + ', ' + own.names.length + ' regions), ' + (atScan ? 'read in the space of the scan by the positions in its header, without registration' : 'taken to be in MNI152 space and carried into the scan by the registration to the tract atlas') : 'grey-matter region (Schaefer et al., 2018, 100 parcels, 7 networks; Tian et al., 2020, scale I; Diedrichsen et al., 2009; Iglesias et al., 2015; MNI152 2009c, 2 mm), carried into the scan by the same alignment') + ': the region of the voxel the end fell in (nearest voxel centre, as DIPY\'s connectivity_matrix), or, for an end in no region, that of the nearest labelled voxel within ' + (conn.search || 0) + ' mm (the idea of the radial search of MRtrix3\'s tck2connectome). ' +
       conn.none + ' of ' + conn.ends + ' streamline ends (' + (100 * conn.none / Math.max(1, conn.ends)).toFixed(1) + '%) fell in no region and are not in the tables.' +
-      (conn.M && !atScan ? (conn.M.bend ? ' The registration included the non-linear (SyN) step (experimental).' : ' The registration was linear only (nine parameters), without a non-linear step.') : '') +
+      (conn.M && !atScan ? ' The registration was linear only (nine parameters), without a non-linear step.' : '') +
       (conn.joined != null ? ' ' + conn.joined + ' of ' + lines + ' streamlines (' + (100 * conn.joined / Math.max(1, lines)).toFixed(1) + '%) joined two different regions; ' + conn.same + ' had both ends in one region and the rest at least one end in none.' : '');
     if (conn.named) return t + ' Named tracts are capped at a set number of streamlines each, so no region-by-region matrix was made: the pairs file lists the regions where each tract\'s streamlines end.';
     t += ' The matrices hold the ' + (conn.R - 1) + ' regions under their atlas labels, with self-connections set to zero; the regions file gives each label\'s name, network, centre and volume (mm3, its atlas voxels carried onto the scan grid by the alignment). In the mean-lengths grid a pair joined by no streamline is an empty cell, not 0.';
@@ -3944,7 +3738,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
     return { tracts: lists.map(function (l, b) { return l.length ? { id: atlas.bundles[b].id, result: engine.subset(result, l) } : null; }).filter(Boolean), unsorted: engine.subset(result, rest) };
   }
 
-  return { K: K, linesFor: linesFor, linesIn: linesIn, stretchChange: stretchChange, ALIGN_DEFAULTS: ALIGN_DEFAULTS, reduce: reduce, cluster: cluster, pruneJob: pruneJob, PRUNE_DEFAULTS: PRUNE_DEFAULTS, loadAtlas: loadAtlas, unpackLines: unpackLines, unpackFaces: unpackFaces, registerJob: registerJob, register: register, polish: polish, imageRefine: imageRefine, imageAlign: imageAlign, bendJob: bendJob, bendText: bendText, withBend: withBend, BEND_DEFAULTS: BEND_DEFAULTS, faOnAtlasGrid: faOnAtlasGrid, momentsStart: momentsStart, atlasDensity: atlasDensity, toTract: toTract, resampleInto: resampleInto, name: name, nearest: nearest, belongs: belongs, localAtlas: localAtlas, seedMask: seedMask, guideJob: guideJob, alignJob: alignJob, nameJob: nameJob, nameParts: nameParts, joinNamed: joinNamed, methodsText: methodsText, split: split, loadRegions: loadRegions, regionAt: regionAt, connections: connections, connectionsCsvs: connectionsCsvs, connectionsFiles: connectionsFiles, connectionsText: connectionsText, weakBelow: weakBelow, weakOf: weakOf, WEAK: WEAK, stability: stability, STABLE: STABLE, bandName: bandName, lengthSlope: lengthSlope, REGION_WORDS: REGION_WORDS, regionNameOf: regionNameOf, atlasLabel: atlasLabel, regionPlace: regionPlace, cortexPlace: cortexPlace, centreLobe: centreLobe, regionLobe: regionLobe, endPlace: endPlace, regionDisplay: regionDisplay, regionShort: regionShort, NAME_WORDS: NAME_WORDS, tractEnds: tractEnds,
+  return { K: K, linesFor: linesFor, linesIn: linesIn, ALIGN_DEFAULTS: ALIGN_DEFAULTS, reduce: reduce, cluster: cluster, pruneJob: pruneJob, PRUNE_DEFAULTS: PRUNE_DEFAULTS, loadAtlas: loadAtlas, unpackLines: unpackLines, unpackFaces: unpackFaces, registerJob: registerJob, register: register, polish: polish, toTract: toTract, resampleInto: resampleInto, name: name, nearest: nearest, belongs: belongs, localAtlas: localAtlas, seedMask: seedMask, guideJob: guideJob, alignJob: alignJob, nameJob: nameJob, nameParts: nameParts, joinNamed: joinNamed, methodsText: methodsText, split: split, loadRegions: loadRegions, regionAt: regionAt, connections: connections, connectionsCsvs: connectionsCsvs, connectionsFiles: connectionsFiles, connectionsText: connectionsText, weakBelow: weakBelow, weakOf: weakOf, WEAK: WEAK, stability: stability, STABLE: STABLE, bandName: bandName, lengthSlope: lengthSlope, REGION_WORDS: REGION_WORDS, regionNameOf: regionNameOf, atlasLabel: atlasLabel, regionPlace: regionPlace, cortexPlace: cortexPlace, centreLobe: centreLobe, regionLobe: regionLobe, endPlace: endPlace, regionDisplay: regionDisplay, regionShort: regionShort, NAME_WORDS: NAME_WORDS, tractEnds: tractEnds,
     lineFlags: lineFlags, sphereTest: sphereTest, regionTest: regionTest, keepByRegions: keepByRegions, regionMask: regionMask, regionPoints: regionPoints, regionsText: regionsText,
     apply: apply, invert: invert, build: build, mdf: mdf, REG_DEFAULTS: REG_DEFAULTS, NAME_DEFAULTS: NAME_DEFAULTS, GUIDE_DEFAULTS: GUIDE_DEFAULTS, JOB_DEFAULTS: JOB_DEFAULTS,
     coreKeep: coreKeep, trimToCore: trimToCore, filterJob: filterJob, filterText: filterText, CORE_DEFAULTS: CORE_DEFAULTS, FILTER_DEFAULTS: FILTER_DEFAULTS };
@@ -5393,25 +5187,19 @@ var WHAT_WORDS = {
   madeFrom: function (src) { return 'Reconstructed here from ' + src + '.'; }
 };
 /* The lines on a tract's card that say what its numbers are (checked by test_content.js). */
-/* Which alignment with the atlas the shown tracts used, for the line under the 3D view (nothing when the scan was not lined up) */
-var BEND_WORDS = {
-  label: 'Non-linear registration to atlas',
-  help: 'The scan is always registered to the atlas with an affine transform. With this option, a non-linear registration follows, so atlas tracts and regions can adapt to a differently shaped brain. It registers the scan\'s FA map to an image derived from the atlas streamlines (symmetric normalization, SyN, as implemented in DIPY; Avants et al., 2008). It adds about 15 seconds. Experimental; off by default. On the test scans it did not measurably improve atlas placement over affine registration alone. Where the two images differ, it can introduce misregistration.',
-  straight: 'Registered to the atlas by affine transform only (no non-linear registration).',
-  bent: 'Registered to the atlas by affine, then non-linear registration (experimental).',
-  notUsed: 'Registered to the atlas by affine transform only: non-linear registration was tried and not used.'
-};
+/* How the shown tracts were aligned with the atlas, for the line under the 3D view (nothing when the scan was not lined up) */
+var ALIGN_WORDS = 'Registered to the atlas by affine transform only (no non-linear registration).';
 function atlasMatchNote() {
-  var reg = SCAN && (SCAN.shown === 'named' ? SCAN.named && SCAN.named.reg : SCAN.base && SCAN.base.reg); if (!reg || !reg.M) return '';
-  return ' ' + (reg.bend ? (reg.bend.used ? BEND_WORDS.bent : BEND_WORDS.notUsed) : BEND_WORDS.straight);
+  var reg = SCAN && (SCAN.shown === 'named' ? SCAN.named && SCAN.named.reg : SCAN.base && SCAN.base.reg);
+  return reg && reg.M ? ' ' + ALIGN_WORDS : '';
 }
 var CARD_WORDS = {
   atlas: 'In this atlas: one tract reconstructed on a template averaged from 1,065 young adults (Yeh, 2022). It does not represent individual variation and is not a normative range. Compare tracts with each other.',
   within: 'Compare only within this scan. Sizes depend on the settings and the method, not only on the brain.',
   shaped: 'Atlas-constrained: the tract was identified by matching to the atlas, so its shape follows the atlas by construction.',
-  rule: function (id, st, reg) {                         /* a named tract's own rule, read-only: which atlas tract, how close, how the scan was lined up */
+  rule: function (id, st) {                         /* a named tract's own rule, read-only: which atlas tract, how close, how the scan was lined up */
     return 'How it was named: it matches the atlas tract labelled ' + id + '. Streamlines were retained if, on average, they lay within ' + st.distance + ' mm of that tract' + (st.margin ? ', with no other atlas tract more than ' + st.margin + ' mm closer' : ', and no other atlas tract was closer') + '. Each retained streamline is at least ' + Math.round(100 * st.complete) + '% as long as that tract. ' +
-      'The scan was registered to the atlas by an affine transform fitted to the atlas streamlines.' + (reg && reg.image && reg.image.used ? ' It was then refined by registering its FA map to the atlas.' : '') + (reg && reg.bend && reg.bend.used ? ' Finally, non-linear registration to the atlas was applied (experimental).' : ' No non-linear registration was applied; the alignment is affine only.') + ' Atlas: HCP-1065 tract atlas (Yeh, 2022), CC BY-SA 4.0.';
+      'The scan was registered to the atlas by an affine transform fitted to the atlas streamlines. No non-linear registration was applied; the alignment is affine only. Atlas: HCP-1065 tract atlas (Yeh, 2022), CC BY-SA 4.0.';
   },
   file: 'Compare only within this file. Sizes depend on the settings and the method, not only on the brain.',
   connects: 'Connects:', debated: 'Debated', schematic: 'Schematic', sources: 'Sources'
@@ -8344,7 +8132,7 @@ async function openScan(files) {
     S.qc = scanChecks(S.raw.vol, grad, model);
     SCAN = Object.assign(S, { name: f.name, files: gfiles, model: model, check: check, t1: t1, t1Plain: t1, rev: rev, flip: check.use.slice(), axes: check.useAxes.slice(), base: null, result: null, named: null, shown: '', correction: null, madeModel: null, info: { dims: vol.dims.slice(), voxel: vol.voxel.slice(), nB0: grad.nB0, shells: grad.shells, n: grad.n, unique: model.fit.uniqueDirections } });
     /* several directions per voxel only pays off with enough diffusion directions; below about 30 start with one */
-    MK.o = Object.assign({}, TractEngine.TRACK_DEFAULTS, { maxAngle: 60, probAngle: 45, stepSize: +(0.5 * Math.min(vol.voxel[0], vol.voxel[1], vol.voxel[2])).toFixed(2), count: 50000, per: 1000, prune: false, filter: false, commit: false, bend: false, act: true, actNamed: false, msmt: false, boot: false, dki: microSupport(grad).dki.ok, fw: false, seedGmwmi: false, pft: false }, startModel(model.fit.uniqueDirections, grad.nB0, gqiOk(model)));
+    MK.o = Object.assign({}, TractEngine.TRACK_DEFAULTS, { maxAngle: 60, probAngle: 45, stepSize: +(0.5 * Math.min(vol.voxel[0], vol.voxel[1], vol.voxel[2])).toFixed(2), count: 50000, per: 1000, prune: false, filter: false, act: true, actNamed: false, msmt: false, boot: false, dki: microSupport(grad).dki.ok, fw: false, seedGmwmi: false, pft: false }, startModel(model.fit.uniqueDirections, grad.nB0, gqiOk(model)));
     MK.o0 = Object.assign({}, MK.o); MK.pe0 = MK.c.pe; MK.sdc = pairOk();   /* with an image recorded the opposite way, the stretching near the sinuses is corrected at first */     /* the starting values, so the fold can say how many settings were changed */
     MK.what = 'whole'; MK.chosen = ''; MK.kept = false; MK.last = false; if (check.none) MK.more = true;    /* nothing to start from: show the threshold setting straight away */
     var from = sceneSet || (again ? prev : visit);
@@ -8480,21 +8268,18 @@ function maker(stay) {
   if (SCAN.t1 && SCAN.t1.result) h += '<div data-k="act" class="mk-opt"><label id="mk-act-l">Anatomical constraints (ACT)</label>' + segButtons('mk-act', 'mk-act-l', actOn(), true) +
     '<small>' + esc(ACT_WORDS.what) + ' ' + esc(actOn() ? (probOn() ? ACT_WORDS.prob : ACT_WORDS.det) : ACT_WORDS.off) + ' ' + esc(ACT_WORDS.defaults) + '</small></div>';
   if (actOn() && probOn()) h += '<div data-k="pft" class="mk-f"><label for="mk-pft">On invalid termination</label><select id="mk-pft">' + [['back', 'Backtracking'], ['pft', 'Particle filtering (PFT)']].map(function (p) { return '<option value="' + p[0] + '"' + ((o.pft ? 'pft' : 'back') === p[0] ? ' selected' : '') + '>' + p[1] + '</option>'; }).join('') + '</select><small>' + esc(ACT_WORDS.pft) + '</small></div>';
-  if (at) h += '<div data-k="bend" class="mk-opt"><label id="mk-bend-l">' + BEND_WORDS.label + '</label>' + segButtons('mk-bend', 'mk-bend-l', !!o.bend, true) + '<small>' + esc(BEND_WORDS.help) + '</small></div>';
   h += '</section>' + foldGroup('Clean-up', 'Filtering applied after tracking.');
   h += '<div data-k="prune" class="mk-opt"><label id="mk-prune-l">Remove outliers (CCI)</label>' + segButtons('mk-prune', 'mk-prune-l', o.prune && !probOn() && !bigOn(), !probOn() && !bigOn()) +
     '<small>Removes streamlines with few close neighbours (low cluster confidence index; Jordan et al., 2018), the typical form of tracking errors. Systematic false pathways shared by many streamlines are not removed. Off by default, because on real scans it also thins valid pathways represented by few streamlines.' + (bigOn() ? ' ' + BIG_WORDS.off : probOn() ? ' Not applied to probabilistic tracking: its streamlines are dispersed, so most lack close neighbours and would be removed.' : '') + '</small></div>';
   if (at && MK.what === 'whole') h += '<div data-k="filter" class="mk-opt"><label id="mk-filter-l">Keep atlas tracts only</label>' + segButtons('mk-filter', 'mk-filter-l', o.filter && !bigOn(), !bigOn()) +
     '<small>' + (bigOn() ? BIG_WORDS.off + ' ' : '') + 'Registers this scan to the atlas of ' + at.bundles.length + ' tracts and retains only streamlines matching one of its tracts (bundle recognition, as in RecoBundles; Garyfallidis et al., 2018). Bundles connecting regions that no atlas tract connects are removed, as are true connections absent from the atlas and prematurely terminated streamlines. ' + FILTER_WORDS + '</small></div>';
-  if (MK.what === 'whole') h += '<div data-k="commit" class="mk-opt"><label id="mk-commit-l">Signal-based filtering (COMMIT2)</label>' + segButtons('mk-commit', 'mk-commit-l', o.commit && !bigOn(), !bigOn()) +
-    '<small>' + (bigOn() ? BIG_WORDS.off + ' ' : '') + esc(COMMIT_WORDS.what) + ' ' + esc(COMMIT_WORDS.result) + ' ' + esc(COMMIT_WORDS.time(Math.min(o.count, 100000))) + '</small></div>';
   if (!threePanel()) h += '</section>' + foldGroup('Research tools', CONN_WORDS.group) + '<div class="mk-opt"><label id="mk-research-l">Research tools</label>' + segButtons('mk-research', 'mk-research-l', RESEARCH.on, true) + '<small>' + esc(CONN_WORDS.research) + '</small></div>';   /* phone only: a computer has the header switch; no data-k, so presets and the fold's count leave it alone */
   h += '</section></div></details>';
   h += '<p class="hint">The scan stays on this device. ' + (SCAN.model.correction ? (SCAN.model.unwarp ? 'Head motion has been corrected, and ' + sinusDone(SCAN.model).replace(/ corrected/, ' has been corrected') : 'Head motion has been corrected. ' + sinusNote()) : canCorrect() ? (SCAN.correction && SCAN.correction.auto === 'skipped' ? 'Head motion was below the correction threshold. ' : MK.c.auto === 'check' ? 'Head motion is estimated at tractography and corrected if needed. ' : 'Head motion correction is available under More settings. ') + sinusNote() : 'This tool does not correct head motion or geometric distortion.') + ' ' + esc(DISCLAIMER) + '</p>';
   h += footHtml(MK.what === 'named' ? 'Make named tracts' : 'Make tracts', 'mk-go');
   el.innerHTML = h; el.hidden = false; MK.view = 'scan'; MK.stop = false; showMaker();
   el.querySelector('.close').onclick = $('mk-cancel').onclick = function () { if (MK.running) MK.stop = true; else el.hidden = true; };
-  [['mk-what', function (v) { MK.what = v; }], ['mk-follow', chooseModel], ['mk-tracking', function (v) { o.tracking = v; }], ['mk-prune', function (v) { o.prune = v === 'on'; }], ['mk-filter', function (v) { o.filter = v === 'on'; }], ['mk-bend', function (v) { o.bend = v === 'on'; }], ['mk-commit', function (v) { o.commit = v === 'on'; }], ['mk-act', function (v) { o[MK.what === 'named' ? 'actNamed' : 'act'] = v === 'on'; }], ['mk-msmt', function (v) { o.msmt = v === 'on'; }], ['mk-boot', function (v) { o.boot = v === 'on'; }], ['mk-dki', function (v) { o.dki = v === 'on'; }], ['mk-fw', function (v) { o.fw = v === 'on'; }], ['mk-research', function (v) { setResearch(v === 'on'); }]].forEach(function (pair) {
+  [['mk-what', function (v) { MK.what = v; }], ['mk-follow', chooseModel], ['mk-tracking', function (v) { o.tracking = v; }], ['mk-prune', function (v) { o.prune = v === 'on'; }], ['mk-filter', function (v) { o.filter = v === 'on'; }], ['mk-act', function (v) { o[MK.what === 'named' ? 'actNamed' : 'act'] = v === 'on'; }], ['mk-msmt', function (v) { o.msmt = v === 'on'; }], ['mk-boot', function (v) { o.boot = v === 'on'; }], ['mk-dki', function (v) { o.dki = v === 'on'; }], ['mk-fw', function (v) { o.fw = v === 'on'; }], ['mk-research', function (v) { setResearch(v === 'on'); }]].forEach(function (pair) {
     if ($(pair[0])) Array.prototype.forEach.call($(pair[0]).children, function (b) { b.onclick = function () { if (MK.running || b.disabled) return; pair[1](b.getAttribute('data-v')); maker('#' + pair[0] + ' [data-v="' + b.getAttribute('data-v') + '"]'); }; });
   });
   MK_F.forEach(function (F) {
@@ -8555,8 +8340,7 @@ var CHANGED = {
   pft: function () { return !!MK.o.pft && actOn() && probOn(); },
   act: function () { return actOn() !== !!(MK.what === 'named' ? MK.o0.actNamed : MK.o0.act); },
   prune: function () { return !!MK.o.prune && !probOn() && !bigOn(); },
-  filter: function () { return !!MK.o.filter && !bigOn(); },
-  commit: function () { return !!MK.o.commit && !bigOn(); }
+  filter: function () { return !!MK.o.filter && !bigOn(); }
 };
 function changed(k) { if (CHANGED[k]) return CHANGED[k](); var a = MK.o[k], b = MK.o0[k]; return typeof a === 'number' ? Math.abs(a - b) > 1e-9 : a !== b; }
 /* The fold's label: how many settings it holds (each counted once) and which were changed from where they started */
@@ -8653,7 +8437,7 @@ function lastVisit(kind) {                               /* what was used last, 
 function cleanSettings(s, kind) {                        /* settings kept on this browser or read from a scene file, if the scan is the same kind: only plain values of the right type, inside the sliders' limits */
   try {
     if (!s || !s.o || typeof s.o !== 'object' || !s.info || !sameKind(s.info, kind)) return null;
-    var o = {}, ref = Object.assign({}, TractEngine.TRACK_DEFAULTS, { probAngle: 45, per: 1000, prune: false, filter: false, commit: false, bend: false, act: true, actNamed: false, msmt: false, boot: false, dki: false, fw: false, seedGmwmi: false, pft: false });
+    var o = {}, ref = Object.assign({}, TractEngine.TRACK_DEFAULTS, { probAngle: 45, per: 1000, prune: false, filter: false, act: true, actNamed: false, msmt: false, boot: false, dki: false, fw: false, seedGmwmi: false, pft: false });
     Object.keys(ref).forEach(function (k) {
       var v = s.o[k], t = typeof ref[k]; if (typeof v !== t || (t === 'number' && !isFinite(v)) || (t !== 'number' && t !== 'string' && t !== 'boolean')) return;
       MK_F.forEach(function (F) { if (F.k === k && F.min !== undefined) v = Math.min(F.cap && threePanel() ? F.cap : F.max, Math.max(F.min, v)); });
@@ -8691,7 +8475,7 @@ var RUNS = [], RUNS_MAX = 10;
 function settingValue(k) {                               /* a changed setting's value in words, for the log */
   var o = MK.o, F = MK_F.filter(function (f) { return f.k === k; })[0], on = function (b) { return b ? 'on' : 'off'; };
   if (F) return F.opts ? (F.opts.filter(function (p) { return p[0] === o[k]; })[0] || ['', ''])[1] : fieldText(F, o[k]);
-  return ({ follow: { tensor: 'One', gqi: 'Multi-fibre (GQI)', csd: 'Multi-fibre (CSD)' }[o.follow], tracking: probOn() ? 'Probabilistic' : 'Deterministic', msmt: on(msmtOn()), denoise: on(noiseUsed(SCAN)), degibbs: on(ringUsed(SCAN)), prune: on(o.prune && !probOn() && !bigOn()), filter: on(!!o.filter && !bigOn()), commit: on(!!o.commit && !bigOn()), bend: on(!!o.bend), act: on(actOn()), mask: SCAN.mask ? SCAN.mask.name + (SCAN.mask.grow ? ', ' + growText(SCAN.mask.grow) : '') : '', corr: on(!!SCAN.model.correction), sdc: on(MK.sdc) })[k] || '';
+  return ({ follow: { tensor: 'One', gqi: 'Multi-fibre (GQI)', csd: 'Multi-fibre (CSD)' }[o.follow], tracking: probOn() ? 'Probabilistic' : 'Deterministic', msmt: on(msmtOn()), denoise: on(noiseUsed(SCAN)), degibbs: on(ringUsed(SCAN)), prune: on(o.prune && !probOn() && !bigOn()), filter: on(!!o.filter && !bigOn()), act: on(actOn()), mask: SCAN.mask ? SCAN.mask.name + (SCAN.mask.grow ? ', ' + growText(SCAN.mask.grow) : '') : '', corr: on(!!SCAN.model.correction), sdc: on(MK.sdc) })[k] || '';
 }
 function logRun(kind, r) {
   var c = changedRows(), named = kind === 'named', total = named ? r.tracts.length + r.missing.length : 0;
@@ -8807,13 +8591,6 @@ function ringSeconds() { var d = SCAN.info.dims, pl = ringPlan(SCAN), sz = pl.si
 var SCORE_WORDS = 'On a phantom with known ground truth, the Standard preset scored 50.5 of 100 on the raw scan with 50,000 streamlines. At equal input and 100,000 streamlines, its tracking method, probabilistic CSD, scored 55.7. MRtrix3 scored 55.6 and DIPY 53.2 under the same conditions. Its stop levels were chosen on this phantom, which favours it. On four people that no setting was chosen on, its named tracts overlapped expert-checked references with a mean Dice of 0.50. TractSeg scored 0.51 and MRtrix3 with RecoBundles 0.45. Correction with an added reverse phase-encoded image improved the scores of every package. The Standard preset also produces more invalid bundles than earlier versions did.';
 var NAMED_PROB_S = 150;   /* probabilistic CSD at 1,000 lines a tract (5,000 for the largest), on several workers. 23 Dec 2026, 4 cores, whole runs: 4.0, 5.2 and 8.8 min on three real scans, where the page says 5, 7 and 10 */
 var FALSE_BUNDLE_WORDS = 'Whole-brain tractography also produces invalid bundles: streamlines connecting regions that are not anatomically connected. On the ISMRM 2015 challenge data, most submitted methods produced more invalid than valid bundles (Maier-Hein et al., 2017), as did the Standard preset (96 invalid, 23 valid).';
-var COMMIT_WORDS = {                                   /* "Keep lines the scan supports" (COMMIT2, commit.js); numbers from docs/accuracy.md, "Removing false lines" */
-  what: 'Evaluates streamlines against the diffusion signal: each bundle connecting the same pair of regions is retained only if it is required to explain the measured signal (COMMIT2; Schiavi et al., 2020).',
-  result: 'Off by default. On the ISMRM 2015 challenge data it raised valid streamlines from 53% to 59% and reduced invalid bundles from 79 to 43, but overlap with the true tracts fell from 43% to 24%. On the Fiber Cup phantom, valid streamlines rose only from 24% to 29%. It is less effective than "Keep atlas tracts only", but requires no atlas.',
-  time: function (n) { var m = Math.max(1, Math.round(n / 4000)); return 'It takes about ' + m + (m === 1 ? ' minute for ' : ' minutes for ') + n.toLocaleString() + ' lines.'; },
-  none: 'No streamline was supported by the diffusion signal. Turn off "Signal-based filtering (COMMIT2)" and try again.',
-  said: function (c) { return c.kept.toLocaleString() + ' of ' + c.streamlines.toLocaleString() + ' streamlines were kept, in ' + c.bundlesKept.toLocaleString() + ' of ' + c.bundles.toLocaleString() + ' bundles connecting the same region pairs, as required by the signal (COMMIT2, in ' + Math.round(c.seconds) + ' s).'; }
-};
 var FILTER_WORDS = 'Off by default. On a phantom with known ground truth it raised valid streamlines from 60% to 72% and removed over a third of invalid bundles, but overlap with the true tracts fell from 34% to 30%, and one cerebellar tract was lost.';
 var ACT_WORDS = {
   what: 'Uses the grey matter, white matter and CSF segmented from the T1-weighted image. A streamline may terminate only in grey matter or where it exits the brain inferiorly towards the spinal cord; streamlines terminating in white matter or entering CSF are rejected. This is anatomically constrained tractography (ACT; Smith et al., 2012), as implemented in MRtrix3.',
@@ -9273,7 +9050,7 @@ async function runMaker() {
     if (!go) { /* stopped: nothing is tracked */ }
     else if (named) {
       await regionsReady();
-      res = await nameMany(SCAN.model, atlas(), trackOptions(), { count: o.per, bend: !!o.bend }, function (share, stage, id, done, all) { $('mk-prog').style.width = Math.round(100 * share) + '%'; $('mk-stage').textContent = stage + (id ? ': ' + tractName(id) + ' (' + done + ' of ' + all + ' done)' : ''); });
+      res = await nameMany(SCAN.model, atlas(), trackOptions(), { count: o.per }, function (share, stage, id, done, all) { $('mk-prog').style.width = Math.round(100 * share) + '%'; $('mk-stage').textContent = stage + (id ? ': ' + tractName(id) + ' (' + done + ' of ' + all + ' done)' : ''); });
       if (MK.stop) res = null; if (res) { if (res.error) err = res.error; else if (!res.tracts.length) err = 'No atlas tract could be traced in this scan with these settings.'; }
     } else {
       if (big) res = await trackMany(SCAN.model, trackOptions(), function (k, t) { $('mk-prog').style.width = Math.round(100 * k / o.count) + '%'; $('mk-stage').textContent = 'Tracking: ' + k.toLocaleString() + ' of ' + o.count.toLocaleString() + ' streamlines, from ' + t.toLocaleString() + ' seeds'; });
@@ -9285,13 +9062,6 @@ async function runMaker() {
         while (pj.step(60) < 1 && !MK.stop) { $('mk-prog').style.width = Math.round(100 * pj.done / pj.total) + '%'; $('mk-stage').textContent = 'Removing outlier streamlines (CCI): ' + Math.round(100 * pj.done / pj.total) + '%'; await pause(); }
         res = MK.stop ? null : pj.result;
       }
-      if (res && !err && !big && o.commit && MK.what === 'whole') {   /* keep the lines the scan's signal needs, bundle by bundle (COMMIT2, commit.js); before SIFT2 and the atlas */
-        var src = SCAN.model.moved;                            /* the scan the maps came from, as needCsd */
-        if (!src && (await prepare(SCAN, function () { return MK.stop; }, showStep))) src = { vol: scanInput(), grad: SCAN.raw.grad };
-        var cmj = src ? (await bg('TractCOMMIT', 'commitJob', [TractEngine, src.vol, src.grad, SCAN.model, res, { bundles: true }])) : null;
-        while (cmj && (p = cmj.step(60)) < 1 && !MK.stop) { $('mk-prog').style.width = Math.round(100 * p) + '%'; $('mk-stage').textContent = 'Signal-based filtering (COMMIT2): ' + cmj.stage.toLowerCase(); await pause(); }
-        if (MK.stop || !cmj) res = null; else { var cr = TractEngine.subset(res, cmj.result.keep); cr.stats.commit = cmj.result.stats; res = cr; if (!res.count) err = COMMIT_WORDS.none; }
-      }
       if (res && !err && o.follow === 'csd' && TractSIFT2.worth(res.count)) {   /* SIFT2: each streamline weighed by the fibre it stands for, for the connection table; only with about a million lines or more (below that the weights mostly follow where lines started, so the table keeps plain counts) */
         try {                                                  /* no weights if it fails: the tracts are still shown, counted one each */
           var sj = (await bg('TractSIFT2', 'sift2Job', [TractEngine, TractEngine.trackModel(SCAN.model, 'csd'), res, { tissues: trackOptions().act }], BIG_COPY));
@@ -9301,8 +9071,8 @@ async function runMaker() {
       }
       if (res && !err && atlas() && (await regionsReady())) {   /* line the set up with the atlas, as named tracts do, for the connection table */
         try {                                                  /* no table if it fails: the tracts are still shown */
-          var aj = (await bg('TractNamer', 'alignJob', [TractEngine, SCAN.model, atlas(), trackOptions(), { bend: !!o.bend }]));
-          while ((p = aj.step(60)) < 1 && !MK.stop) { $('mk-prog').style.width = Math.round(100 * p) + '%'; $('mk-stage').textContent = aj.result || aj.stage !== 'Non-linear registration to the atlas' ? 'Registering the scan to the atlas to assign streamline endpoints to regions' : 'Non-linear registration to the atlas'; await pause(); }
+          var aj = (await bg('TractNamer', 'alignJob', [TractEngine, SCAN.model, atlas(), trackOptions()]));
+          while ((p = aj.step(60)) < 1 && !MK.stop) { $('mk-prog').style.width = Math.round(100 * p) + '%'; $('mk-stage').textContent = 'Registering the scan to the atlas to assign streamline endpoints to regions'; await pause(); }
           if (!MK.stop && aj.result.ok) res.reg = aj.result;
         } catch (e) { /* e.g. no voxel above the tensor's threshold */ }
       }
@@ -9401,7 +9171,6 @@ function madeNote(stay) {
   else h += '<span>Mean length ' + st.meanLength.toFixed(0) + ' mm. ' + (kind === 'whole' ? 'The whole run took ' + (SCAN.seconds < 10 ? SCAN.seconds.toFixed(1) : Math.round(SCAN.seconds)) + ' s. ' : '') + st.tried.toLocaleString() + ' seeds were tried; ' + st.tooShort.toLocaleString() + ' gave streamlines that were too short' + (st.tooLong ? ', ' + st.tooLong.toLocaleString() + ' too long' : '') + (st.refusedByRegions ? ', ' + st.refusedByRegions.toLocaleString() + ' did not fit the regions' : '') + '.' + (st.act && drop > 0 ? ' ACT rejected ' + drop.toLocaleString() + ' more: for example a seed in an invalid location, or a streamline that entered CSF or terminated in white matter.' : '') + (st.reachedTarget ? '' : ' Fewer than requested: the seed limit was reached.') + (st.removedAsFalse ? ' ' + plural(st.removedAsFalse, 'streamline') + ' with no close neighbours ' + (st.removedAsFalse === 1 ? 'was' : 'were') + ' removed as likely outliers.' : '') + '</span>';
   if (kind === 'whole' && st.atlasFilter) { var af = st.atlasFilter; h += '<span>' + af.kept.toLocaleString() + ' of ' + af.before.toLocaleString() + ' streamlines follow one of ' + af.tracts + ' tracts of the HCP-1065 atlas and were kept. ' + af.noMatch.toLocaleString() + ' matched no atlas tract, and ' + af.offCore.toLocaleString() + ' were in clusters that deviated from their tract centroid. True connections absent from the atlas were also removed.</span>'; }
   else if (kind === 'whole' && st.filterNote) h += '<span>' + esc(st.filterNote) + '</span>';
-  if (kind === 'whole' && st.commit) h += '<span>' + esc(COMMIT_WORDS.said(st.commit)) + '</span>';
   if (kind === 'whole') h += '<span>' + (fl !== 'tensor' ? 'Multiple fibre orientations per voxel, estimated with ' + fl.toUpperCase() + (r.settings.tracking === 'prob' ? ', with probabilistic tracking' : '') + '. ' + f.maskVoxels.toLocaleString() + ' voxels in the brain mask.' : 'One fibre orientation per voxel, from the diffusion tensor model. ' + f.maskVoxels.toLocaleString() + ' voxels in the brain mask' + (ts.left ? '. The model used the b = 0 volume and the ' + ts.nUsed + ' volumes at b = ' + ts.usedB + '. The ' + ts.nLeft + ' at ' + ts.leftB + ' were not used.' : ', and the scan has ' + f.directions + ' directions.')) + ' Colours encode direction: red left–right, green anterior–posterior, blue superior–inferior. This is one unsegmented tractogram. For named tracts, choose Make tracts from a scan again, then Named tracts. To isolate a pathway, add regions in the Regions box.</span><span id="mk-false">' + esc(FALSE_BUNDLE_WORDS) + '</span>';
   if (kind === 'whole' && SCAN.again && SCAN.again.result && SCAN.again.base === r) h += '<span id="mk-reseed">' + esc(CONN_WORDS.againSaid(SCAN.again.result)) + '</span>';
   if (kind === 'whole' && r.sift2) h += '<span>Each streamline was also assigned a weight so that streamline density matches the fibre density of the FOD (SIFT2, Smith et al., 2015, as in MRtrix3), in ' + Math.round(r.sift2.stats.seconds) + ' s. "Save connections" sums the weights, and "Save tracts" includes them.</span>';
@@ -9411,7 +9180,7 @@ function madeNote(stay) {
 }
 function madeMethods(model, r) {                          /* a set filtered by regions (r.regionFilter): the run and the hand edits of the whole set, then the filter */
   var rf = r.regionFilter, b = rf ? rf.base : r, regs = r.settings.regions;
-  return TractEngine.methodsText(model, b) + (b.sift2 ? ' ' + TractSIFT2.methodsText(b.sift2.stats) : '') + (b.stats.commit ? ' ' + TractCOMMIT.methodsText(b.stats.commit) : '') + (b.stats.atlasFilter ? ' ' + TractNamer.filterText(b) : '') + handText(b.stats.handRemoved || 0, b.count, !!b.weights) +
+  return TractEngine.methodsText(model, b) + (b.sift2 ? ' ' + TractSIFT2.methodsText(b.sift2.stats) : '') + (b.stats.atlasFilter ? ' ' + TractNamer.filterText(b) : '') + handText(b.stats.handRemoved || 0, b.count, !!b.weights) +
     (rf ? ' ' + TractNamer.regionsText(rf.list, r.count, b.count, 4) : regs && regs.some(function (x) { return !x.center; }) ? ' ' + TractNamer.regionsText(regs, null, null, 4) : '') + ' ' + slicesMethods() + (SCAN && SCAN.fitCheck ? ' ' + TractModelCheck.methodsText(SCAN.fitCheck.tensor, SCAN.fitCheck.adc) : '') + qcMethods() + bootMethods(model) + microMethods(model);
 }
 function slicesMethods() { return TractEngine.slicesText(!!(SCAN.t1 && SCAN.t1.result)); }   /* what the slices of the scan show */
@@ -9459,7 +9228,7 @@ async function saveMade() {
   if (SCAN.shown === 'named') {
     var nr = SCAN.named; files = nr.tracts.map(function (t) { return { name: 'tracts/' + t.id + '.' + fmt, data: TractIO.write(TractEngine, t.result, fmt) }; });
     files.push({ name: 'methods.txt', data: namedMethods(used, nr) + '\n' });
-    files.push({ name: 'named.json', data: JSON.stringify({ software: 'TractEngine ' + TractEngine.VERSION, scan: SCAN.name, made: new Date().toISOString(), fit: used.fit, noiseReduction: used.denoising ? used.denoising.summary : null, ringingRemoval: used.ringing ? used.ringing.summary : null, movementCorrection: moved, distortionCorrection: used.unwarp ? used.unwarp.summary : null, tracking: nr.tracts[0].result.settings, naming: nr.settings, directionsFlip: SCAN.flip, scanChecks: qcRecord(), alignment: { matrix: Array.from(nr.reg.M), stretch: nr.reg.stretch, bend: nr.reg.bend || null },
+    files.push({ name: 'named.json', data: JSON.stringify({ software: 'TractEngine ' + TractEngine.VERSION, scan: SCAN.name, made: new Date().toISOString(), fit: used.fit, noiseReduction: used.denoising ? used.denoising.summary : null, ringingRemoval: used.ringing ? used.ringing.summary : null, movementCorrection: moved, distortionCorrection: used.unwarp ? used.unwarp.summary : null, tracking: nr.tracts[0].result.settings, naming: nr.settings, directionsFlip: SCAN.flip, scanChecks: qcRecord(), alignment: { matrix: Array.from(nr.reg.M), stretch: nr.reg.stretch },
       found: nr.tracts.map(function (t) { return { id: t.id, name: tractName(t.id), streamlines: t.result.count, removedByHand: t.result.stats.handRemoved || 0, meanLength: +t.result.stats.meanLength.toFixed(1), insideScan: +t.covered.toFixed(2) }; }), notFound: nr.missing.map(function (m) { return { id: m.id, name: tractName(m.id), why: m.why }; }), notes: used.notes }, null, 1) });
     name = base + '_named_tracts_' + fmt + '.zip'; what = ' It holds one .' + fmt + ' file per tract, the settings and a methods paragraph.';
   } else {
@@ -9962,7 +9731,6 @@ var OWN_WORDS = {
   space: 'Coordinate space of ',
   scan: 'This scan', mni: 'MNI152',
   miss: function (p) { return 'Only ' + p + '% of its labelled volume lies inside the brain mask. Check the coordinate space.'; },
-  bent: 'Regions in MNI152 space are placed by the linear registration only, without the non-linear step.',
   noReg: 'MNI152 is available once the whole-brain set has been registered to the atlas.',
   names: 'Names applied to ', noAtlas: 'A list of names needs an atlas: choose the atlas image as well.',
   hint: 'A region is a mask (.nii or .nii.gz) on any voxel grid. An atlas is a label image; choose its list of names (.txt, .tsv or .csv) with it.'
@@ -10025,7 +9793,7 @@ function ownRows() {
   box.innerHTML = L.map(function (e, i) {
     var n = e.regions.names.length;
     return '<div class="own-row"><b title="' + esc(e.name) + '">' + esc(e.name) + '</b><button class="mini" type="button" data-i="' + i + '" id="own-x-' + e.id + '" aria-label="Close ' + esc(e.name) + '">×</button><select id="own-s-' + e.id + '" data-i="' + i + '" aria-label="' + OWN_WORDS.space + esc(e.name) + '">' + ['scan', 'mni'].map(function (s) { return '<option value="' + s + '"' + (e.space === s ? ' selected' : '') + (s === 'mni' && !namedOk() ? ' disabled' : '') + '>' + OWN_WORDS[s] + '</option>'; }).join('') + '</select>' +
-      '<small>' + (e.single ? 'Region' : 'Atlas, ' + plural(n, 'region') + (e.regions.named === n ? '' : e.regions.named ? ', ' + e.regions.named + ' named' : ', no names')) + '.' + (e.share === null ? ' ' + esc(OWN_WORDS.noReg) : e.share < 0.5 ? ' <span class="own-bad">' + esc(OWN_WORDS.miss(Math.round(100 * e.share))) + '</span>' : '') + (e.space === 'mni' && SCAN.base && SCAN.base.reg && SCAN.base.reg.M.bend ? ' ' + esc(OWN_WORDS.bent) : '') + '</small></div>';
+      '<small>' + (e.single ? 'Region' : 'Atlas, ' + plural(n, 'region') + (e.regions.named === n ? '' : e.regions.named ? ', ' + e.regions.named + ' named' : ', no names')) + '.' + (e.share === null ? ' ' + esc(OWN_WORDS.noReg) : e.share < 0.5 ? ' <span class="own-bad">' + esc(OWN_WORDS.miss(Math.round(100 * e.share))) + '</span>' : '') + '</small></div>';
   }).join('');
   Array.prototype.forEach.call(box.querySelectorAll('select'), function (s) { s.onchange = function () { setSpace(L[+s.getAttribute('data-i')], s.value); regionsChanged(); }; });
   Array.prototype.forEach.call(box.querySelectorAll('button'), function (b) { b.onclick = function () { dropOwn(L[+b.getAttribute('data-i')]); }; });
