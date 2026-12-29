@@ -162,6 +162,8 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
 .srcs ul { margin: 6px 0 0; padding-left: 14px; display: flex; flex-direction: column; gap: 4px; }
 .srcs a { color: var(--accent); }
 .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+#wd-res { padding-top: 8px; }
+#nt-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 8px; }
 .stat { min-width: 0; }
 .stat b { display: block; font: 500 var(--fs-3) var(--mono); font-variant-numeric: tabular-nums; }
 .stat span { color: var(--muted); font-size: var(--fs-1); }
@@ -198,7 +200,6 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
 .opts button.right::after { content: ' ✓'; } .opts button.wrong::after { content: ' ✗'; }   /* not by colour alone */
 .skip { position: absolute; left: 8px; top: -60px; z-index: 40; padding: 8px 14px; border-radius: var(--r-2); background: var(--panel); color: var(--text); border: 1px solid var(--accent); } .skip:focus { top: 8px; }
 .dia-cap { margin: 8px 0 0; } .ex-artsay { padding: 2px 10px 10px 31px; } .ex-artsay p { margin: 0 0 8px; } .ex-artsay .label { margin: 10px 0 4px; }
-#pick-cap { display: none; }
 #gl:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
 #list .item.reg button { padding-left: 4px; }
 .qz-top { gap: 8px; flex-wrap: nowrap; } .qz-top select { flex: 1 1 auto; min-width: 0; min-height: var(--tap, 34px); padding: 4px 9px; border: 1px solid var(--ctl); border-radius: var(--r-2); background: var(--panel-2); color: var(--text); font: inherit; } .qz-top .score { white-space: nowrap; } .qz-ways { gap: 8px; flex-wrap: wrap; } .qz-ways .seg button { padding-left: 9px; padding-right: 9px; } #qz-clue { margin: 0; }
@@ -299,6 +300,8 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
 #gl.picking { cursor: crosshair; }
 #zoombar { position: absolute; right: 12px; top: 54px; display: flex; gap: 6px; z-index: 3; }
 #zoombar[hidden] { display: none; }
+#view-sel { display: none; }
+#tract-empty span { display: block; margin-bottom: 8px; }
 #zoombar .ibtn { background: none; border: 1px solid var(--ctl); border-radius: var(--r-2); color: var(--muted); width: 34px; height: 34px; font-size: var(--fs-4); line-height: 1; }
 #zoombar .ibtn:hover { color: var(--text); }
 #lecbox { position: absolute; left: 0; right: 0; top: 0; padding: 18px 24px; text-align: center; pointer-events: none; z-index: 3; text-shadow: 0 2px 14px var(--ink); }
@@ -318,7 +321,8 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
 .am-line path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .am-line .am-hit { stroke: transparent; stroke-width: 10px; }
 .am-line .am-vis { stroke-width: 2.4px; }
-.am-st text { font-size: 11px; fill: var(--soft); paint-order: stroke; stroke: var(--ink); stroke-width: 3px; stroke-linejoin: round; }
+.am-plate { fill: var(--ink); }
+.am-st text { font-size: var(--am-fs, 11px); fill: var(--soft); paint-order: stroke; stroke: var(--ink); stroke-width: 3px; stroke-linejoin: round; }
 .am-st .am-dot { stroke: var(--ink); stroke-width: 1.5px; }
 .am-ring { fill: var(--text); stroke: none; }   /* the key's own ring too */
 .am-st .am-ring { fill: var(--text); stroke: var(--ink); stroke-width: 1.5px; }
@@ -365,6 +369,9 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
 .tabrow, #view-bar, #tracts-side, #details { display: contents; }
 #ex-side { display: flex; flex-direction: column; gap: 12px; }
 #g-ex, #pane-tracts > #ex-side { display: none; }
+.item { position: relative; }
+.item:not(.grp) .ex-iso { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: var(--panel-2); }   /* over the end of the name, and only on the row under the pointer, the chosen one or the one shown alone: the name has the whole row */
+.item:not(.grp):not(.sel):not(:hover):not(:focus-within) .ex-iso[aria-pressed="false"] { opacity: 0; pointer-events: none; }
 .item .ex-iso { flex: none; border: 1px solid var(--ctl); border-radius: var(--r-2); padding: 1px 7px; font-size: var(--fs-1); color: var(--muted); }
 .item .ex-iso[aria-pressed="true"] { background: var(--panel-2); border-color: var(--text); color: var(--text); }
 .item .ex-iso:hover { color: var(--text); }
@@ -382,7 +389,13 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
 #cut-row { position: absolute; left: 12px; top: 12px; z-index: 2; width: min(400px, calc(100% - 24px)); flex-wrap: nowrap; align-items: center; background: var(--glass); border: 1px solid var(--line); border-radius: var(--r-2); padding: 6px 10px; }
 #cut-row[hidden] { display: none; }
 @media (max-width: 999px), (max-height: 500px) { #ls-home, #cut-flip, #ls-res .ls-hit { min-height: 44px; } #cut-at { height: 44px; } }
-.tabgap { display: none; }
+/* the Learning Lab's section row: Start, three groups, then the open group's sections */
+.tab.sec-off { display: none !important; }
+#sec-groups { display: flex; gap: 2px; flex: none; }
+.sec-g { background: none; border: 0; border-radius: var(--r-2); padding: 6px 10px; color: var(--muted); font-size: var(--fs-2); font-weight: 600; white-space: nowrap; }
+.sec-g:hover { color: var(--text); }
+.sec-g[aria-current] { background: var(--panel-2); color: var(--text); }
+#sec-line { display: flex; align-items: center; min-width: 0; }
 #to-start { order: -1; }
 /* the Learning Lab's start page: one question, one search, a tile for each section */
 #lstart { position: fixed; inset: 0; z-index: 30; overflow-y: auto; background: var(--ink); padding: 28px 20px; }
@@ -402,7 +415,8 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
 .ls-tile:hover, .ls-tile:focus-visible { border-color: var(--accent); }
 .ls-tile b { font-size: var(--fs-3); }
 .ls-tile span { color: var(--soft); font-size: var(--fs-2); line-height: 1.45; }
-#lstart .ls-sub { font-size: var(--fs-2); color: var(--muted); margin: 6px 0 -8px; }
+#lstart .ls-sub { font-size: var(--fs-3); color: var(--soft); margin: 6px 0 0; }
+.ls-group { display: grid; gap: 8px; }
 .ls-jumps { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
 .ls-jump { display: flex; flex-direction: column; gap: 4px; min-height: 44px; padding: 12px 14px; background: none; border: 1px solid var(--line); border-radius: var(--r-3); color: var(--text); text-align: left; text-decoration: none; cursor: pointer; }
 .ls-jump:hover, .ls-jump:focus-visible { border-color: var(--accent); background: var(--panel); }
@@ -416,9 +430,9 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
 .railword { writing-mode: vertical-rl; transform: rotate(180deg); font: 600 var(--fs-1) var(--ui); }
 .foldbtn { align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; font-size: var(--fs-5); line-height: 1; }
 #g-data { order: -2; } #g-regions { order: -1; }
-.head { order: -2; } #tabs, #tab-head { order: -1; }
-#tab-head { flex: none; padding: 2px 12px 6px; font-weight: 600; font-size: var(--fs-1); color: var(--accent); text-align: left; }   /* the Head layers link: one short line under the tabs, a link to another page, not a tab */
-#tab-head::after { content: " →"; }   /* the tabs sit in the Details panel's markup; in the rail they come right after the head */
+.head { order: -2; } #tabs, #tab-head, #tab-nt { order: -1; }
+:is(#tab-head, #tab-nt) { flex: none; padding: 2px 12px 6px; font-weight: 600; font-size: var(--fs-1); color: var(--accent); text-align: left; }   /* the Head layers link: one short line under the tabs, a link to another page, not a tab */
+:is(#tab-head, #tab-nt)::after { content: " →"; }   /* the tabs sit in the Details panel's markup; in the rail they come right after the head */
 #sv-msg { margin: 0; } #sv-msg:empty { display: none; }
 #g-save { gap: 4px; --gap: 4px; } #g-save .row { gap: 4px 8px; } #g-save .mini { padding-left: 6px; padding-right: 6px; } #sv-msg { line-height: 1.3; }   /* the Save group has up to nine buttons and a menu in the 250 px bar */
 #note details { font-size: var(--fs-1); } #note details summary { cursor: pointer; color: var(--text); } #note details span { display: block; margin-top: 4px; } #note details i { font-style: normal; color: var(--text); }
@@ -478,7 +492,7 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
 .gloss dd { margin: 0; color: var(--soft); font-size: var(--fs-2); }
 .gloss .gl-head dt { font: 600 var(--fs-1) var(--ui); color: var(--muted); }   /* the start of a section in the word list */
 .htools { display: flex; align-items: center; gap: 4px; }
-#tabrow > #back-btn { align-self: center; margin: 0 2px 0 6px; flex: none; }   /* Back at the head of the section row */
+#tabrow > #back-btn { order: -2; align-self: center; margin: 0 2px; flex: none; }   /* Back at the head of the section row */
 #tabrow > #htools { flex: none; margin-left: 4px; } #app #tabrow > #htools #fold-l { display: none; }   /* Home, light mode and the word list, while the list that holds them is folded */
 .ibtn { min-width: 28px; height: 28px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; font: 600 var(--fs-2)/1 var(--ui); }
 #gloss-open, #dhelp-open { font: italic 700 var(--fs-2)/1 Georgia, "Times New Roman", serif; }
@@ -564,9 +578,9 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
 #wd-tracts .wd-way { display: block; color: var(--muted); font-size: var(--fs-1); font-weight: 400; margin: 1px 0 4px; }
 #wd-more .mini[aria-pressed="true"] { background: var(--panel-2); border-color: var(--text); color: var(--text); }
 #wd-more .wd-back { font-style: italic; }
-.tp-list { display: flex; flex-direction: column; margin: 4px -8px 0; } .tp-list button { display: block; width: 100%; min-height: var(--tap, 34px); padding: 7px 8px; background: none; border: 0; border-radius: var(--r-2); color: var(--text); font: inherit; text-align: left; }   /* topic pages: a name with its line below, on the list of topics and for a topic's parts and tracts */
+.tp-list { display: flex; flex-direction: column; margin: 4px -8px 0; } .tp-list button { display: block; width: 100%; min-height: var(--tap, 34px); padding: 7px 8px; background: none; border: 0; border-radius: var(--r-2); color: var(--text); font: inherit; text-align: left; }   /* the Word simulator's topics: a name with its line below, on the list of topics and for a topic's parts and tracts */
 .tp-list button:hover, .tp-list button:focus-visible { background: var(--panel-2); } .tp-list b { font-weight: 600; } .tp-list span { display: block; font-size: var(--fs-1); color: var(--soft); }
-#tp .group { padding-bottom: 12px; } #tp .hint { margin: 2px 0; } #tp-name { font-size: var(--fs-4); margin: 10px 0 6px; outline: none; } #tp a.mini { display: inline-flex; align-items: center; text-decoration: none; }
+#tp-all { margin-top: 16px; } #tp .group { padding-bottom: 12px; } #tp .hint { margin: 2px 0; } #tp-name { font-size: var(--fs-4); margin: 10px 0 6px; outline: none; } #tp a.mini { display: inline-flex; align-items: center; text-decoration: none; }
 #pane-words .wd-form { display: flex; gap: 6px; }
 #pane-words .wd-form input { flex: 1; min-width: 0; font: inherit; padding: 6px 8px; border: 1px solid var(--ctl); border-radius: var(--r-2); background: var(--panel); color: var(--text); }
 .nt-sl { display: grid; grid-template-columns: auto 1fr 2.5em; align-items: center; gap: 4px 8px; }
@@ -580,9 +594,8 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
 .ac-play { display: grid; grid-template-columns: 5.5em minmax(0, 1fr) 4em; align-items: center; gap: 8px; }
 .ac-play .primary { padding: 7px 0; font-size: var(--fs-2); }
 #ac-key { gap: 4px 12px; margin: 8px 0; }
-.ac-dot i { border-radius: 50%; background: #ffd98a; box-shadow: 0 0 0 1px #9e3d00; }
+.ac-dot i { border-radius: 50%; background: var(--text); box-shadow: 0 0 0 1px var(--muted); }
 .ac-hatch i { background: repeating-linear-gradient(135deg, #5cc8b4 0 3px, #235a50 3px 4.5px); }
-#app[data-theme="paper"] .ac-dot i { background: #9e3d00; }
 #ac-from small { display: block; font-weight: 400; color: var(--muted); font-size: var(--fs-1); } .ac-list small { color: var(--muted); font-size: inherit; margin-left: 6px; }
 #ac-from { font-weight: 600; margin: 0; }
 #ac-fx .label { line-height: 1.4; }
@@ -599,11 +612,12 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
 .nt-ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 6px; font-size: var(--fs-2); color: var(--soft); }
 #pane-words .wd-ex { display: flex; flex-wrap: wrap; gap: 6px; }
 #pane-words .wd-list { margin: 2px 0 6px; padding-left: 18px; display: grid; gap: 2px; font-size: var(--fs-2); }
+#pane-words .wd-list small { display: block; font-weight: 400; color: var(--muted); font-size: var(--fs-1); }
 #pane-words .wd-list b { font-weight: 500; color: var(--text); }
 .linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; }
 #how { transition: opacity 0.8s; }
 #how.faded { opacity: 0; }
-#pane-words .wd-label { border-left: 3px solid #f2b84b; padding-left: 8px; }
+#pane-words .wd-label { border-left: 3px solid var(--line-2); padding-left: 8px; }
 #gloss-open[aria-expanded="true"] { background: var(--panel-2); border-color: var(--text); color: var(--text); }
 /* the right-hand column on a computer: the tract or region card on top, the results box under it, below the view buttons and above the
    credit line (the page sets --side-top and --side-bottom); taller content scrolls inside the column. On phones the panels keep their own places. */
@@ -622,7 +636,6 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
   #app { --tap: 40px; }
   #app[data-size="compact"] { --tap: 46px; }
   #how { display: none; }
-  #pick-cap:not([hidden]) { display: block; position: absolute; left: 12px; right: 12px; bottom: 10px; z-index: 2; margin: 0; padding: 7px 11px; border-radius: var(--r-3); background: var(--panel); border: 1px solid var(--line-2); font-size: var(--fs-2); line-height: 1.4; pointer-events: none; }   /* a phone: the chosen part's name and function on the brain itself, as its card lies below the list */
   #views { left: 12px; right: 12px; gap: 4px; }
   #views button { min-height: var(--tap); min-width: var(--tap); padding: 0 9px; }
   .vw-long { display: none; }   /* "Left side" reads "Left", so the six buttons fit one row */
@@ -664,6 +677,18 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
   #gloss-open { min-height: 0; }
   #sheetbtn { min-height: 0; }
 }
+/* the Learning Lab on a phone: one line of view controls, clear of the brain, and a foot that keeps the disclaimer and the atlas credit (the rest opens with Show credits) */
+@media (max-width: 999px), (max-height: 500px) {
+  #app[data-mode="learn"] #views { display: none; }
+  #app[data-mode="learn"] #cut-row { top: 60px; }
+  #app[data-mode="learn"] #zoombar { top: 8px; left: 10px; right: 10px; flex-wrap: wrap; justify-content: flex-start; }
+  #app[data-mode="learn"] #zoombar :is(#view-sel, #spin) { display: block; min-height: 44px; background: none; border: 1px solid var(--ctl); border-radius: var(--r-2); color: var(--muted); padding: 0 8px; font-size: var(--fs-1); }
+  #app[data-mode="learn"] #zoombar #spin[aria-pressed="true"] { color: var(--text); border-color: var(--text); }
+  #app[data-mode="learn"] #zoombar #view-sel { min-width: 62px; }
+  #app[data-mode="learn"] #zoombar #lec { margin-left: auto; }
+  #app[data-mode="learn"] .footwrap:not(.cred-open) .foot-more { display: none; }
+}
+@media (max-width: 359px) { #app[data-mode="learn"] :is(#sec-groups .sec-g, #to-start.tab) { padding-left: 4px !important; padding-right: 4px !important; } #app[data-mode="learn"] #zoombar { gap: 4px; left: 6px; right: 6px; } #app[data-mode="learn"] #zoombar #view-sel { width: 62px; padding: 0 4px; } #app[data-mode="learn"] #zoombar #lec { padding: 0 6px; } }   /* the narrowest phones: still one line */
 /* upright phones, and windows under 1000 px that are not short: the controls are a bottom sheet under the 3D view */
 @media (max-width: 760px), ((max-width: 999px) and (min-height: 501px)) {
   #app { flex-direction: column-reverse; }
@@ -681,11 +706,17 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
   .foot { padding: 4px 12px 2px; font-size: var(--fs-1); line-height: 1.3; }   /* kept small: the sheet above it is where the work is done */
   #credits { margin: -12px 0 0; padding-top: 0; padding-bottom: 0; }   /* the links keep a finger-sized box; the space around it is shared with the line above */
   #gloss-open { margin: 0; }
-  /* the Learning Lab's sections: one row that scrolls sideways, Start and Head layers with it */
-  #app[data-mode="learn"] #tabrow { display: flex; flex: none; order: -1; overflow-x: auto; scrollbar-width: none; padding: 0 10px; border-bottom: 1px solid var(--line); }
+  #app[data-mode="learn"] #rail { height: 60%; } #app[data-mode="learn"][data-sec="dia"] #rail { height: max(52%, 360px); }   /* a drawn figure needs the height for its lowest label */
+  #app[data-mode="learn"] #rail.down { height: 52px; }
+  #app[data-mode="learn"] .head { padding: 4px 12px; }
+  .ls-tile { padding: 10px 14px; } .ls-tile span, .ls-jump span { font-size: var(--fs-1); } .ls-tiles { gap: 8px; }
+  /* the Learning Lab's sections: Back, Start and the three groups on one line, the open group's sections on the next, which scrolls sideways if it must */
+  #app[data-mode="learn"] #tabrow { display: flex; flex: none; order: -1; flex-wrap: wrap; align-items: center; padding: 0 10px; border-bottom: 1px solid var(--line); }
+  #app[data-mode="learn"] #sec-groups { flex: 1; justify-content: space-between; } #app[data-mode="learn"] .sec-g { min-height: 46px; padding: 0 9px; }
+  #app[data-mode="learn"] #sec-line { flex: 1 0 100%; overflow-x: auto; scrollbar-width: none; }
   #app[data-mode="learn"] #tabrow :is(#tabs, .tab) { flex: none; white-space: nowrap; padding-top: 0; padding-bottom: 0; }
-  #app[data-mode="learn"] #tabrow .tab { padding: 0 9px; font-size: var(--fs-2); }
-  #app[data-mode="learn"] #tabrow #tab-head { line-height: 46px; }   /* a link, not a button: a line as tall as the tabs, so its words stand level with theirs */
+  #app[data-mode="learn"] #tabrow .tab { padding: 0 8px; font-size: var(--fs-2); }
+  #app[data-mode="learn"] #tabrow :is(#tab-head, #tab-nt) { line-height: 46px; }   /* a link, not a button: a line as tall as the tabs, so its words stand level with theirs */
   #app[data-mode="learn"] #tabrow #tabs { padding: 0; }
   #app[data-mode="learn"] #rail.down #tabrow { display: none; }
 }
@@ -698,11 +729,13 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
   #app[data-mode] .head { padding: 4px 12px; display: flex; align-items: center; gap: 8px; }
   #app[data-mode] .head h1 { font-size: var(--fs-3); margin: 0; flex: 1; }
   #app[data-mode] .head :is(.eyebrow, .sub, .modebar) { display: none; }
-  #app[data-mode="learn"] #tabrow { display: flex; flex: none; order: -1; overflow-x: auto; scrollbar-width: none; padding: 0 8px; }
+  #app[data-mode="learn"] #tabrow { display: flex; flex: none; order: -1; flex-wrap: wrap; align-items: center; padding: 0 8px; border-bottom: 1px solid var(--line); }
+  #app[data-mode="learn"] #sec-groups { flex: 1; justify-content: space-between; } #app[data-mode="learn"] .sec-g { min-height: 46px; padding: 0 9px; }
+  #app[data-mode="learn"] #sec-line { flex: 1 0 100%; overflow-x: auto; scrollbar-width: none; }
   #app[data-mode="learn"] #tabrow :is(#tabs, .tab) { flex: none; white-space: nowrap; padding-top: 0; padding-bottom: 0; }
-  #app[data-mode="learn"] #tabrow .tab { padding: 0 9px; font-size: var(--fs-2); }
+  #app[data-mode="learn"] #tabrow .tab { padding: 0 8px; font-size: var(--fs-2); }
   #app[data-mode="learn"] #tabrow #tabs { padding: 0; }
-  #app[data-mode="learn"] #tabrow #tab-head { line-height: 46px; }   /* a link, not a button: a line as tall as the tabs, so its words stand level with theirs */
+  #app[data-mode="learn"] #tabrow :is(#tab-head, #tab-nt) { line-height: 46px; }   /* a link, not a button: a line as tall as the tabs, so its words stand level with theirs */
   #app[data-mode] .pane { padding: 10px 14px 14px; }
   #app[data-mode] .foot { padding: 4px 12px 2px; font-size: var(--fs-1); line-height: 1.3; }
   #app[data-mode] #credits { margin: -12px 0 0; padding-top: 0; padding-bottom: 0; }
@@ -860,13 +893,12 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
   #app[data-layout="dock"][data-mode="learn"] #tabrow { grid-area: top; display: flex; flex-wrap: nowrap; padding: 4px 14px 0; background: var(--panel); border-bottom: 1px solid var(--line); }
   #app[data-layout="dock"][data-mode="learn"] #tabs { flex: 0 1 auto; flex-wrap: nowrap; align-items: center; }
   #app[data-layout="dock"][data-mode="learn"] .tab { flex: none; padding: 8px 12px 9px; }
-  #app[data-layout="dock"][data-mode="learn"] #tab-head { order: 0; flex: none; margin-left: auto; padding: 8px 8px 9px; }
-  #app[data-layout="dock"][data-mode="learn"] .tabgap { display: inline-block; margin-left: 14px; padding: 0 4px 0 16px; border-left: 1px solid var(--line-2); font: 600 var(--fs-1)/18px var(--ui); color: var(--muted); }
-  @media (max-width: 1240px) {   /* a small laptop: eleven sections, Back and Head layers on one row, so the group's word goes and its line stays */
+  #app[data-layout="dock"][data-mode="learn"] #eyebrow { visibility: hidden; }   /* the line under the name says it in full */
+  #app[data-layout="dock"][data-mode="learn"] :is(#tab-head, #tab-nt) { order: 0; flex: none; padding: 8px 8px 9px; font-size: var(--fs-2); }
+  #app[data-layout="dock"][data-mode="learn"] #sec-line { flex: 1 1 auto; margin-left: 8px; padding-left: 8px; border-left: 1px solid var(--line-2); }
+  @media (max-width: 1240px) {   /* a small laptop */
     #app[data-layout="dock"][data-mode="learn"] #tabrow { gap: 2px; padding: 4px 6px 0; }
-    #app[data-layout="dock"][data-mode="learn"] #tabs { column-gap: 0; }
-    #app[data-layout="dock"][data-mode="learn"] #tabrow .tab { padding-left: 6px; padding-right: 6px; }
-    #app[data-layout="dock"][data-mode="learn"] .tabgap { margin-left: 6px; padding: 0 0 0 6px; width: 0; font-size: 0; }
+    #app[data-layout="dock"][data-mode="learn"] :is(#tabrow .tab, .sec-g) { padding-left: 7px; padding-right: 7px; }
   }
   #app[data-layout="dock"][data-mode="learn"] #det-head { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px 0 18px; }
   #app[data-layout="dock"][data-sec="explore"] #tracts-side { display: none; }
@@ -1008,14 +1040,15 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
         <button class="tab" role="tab" id="tab-net" aria-selected="false" aria-controls="pane-net" type="button" hidden>Network</button>
         <button class="tab" role="tab" id="tab-act" aria-selected="false" aria-controls="pane-act" type="button" hidden>Activity</button>
         <button class="tab" role="tab" id="tab-lab" aria-selected="false" aria-controls="pane-lab" type="button" hidden>Lesion lab</button>
+        <button class="tab" role="tab" id="tab-lesion" aria-selected="false" aria-controls="pane-lab" type="button" hidden>Lesion lab</button>
         <button class="tab" role="tab" id="tab-words" aria-selected="false" aria-controls="pane-words" type="button" hidden>Words</button>
-        <button class="tab" role="tab" id="tab-stim" aria-selected="false" aria-controls="pane-words" type="button" hidden>Word simulator</button>
-        <button class="tab" role="tab" id="tab-explore" aria-selected="false" aria-controls="pane-explore" type="button" hidden>Explore</button>
+        <button class="tab" role="tab" id="tab-explore" aria-selected="false" aria-controls="pane-explore" type="button" hidden>Structures</button>
         <button class="tab" role="tab" id="tab-dia" aria-selected="false" aria-controls="pane-dia" type="button" hidden>Diagrams</button>
         <button class="tab" role="tab" id="tab-scan" aria-selected="false" aria-controls="pane-scan" type="button" hidden>Scan</button>
         <button class="tab" role="tab" id="tab-quiz" aria-selected="false" aria-controls="pane-quiz" type="button">Quiz</button>
       </div>
       <a class="tab" id="tab-head" href="head.html" title="The layered head: scalp, skull, meninges, cerebrospinal fluid, vessels and cortical layers (opens its own page)" hidden>Head layers</a>
+      <a class="tab" id="tab-nt" href="head.html#show=da,ht,ne,ach" title="Dopamine, serotonin, noradrenaline and acetylcholine in the layered head (opens its own page)" hidden>Transmitter systems</a>
       <button class="mini foldbtn" id="fold-r" type="button" aria-expanded="true" aria-controls="details" aria-label="Collapse the Details panel" title="Collapse the Details panel">›</button>
     </div>
     <div class="pane" id="pane-tract" role="tabpanel" aria-labelledby="tab-tract" hidden>
@@ -1059,6 +1092,7 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
     <div class="pane" id="pane-map" role="tabpanel" aria-labelledby="tab-map" hidden>
       <div class="group" id="am-intro"></div>
       <details class="fold" id="am-list"><summary>The map as a list</summary><div class="group" id="am-lists"></div></details>
+      <div id="am-after"></div>
     </div>
     <div class="pane" id="pane-net" role="tabpanel" aria-labelledby="tab-net" hidden></div>
     <div class="pane" id="pane-act" role="tabpanel" aria-labelledby="tab-act" hidden></div>
@@ -1118,7 +1152,6 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
     <div class="row" id="cut-row" hidden><input type="range" id="cut-at" min="-68" max="68" step="1" value="0"><output id="cut-v"></output><button class="mini" id="cut-flip" type="button" title="Remove the other side instead">Other side</button></div>
     <svg id="lasso" class="lasso" hidden aria-hidden="true"><polygon class="edge" points=""/><polygon points=""/></svg>
     <div id="tip" hidden></div>
-    <p id="pick-cap" aria-hidden="true" hidden></p>
 
     <div id="start" hidden></div>
     <div id="empty" hidden><div><b>Open tract files to see them in 3D</b><span>TrackVis .trk, MRtrix .tck, .trx and DSI Studio .tt.gz. Or select a diffusion scan with its .bval and .bvec files to reconstruct tracts here. Files are read on this device and are not uploaded.</span><button class="primary" id="empty-open" type="button">Open files</button></div></div>
@@ -2698,6 +2731,8 @@ var TractGraph = (function () {
   var WORDS = {
     title: 'Network measures',
     intro: 'graph measures of the sample\u2019s connection table. Each region is a node. Two regions are connected when atlas streamlines terminate in both. The measures show which regions many routes pass through, and how few steps separate any two regions.',
+    lead: 'the regions of the sample with many connections, and how few steps separate any two.',
+    names: 'A cortical region is named here by the gyrus or gyri that make up the largest part of it. The label of the region atlas follows.',
     model: 'This is a simplified model of the brain.',
     direction: 'Diffusion MRI cannot show which way signals travel, so every connection runs both ways.',
     limits: 'Streamline counts depend on how the tracts were reconstructed and on region size. They are not a measure of connection strength or importance.',
@@ -11065,6 +11100,13 @@ function regionName(n, c) {
   var nice = REGION[r] || (r.charAt(0).toUpperCase() + r.slice(1).replace(/_/g, ' '));
   return { side: s, name: nice, full: TractNamer.regionDisplay(n, c), short: TractNamer.regionShort(n, c), part: (/^(Cerebellum|Brainstem)\b/.exec(r) || [])[1] };   /* short: for lists; full: the region card, tooltips and saved tables */
 }
+/* A region's name in the Learning Lab: the gyrus first, which a student can find, and the atlas's own label after it (r: its number, 1 to 151; TractActivity.GYRI, by volume).
+   main: with its side; gyrus: the largest one alone, for the map; tag: the atlas label */
+function regGyrus(r, raw, c) {
+  var n = regionName(raw, c), g = typeof TractActivity !== 'undefined' ? TractActivity.GYRI[r - 17] : '', side = n.side === 'L' ? 'Left ' : 'Right ', p = n.full.split(' \u00b7 '), main, tag = '';
+  if (g) { main = side + g; tag = p[1] || ''; } else main = p[0].replace(/^Cerebellum (.*?) \((L|R)\)$/, function (m, a) { return side + 'cerebellum, ' + a; });
+  return { main: main, tag: tag, gyrus: g ? g.replace(/^(\w+(?: \w+)?) and .* gyri$/, '$1 gyrus').replace(/ and .*$/, '') : '', text: main + (tag ? ' (' + tag + ')' : ''), html: esc(main) + (tag ? '<small>' + esc(tag) + '</small>' : '') };
+}
 /* Where a region sits, in plain words (TractNamer.regionPlace): the place under its name in the region finder's search, and the lobe a tract's end is named by. */
 function regionPlace(raw, c) { return TractNamer.regionPlace(raw, c); }
 /* the colour of a dot, by what it is; the key beside the 3D view is made from this same table, so the two cannot drift apart */
@@ -11562,7 +11604,7 @@ function chrome() {
   UI = ui;
   $('eyebrow').textContent = !D ? 'No data yet' : files ? 'Your files' : (ROOM === 'learn' ? ui.eyebrow || 'Sample' : (ui.eyebrow || 'Sample').replace(/^Sample: | atlas$/g, ''));
   $('sub').textContent = !D ? 'Open tract files to see them in 3D' : files ? plural(D.bundles.length, 'tract') + ' from ' + plural(Object.keys(srcs).length, 'file') : (ui.sub || plural(D.bundles.length, 'tract'));
-  $('foot').textContent = files ? 'Rendered from your files, subsampled for speed. ' + DISCLAIMER : (ui.foot || DISCLAIMER) + (brainOk() ? ' ' + BRAIN_CREDIT + (strOk() ? ' ' + STR_CREDIT : '') : '');
+  $('foot').innerHTML = files ? esc('Rendered from your files, subsampled for speed. ' + DISCLAIMER) : esc(ui.foot || DISCLAIMER) + (brainOk() ? '<span class="foot-more"> ' + esc(BRAIN_CREDIT + (strOk() ? ' ' + STR_CREDIT : '')) + '</span>' : '');   /* on a phone the brain's own credits open with Show credits */
   $('back').hidden = !(files && EMBED); $('back').textContent = (EMBED && EMBED.meta && EMBED.meta.ui && EMBED.meta.ui.back) || 'Back to the sample';
   $('clear').hidden = !(files && !EMBED);
   var made = !!(D && D.meta && D.meta.kind === 'files' && D.meta.trackedHere === true && SCAN && (SCAN.result || SCAN.named));
@@ -12034,18 +12076,26 @@ function netTint() {   /* region -> share of the tint: the hubs, or the chosen r
   return t;
 }
 function netOpen() { if (!netOk()) return; netData(); if (!$('nt-res')) netPane(); netRun(); }
-function netPane() {
+function netPane() {   /* the numbers and the hubs first, then the settings they depend on, then the tables and how to read them */
   var T = TractGraph.WORDS, p = function (t) { return '<p class="hint">' + esc(t) + '</p>'; };
-  $('pane-net').innerHTML = '<div class="group"><p class="lead"><b>' + esc(T.title) + ':</b> ' + esc(T.intro) + '</p><p class="hint" id="nt-model"><b>' + esc(T.model) + '</b> ' + esc(T.direction) + '</p>' + p(T.limits + ' ' + T.atlasCounts) + '</div>' +
-    '<div class="group" id="nt-set"><div class="label" id="nt-atlas-l">Region atlas</div><div class="seg" id="nt-atlas" role="group" aria-labelledby="nt-atlas-l">' + NET_SETS.map(function (s) { return '<button type="button" data-v="' + s[0] + '" aria-pressed="' + (s[0] === NET.set) + '">' + s[1] + '</button>'; }).join('') + '</div><p class="hint" id="nt-atlas-said"></p>' +
-    '<div class="label">Weak connections</div><div class="nt-sl"><label for="nt-below">Streamlines, at least</label><input type="range" id="nt-below" min="1" max="100" step="1" value="' + NET.below + '"><output id="nt-below-v" for="nt-below"></output></div>' + p(T.weak(NET.start)) + '<button class="mini" id="nt-default" type="button">Default limit (' + NET.start + ')</button></div>' +
+  $('pane-net').innerHTML = '<div class="group"><p class="lead"><b>' + esc(T.title) + ':</b> ' + esc(T.lead) + '</p><div class="legend" id="nt-key"></div></div>' +
     '<div class="group" id="nt-res"></div>' +
+    '<div class="group"><p class="hint" id="nt-model"><b>' + esc(T.model) + '</b> ' + esc(T.direction) + '</p>' + p(T.limits + ' ' + T.atlasCounts) + '</div>' +
+    '<div class="group" id="nt-set"><div class="label" id="nt-atlas-l">Regions counted</div><div class="seg" id="nt-atlas" role="group" aria-labelledby="nt-atlas-l">' + NET_SETS.map(function (s) { return '<button type="button" data-v="' + s[0] + '" aria-pressed="' + (s[0] === NET.set) + '">' + s[1] + '</button>'; }).join('') + '</div><p class="hint" id="nt-atlas-said"></p>' +
+    '<div class="label">Weak connections</div><div class="nt-sl"><label for="nt-below">Streamlines, at least</label><input type="range" id="nt-below" min="1" max="100" step="1" value="' + NET.below + '"><output id="nt-below-v" for="nt-below"></output></div>' + p(T.weak(NET.start)) + '<button class="mini" id="nt-default" type="button">Default limit (' + NET.start + ')</button></div>' +
+    '<div class="group" id="nt-tab"></div>' +
+    '<details class="fold" id="nt-read"><summary>How to read this</summary>' + p(T.title + ': ' + T.intro) + p(T.efficiency) + p(T.hub + ' ' + T.between) +
+    '<p class="hint" id="nt-curves">The moving lights stand for signals passing between regions. Each curve joins the middle of one region to the middle of another: it shows that the two are connected, not the path the fibres take or which way signals go. Up to ' + NET_LINKS + ' are drawn: those with the most streamlines, for the chosen region or for each hub.</p>' + p(T.names) + '</details>' +
     '<details class="fold" id="nt-judge"><summary>Assessing the result</summary><ul class="nt-ul">' + T.judge.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></details>' +
     '<details class="srcs"><summary>Sources (' + T.refs.length + ')</summary><ul>' + T.refs.map(function (r) { return '<li><a href="' + esc(r[1]) + '" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">' + esc(r[0]) + '</a></li>'; }).join('') + '</ul></details>' +
-    '<p class="hint">Sample tracts: HCP-1065 tract atlas (Yeh, 2022), CC BY-SA 4.0. Regions: Schaefer (2018), Tian (2020), Diedrichsen (2009) and Iglesias (2015).</p>';
+    '<p class="hint">Sample tracts: HCP-1065 tract atlas (Yeh, 2022), CC BY-SA 4.0. Regions: Schaefer (2018), Tian (2020), Diedrichsen (2009) and Iglesias (2015). Names of gyri: DKT atlas (Klein and Tourville, 2012), CC BY 4.0.</p>';
   Array.prototype.forEach.call($('nt-atlas').children, function (b) { b.onclick = function () { NET.set = b.getAttribute('data-v'); NET.sel = 0; Array.prototype.forEach.call($('nt-atlas').children, function (c) { c.setAttribute('aria-pressed', c === b); }); netRun(); }; });
   $('nt-below').oninput = function () { NET.below = +this.value; netRun(); };
   $('nt-default').onclick = function () { NET.below = NET.start; $('nt-below').value = NET.below; netRun(); };
+}
+function netKey() {   /* what the colours on the brain mean now */
+  var on = !!NET.sel, k = function (c, t, cls) { return '<span' + (cls ? ' class="' + cls + '"' : '') + '><i' + (c ? ' style="background:' + c + '"' : '') + '></i>' + t + '</span>'; };
+  $('nt-key').innerHTML = (on ? k('#b98cff', 'Selected region') + k('#5cc8b4', 'Connected to it') : k('#5cc8b4', 'Hub, deeper when high on all three measures')) + k('', 'Signal on its way', 'ac-dot');
 }
 function netNum(x) { return x.toFixed(2).replace('-', '\u2212'); }
 function netRun() {
@@ -12057,26 +12107,25 @@ function netRun() {
   var lim = NET.table[NET.set] || (NET.table[NET.set] = NET_LIMITS.map(function (b) { var x = netMeasure(NET.set, b); return [b, x.links, x.alone, x.global, x.hubs.map(function (h) { return h.r; })]; }));
   var hubs = m.hubs.map(function (h) { return h.r; });
   var h = '<div class="label">Whole network</div><div class="stats" id="nt-stats">' + stat(m.links, 'connections') + stat(m.alone, 'regions with none') + stat(netNum(m.global), 'global efficiency') + stat(netNum(m.local), 'local efficiency') + '</div>' +
-    '<div class="stats" id="nt-hemi">' + stat(netNum(m.left), 'efficiency, left hemisphere') + stat(netNum(m.right), 'efficiency, right hemisphere') + '</div><p class="hint">' + esc(T.efficiency) + '</p>' +
-    '<div class="label">Effect of the limit</div><table class="nt-t" id="nt-limits"><thead><tr><th scope="col">Minimum</th><th scope="col">Connections</th><th scope="col">Global eff.</th><th scope="col">Same hubs</th></tr></thead><tbody>' +
+    '<div class="stats" id="nt-hemi">' + stat(netNum(m.left), 'efficiency, left hemisphere') + stat(netNum(m.right), 'efficiency, right hemisphere') + '</div>' +
+    '<div class="label">Hubs: the most connected regions (' + hubs.length + ')</div>' +
+    (hubs.length ? '<p class="hint">Select one to see its connections on the brain.</p><div class="rank" id="nt-hubs">' + m.hubs.map(function (x) { var nm = actName(x.r), held = NET_LIMITS.filter(function (b, i) { return lim[i][4].indexOf(x.r) >= 0; }).length; return '<button type="button" data-r="' + x.r + '" aria-pressed="' + (NET.sel === x.r) + '" class="' + (NET.sel === x.r ? 'sel' : '') + '" title="' + esc(netName(x.r).full) + '"><span>' + esc(nm.main) + '<small>' + (nm.tag ? esc(nm.tag) + '. ' : '') + x.degree + ' connections, ' + x.strength.toLocaleString('en-GB') + ' streamlines, ' + Math.round(100 * x.between) + '% of shortest routes; hub at ' + held + ' of ' + NET_LIMITS.length + ' limits</small></span></button>'; }).join('') + '</div>' : '<p class="hint">No hub: no connection remains at this limit.</p>') +
+    '<div id="nt-sel" aria-live="polite">' + netSelText() + '</div>';
+  $('nt-tab').innerHTML = '<div class="label">Effect of the limit</div><table class="nt-t" id="nt-limits"><thead><tr><th scope="col">Minimum</th><th scope="col">Connections</th><th scope="col">Global eff.</th><th scope="col">Same hubs</th></tr></thead><tbody>' +
     lim.map(function (l) { return '<tr' + (l[0] === NET.below ? ' class="on"' : '') + '><th scope="row">' + l[0] + '</th><td>' + l[1] + '</td><td>' + netNum(l[3]) + '</td><td>' + l[4].filter(function (r) { return hubs.indexOf(r) >= 0; }).length + ' / ' + hubs.length + '</td></tr>'; }).join('') + '</tbody></table><p class="hint">' + esc(T.effect) + '</p>' +
-    '<div class="label">Hubs (' + hubs.length + ')</div><p class="hint">' + esc(T.hub) + ' ' + esc(T.between) + ' Select a region to see it in violet on the brain, with the regions connected to it.</p>' +
-    '<p class="hint" id="nt-curves">The moving lights stand for signals passing between regions. Each curve joins the middle of one region to the middle of another: it shows that the two are connected, not the path the fibres take or which way signals go. Up to ' + NET_LINKS + ' are drawn: those with the most streamlines, for the chosen region or for each hub.</p>' +
-    (hubs.length ? '<div class="rank" id="nt-hubs">' + m.hubs.map(function (x) { var nm = netName(x.r), held = NET_LIMITS.filter(function (b, i) { return lim[i][4].indexOf(x.r) >= 0; }).length; return '<button type="button" data-r="' + x.r + '" aria-pressed="' + (NET.sel === x.r) + '" class="' + (NET.sel === x.r ? 'sel' : '') + '" title="' + esc(nm.full) + '"><span>' + esc(nm.short) + '<small>' + x.degree + ' connections, ' + x.strength.toLocaleString('en-GB') + ' streamlines, ' + Math.round(100 * x.between) + '% of shortest routes; hub at ' + held + ' of ' + NET_LIMITS.length + ' limits</small></span></button>'; }).join('') + '</div>' : '<p class="hint">No hub: no connection remains at this limit.</p>') +
-    '<div id="nt-sel" aria-live="polite">' + netSelText() + '</div>' +
     '<div class="label">Left and right: streamline terminations</div><table class="nt-t" id="nt-sides"><thead><tr><th scope="col">Network or area</th><th scope="col">Left</th><th scope="col">Right</th><th scope="col">Index</th></tr></thead><tbody>' +
     m.sides.map(function (s) { return '<tr' + (s.name ? '' : ' class="on"') + '><th scope="row">' + esc(s.name === 'Deep regions' ? 'Subcortical' : s.name || 'All') + '<small>' + s.nL + ' and ' + s.nR + ' regions</small></th><td>' + s.L.toLocaleString('en-GB') + '</td><td>' + s.R.toLocaleString('en-GB') + '</td><td>' + (s.index === null ? 'none' : netNum(s.index)) + '</td></tr>'; }).join('') + '</tbody></table><p class="hint">' + esc(T.sides) + '</p><p class="hint">' + esc(T.sizes) + '</p>';
   $('nt-res').innerHTML = h;
   Array.prototype.forEach.call(document.querySelectorAll('#nt-hubs button'), function (b) { b.onclick = function () { var r = +b.getAttribute('data-r'); NET.sel = NET.sel === r ? 0 : r; netPick(); }; });
-  netDots(); refresh();
+  netKey(); netDots(); refresh();
 }
 function netSelText() {
   if (!NET.sel) return '';
-  var L = netLinks(NET.sel); return '<p class="hint"><b>' + esc(netName(NET.sel).full) + '</b>: connected to ' + L.length + (L.length === 1 ? ' region' : ' regions') + '. Most streamlines: ' + L.slice(0, 5).map(function (x) { return esc(netName(x[0]).short) + ' (' + x[1].toLocaleString('en-GB') + ')'; }).join('; ') + '.</p>';
+  var L = netLinks(NET.sel); return '<p class="hint"><b>' + esc(actName(NET.sel).text) + '</b>: connected to ' + L.length + (L.length === 1 ? ' region' : ' regions') + '. Most streamlines: ' + L.slice(0, 5).map(function (x) { return esc(actName(x[0]).main) + ' (' + x[1].toLocaleString('en-GB') + ')'; }).join('; ') + '.</p>';
 }
 function netPick() {
   Array.prototype.forEach.call(document.querySelectorAll('#nt-hubs button'), function (b) { var on = +b.getAttribute('data-r') === NET.sel; b.className = on ? 'sel' : ''; b.setAttribute('aria-pressed', on); });
-  $('nt-sel').innerHTML = netSelText(); netDots(); refresh();   /* another region chosen: its own connections carry the signals */
+  $('nt-sel').innerHTML = netSelText(); netKey(); netDots(); refresh();   /* another region chosen: its own connections carry the signals */
 }
 /* Signals moving along the network's connections, the same pulse the Words tab draws.
    A connection here is a count of streamlines between two regions, so a straight route between
@@ -12105,17 +12154,17 @@ function netDots() {
   pairs.forEach(function (x) { var a = netCentre(x[0]), b = netCentre(x[1]); if (!a || !b) return; var P = netArc(a, b); NET.lines.push(P); for (i = 0; i < 31; i++) seg.push(P[3 * i], P[3 * i + 1], P[3 * i + 2], P[3 * i + 3], P[3 * i + 4], P[3 * i + 5]); });
   if (!NET.lines.length) return;
   var ag = new THREE.BufferGeometry(); ag.setAttribute('position', new THREE.BufferAttribute(new Float32Array(seg), 3));
-  NET.arcs = new THREE.LineSegments(ag, new THREE.LineBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.16, depthWrite: false, depthTest: false }));
+  NET.arcs = new THREE.LineSegments(ag, new THREE.LineBasicMaterial({ transparent: true, opacity: 0.24, depthWrite: false, depthTest: false }));
   NET.arcs.renderOrder = 16; NET.arcs.visible = false; world.add(NET.arcs);
-  var n = 2 * NET_TAIL * NET.lines.length, col = new Float32Array(3 * n), j, d, t, f, o;
-  for (j = 0; j < NET.lines.length; j++) for (d = 0; d < 2; d++) for (t = 0; t < NET_TAIL; t++) { f = (1 - t / NET_TAIL) * (1 - t / NET_TAIL); o = 3 * (2 * NET_TAIL * j + NET_TAIL * d + t); col[o] = f; col[o + 1] = f * 0.86; col[o + 2] = f * 0.58; }
-  var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * n), 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  NET.dots = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffe2a8, vertexColors: true, size: 3, transparent: true, opacity: 0.8, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
+  var n = 2 * NET_TAIL * NET.lines.length, col = new Float32Array(4 * n), j, d, t, f, o;
+  for (j = 0; j < NET.lines.length; j++) for (d = 0; d < 2; d++) for (t = 0; t < NET_TAIL; t++) { f = (1 - t / NET_TAIL) * (1 - t / NET_TAIL); o = 4 * (2 * NET_TAIL * j + NET_TAIL * d + t); col[o] = col[o + 1] = col[o + 2] = 1; col[o + 3] = f; }
+  var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * n), 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 4));
+  NET.dots = new THREE.Points(g, new THREE.PointsMaterial({ vertexColors: true, size: 3, transparent: true, opacity: 0.8, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
   NET.dots.renderOrder = 17; NET.dots.visible = false; world.add(NET.dots); netPulse();
 }
 function netMoving() { return !REDUCE.matches && !!NET.lines && NET.lines.length > 0; }
 function netPulse() {
-  if (!NET.dots) return;
+  if (!NET.dots) return; sigLook(NET.dots, NET.arcs);
   var now = performance.now() / 2200, a = NET.dots.geometry.attributes.position, o = 0;
   NET.lines.forEach(function (L, j) {
     var f = (now + j * 0.11) % 1;                         /* the connections start at different moments, so the network reads as many signals, not one */
@@ -12131,14 +12180,15 @@ function netPulse() {
 /* ---------- Activity simulation (activity.js), the Learning Lab only, on the sample's own connection table (#netref): a short stimulus to one region,
    chosen by a click on the brain or from the list, and its spread, played slowly as a tint on the brain. One tract can be removed: the same stimulus
    is run again and the differences are listed. Runs in the page; nothing is saved. */
-var ACT = { src: 0, cut: '', view: 'whole', K: 1, t: 0, on: false, last: 0, drawn: 0, whole: null, less: null, near: {}, touch: 'none', lines: null, at: null, dots: null, arcs: null, peak: false }, ACT_SLOW = 40, ACT_FIRST = 63, ACT_HUE = 0x5cc8b4;
-function actOk() { return netOk() && brainOk() && typeof TractActivity !== 'undefined'; }
-/* A region's name for this section: the gyrus first, which a student can find, and the atlas's own label after it */
-function actName(r) {
-  var n = netName(r), g = TractActivity.GYRI[r - 17], side = n.side === 'L' ? 'Left ' : 'Right ', p = n.full.split(' \u00b7 '), main, tag = '';
-  if (g) { main = side + g; tag = p[1] || ''; } else main = p[0].replace(/^Cerebellum (.*?) \((L|R)\)$/, function (m, a) { return side + 'cerebellum, ' + a; });
-  return { main: main, tag: tag, text: main + (tag ? ' (' + tag + ')' : ''), html: esc(main) + (tag ? '<small>' + esc(tag) + '</small>' : '') };
+var ACT = { src: 0, cut: '', view: 'whole', K: 1, t: 0, on: false, last: 0, drawn: 0, whole: null, less: null, near: {}, touch: 'none', lines: null, at: null, dots: null, arcs: null, peak: false }, ACT_SLOW = 40, ACT_FIRST = 63, ACT_HUE = 0x5cc8b4, SIGNAL = { dark: 0xffffff, light: 0x16202a };   /* a signal on its way: white, or near black on a light page. Amber is kept for what can be pressed */
+function sigDay() { return !!(THEME[DES.theme] || THEME.studio).light; }
+function sigLook(points, arcs) {   /* the colours of moving signals and their curves, in Word simulator, Network and Activity alike; pale lights add up on a dark page and would vanish on a light one */
+  var day = sigDay(), c = day ? SIGNAL.light : SIGNAL.dark;
+  if (points) { points.material.color.setHex(c); points.material.blending = day ? THREE.NormalBlending : THREE.AdditiveBlending; }
+  if (arcs) arcs.material.color.setHex(day ? 0x5b6978 : 0x8d9cac);
 }
+function actOk() { return netOk() && brainOk() && typeof TractActivity !== 'undefined'; }
+function actName(r) { return regGyrus(r, netData().names[r - 1], wordsData().centres[r - 1]); }
 function actNow() { return ACT.view === 'cut' && ACT.less ? ACT.less : ACT.whole; }
 function actNet(skip) { var N = netData(); ACT.way = ACT.way || TractActivity.ways(TractWords.flow, TractWords.reversed, N.names, wordsData().centres); return TractActivity.build(N.json, N.R, N.start, skip, ACT.way); }
 function actPct(x) { x *= 100; return x < 0.1 ? 'under 0.1' : x < 10 ? x.toFixed(1) : Math.round(x) + ''; }
@@ -12262,7 +12312,7 @@ function actDots() {
   });
   if (!ACT.lines.length) return;
   var ag = new THREE.BufferGeometry(); ag.setAttribute('position', new THREE.BufferAttribute(new Float32Array(seg), 3));
-  ACT.arcs = new THREE.LineSegments(ag, new THREE.LineBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.12, depthWrite: false, depthTest: false }));
+  ACT.arcs = new THREE.LineSegments(ag, new THREE.LineBasicMaterial({ transparent: true, opacity: 0.2, depthWrite: false, depthTest: false }));
   ACT.arcs.renderOrder = 16; ACT.arcs.visible = false; world.add(ACT.arcs);
   var n = ACT_TAIL * ACT.lines.length, g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * n), 3));
@@ -12278,8 +12328,8 @@ function actDot() {   /* a soft round light: without a picture three.js draws a 
 function actMoving() { return !!ACT.lines && ACT.lines.length > 0 && !(REDUCE.matches && !ACT.on); }   /* with reduced motion nothing travels unless the person pressed Play */
 function actPulse() {
   if (!ACT.dots) return;
-  var ap = ACT.dots.geometry.attributes.position, ac = ACT.dots.geometry.attributes.color, o = 0, co = 0, day = !!(THEME[DES.theme] || THEME.studio).light, hue = day ? [0.62, 0.24, 0] : [1, 0.8, 0.45];
-  ACT.dots.material.blending = day ? THREE.NormalBlending : THREE.AdditiveBlending;   /* pale lights vanish on a light page: there they are dark orange */
+  var ap = ACT.dots.geometry.attributes.position, ac = ACT.dots.geometry.attributes.color, o = 0, co = 0, hue = [1, 1, 1];
+  sigLook(ACT.dots, ACT.arcs);
   ACT.lines.forEach(function (L, j) {
     var f = ACT.at[j] > 0 ? ACT.t / ACT.at[j] : 1, gone = f >= 1, i, k;   /* the head is where the signal has got to, by the model's own arrival time */
     for (i = 0; i < ACT_TAIL; i++) {
@@ -12392,7 +12442,7 @@ function brainSolid(v) {   /* the opacity slider's top end: from glass to a soli
 }
 function brainTint() { if (exLike()) { if (!BR.ex) regionShapes({}); exPaint(); return; } if (BR.ex) exLeave();   /* region id -> share 0..1 of the tint, and which tint; recoloured only when they change */
   var T = THEME[DES.theme] || THEME.studio, tint = {}, hue = null, pick = 0, md = bundles.length ? amapLinkData() : null;   /* the wiring map's stations and names: on screen only, never saved */
-  if (S.mode === 'words' && wordsOk() && WD.lit.length) { hue = 0xf2b84b; WD.lit.forEach(function (x) { tint[x.r] = x.share; }); }
+  if (S.mode === 'words' && wordsOk() && WD.lit.length) { hue = ACT_HUE; WD.lit.forEach(function (x) { tint[x.r] = x.share; }); }
   else if (S.mode === 'net' && netOk()) { hue = 0x5cc8b4; tint = netTint(); pick = NET.sel; }
   else if (S.mode === 'act' && actOk() && ACT.src) { hue = ACT_HUE; tint = actTint(); pick = ACT.src; }
   else if (S.mode === 'tracts' && S.region) { hue = EX_PICK; tint = frTint(); }
@@ -12586,7 +12636,7 @@ function brainHit() {   /* regions with grey matter inside the damage ball: corn
   deep.children.forEach(function (m) { if (m.userData.region === undefined) return; var Q = m.geometry.attributes.position.array; for (var j = 0; j < Q.length; j += 3) if ((Q[j] - c[0]) * (Q[j] - c[0]) + (Q[j + 1] - c[1]) * (Q[j + 1] - c[1]) + (Q[j + 2] - c[2]) * (Q[j + 2] - c[2]) <= r2) { out[m.userData.region] = 1; break; } });
   return Object.keys(out).map(Number);
 }
-var LAB = { centre: null, r: 8, of: null, tracts: null, res: null, cut: {}, mesh: new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshBasicMaterial({ color: 0xff5a4a, transparent: true, opacity: 0.45, depthWrite: false, depthTest: false })) };   /* drawn over the tracts, so it never hides inside them */
+var LAB = { own: false, centre: null, r: 8, of: null, tracts: null, res: null, cut: {}, mesh: new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshBasicMaterial({ color: 0xff5a4a, transparent: true, opacity: 0.45, depthWrite: false, depthTest: false })) };   /* drawn over the tracts, so it never hides inside them */
 LAB.mesh.visible = false; LAB.mesh.renderOrder = 15; world.add(LAB.mesh);
 var LAB_AXES = [['Left–right (x)', 0, -70, 70, 'left', 'right'], ['Posterior–anterior (y)', 1, -105, 70, 'posterior', 'anterior'], ['Inferior–superior (z)', 2, -60, 80, 'inferior', 'superior']];
 /* ---------- the brain cut open (the Learning Lab): one flat cut along the midline, across the brain or level with the eyes, moved with a slider ----------
@@ -12889,10 +12939,13 @@ function exHit(e) {   /* the named part under the pointer: on the cut face, the 
 function exClick(e) { var w = exHit(e); if (!w) exPick(null); else if (w.key) { var p = TractStructures.parse(w.key); exPick(p.base, p.side === 'M' ? null : p.side); } }
 function exPick(base, side) {
   if (S.mode !== 'explore' && base) setMode('explore');
-  var r = base && exRow(base); EX.sel = r ? base : null; EX.side = r && side && r.sides.indexOf(side) >= 0 ? side : null; if (!r) EX.tracts = false;
+  var r = base && exRow(base), was = EX.sel; EX.sel = r ? base : null; EX.side = r && side && r.sides.indexOf(side) >= 0 ? side : null; if (!r) EX.tracts = false;
   if (r) { EX.off[base] = false; EX.open[r.d.group] = true; if (EX.tracts && !exEnds().length) EX.tracts = false; if (EX.side && S.hemi !== 'B' && S.hemi !== EX.side) exHemi('B'); }
   exList(); exCard(); refresh();
-  var row = r && $('ex-list').querySelector('[data-b="' + base + '"]'); if (row) row.scrollIntoView({ block: 'nearest' });
+  var row = r && $('ex-list').querySelector('[data-b="' + base + '"]'); if (row && threePanel()) row.scrollIntoView({ block: 'nearest' });
+  if (!threePanel() && S.mode === 'explore') {   /* a phone: the card stands above the list, so choosing brings it into view and closing goes back to the row */
+    row = was && !r && $('ex-list').querySelector('[data-b="' + was + '"]'); if (r) $('pane-explore').scrollTop = 0; else if (row) row.scrollIntoView({ block: 'center' });
+  }
 }
 function exFace() {   /* one hemisphere shown, a part of its inner face chosen, and the view on its outer side: turn to the side where it can be seen */
   if (EX.sel && S.hemi !== 'B' && EX_FACE.test(EX.sel) && Math.sin(cam.theta) * Math.sin(cam.phi) * (S.hemi === 'L' ? 1 : -1) < 0.2) { var z = cam.r; goView(S.hemi === 'L' ? 'right' : 'left'); cam.r = z; }   /* the visitor's zoom is kept */
@@ -12923,18 +12976,18 @@ function exList() {
   el.innerHTML = h; $('ex-all').disabled = !any;
   Array.prototype.forEach.call(el.querySelectorAll('[data-some="1"]'), function (c) { c.indeterminate = true; });
 }
-function exCap() { var r = EX.sel && S.mode === 'explore' && !threePanel() && exRow(EX.sel); $('pick-cap').hidden = !r; if (r) $('pick-cap').innerHTML = '<b>' + esc(r.d.name) + '.</b> ' + esc(r.d.what); }
-function exCard() { exCap();
+function exCard() {
   var el = $('ex-card'), r = EX.sel && exRow(EX.sel), W = TractStructures.WORDS; if (!r && EX.colour === 'artery') { el.innerHTML = exArtKey(); exArtWire(); return; } if (!r) { el.innerHTML = '<p class="hint">Select a part on the brain or in the list. Its name, function and the tracts that end in it appear here.</p>'; return; }
   var d = r.d, side = EX.side || (r.sides[0] !== 'M' && S.hemi !== 'B' ? S.hemi : null), ends = exEnds(), g = TractStructures.GROUPS.filter(function (x) { return x[0] === d.group; })[0][1], alone = exAlone([EX.sel]), sides = r.sides.length > 1;
   var h = '<div class="chead"><div class="kind">' + esc(g) + (side ? ' · ' + (side === 'L' ? 'Left' : 'Right') : '') + '</div><h2>' + esc(d.name) + '</h2></div>';
   if (sides && S.hemi === 'B') h += '<div class="seg" id="ex-side-seg" role="group" aria-label="Hemisphere of this part"><button type="button" data-v="L" aria-pressed="' + (EX.side === 'L') + '">Left</button><button type="button" data-v="B" aria-pressed="' + !EX.side + '">Both</button><button type="button" data-v="R" aria-pressed="' + (EX.side === 'R') + '">Right</button></div>';
   h += '<p>' + esc(d.what) + '</p>'; var tm = TractTerritory.of(EX.sel);
-  h += '<p class="real">' + esc(W.real + (tm ? ' ' + W.realArt : '')) + '</p>';   /* what is measured, averaged or drawn, in plain words beside the part, not only in the fold below */
+  var acts = '<div class="row"><button class="mini" type="button" id="ex-solo" aria-pressed="' + alone + '">' + (alone ? 'Show all' : 'Isolate') + '</button>' + (ends.length ? '<button class="mini" type="button" id="ex-tr" aria-pressed="' + EX.tracts + '">' + (EX.tracts ? 'Hide tracts' : 'Show its tracts') + '</button>' : '') + '<button class="mini" type="button" id="ex-close">Close</button></div>';
+  h += acts;   /* what it is, then what can be done with it, then the rest */
   if (tm) h += '<div id="ex-blood"><div class="label">' + TractTerritory.WORDS.label + '</div><p>' + esc(TractTerritory.T[tm][0]) + (TractTerritory.ALSO[EX.sel] ? '. ' + esc(TractTerritory.ALSO[EX.sel]) : '.') + '</p></div>';
-  h += '<div class="row"><button class="mini" type="button" id="ex-solo" aria-pressed="' + alone + '">' + (alone ? 'Show all' : 'Isolate') + '</button>' + (ends.length ? '<button class="mini" type="button" id="ex-tr" aria-pressed="' + EX.tracts + '">' + (EX.tracts ? 'Hide tracts' : 'Show its tracts') + '</button>' : '') + '<button class="mini" type="button" id="ex-close">Close</button></div>';
   if (!/ventricle/.test(EX.sel)) h += '<div class="group" id="ex-ends"><div class="label">' + W.ends + '</div>' + (ends.length ? '<div class="rank">' + ends.map(function (x, i) { return '<button type="button" data-i="' + i + '"><span>' + esc(tractLabel(x[0])) + '</span><span>' + x[1] + '%</span></button>'; }).join('') + '</div><p class="hint">' + W.endsHow + '</p>' : '<p class="hint">' + W.none + '</p>') + '</div>';
   if (exHidden(EX.sel)) h += '<p class="hint">' + W.hidden + '</p>';
+  h += '<p class="real">' + esc(W.real + (tm ? ' ' + W.realArt : '')) + '</p>';   /* what is measured, averaged or drawn, in plain words on the card, not only in the fold below */
   h += '<details class="srcs"><summary>Sources and limits</summary><ul><li>' + W.general + '</li><li>' + W.credit + '</li><li>' + W.limit + '</li></ul></details>';
   el.innerHTML = h;
   $('ex-solo').onclick = function () { if (alone) exAll(); else exIsolate([EX.sel]); $('ex-solo').focus(); };
@@ -12960,17 +13013,49 @@ seg('ex-hemi', function (v) { exHemi(v); exFace(); }); seg('ex-colour', function
 /* ---------- the Learning Lab's sections and its start page ----------
    On three panels the sections are one row of tabs across the page (the same tabs, moved); on a phone they are the sheet's tabs. The start page asks what
    to study: one search over tracts, structures, lesion sites, topics and the head's layers, and a tile for each section. */
-var LOP = { tract: 14 }, SEC_WORDS = { explore: 'Explore', tracts: 'Pathways', tract: 'Pathways', words: 'Topics', stim: 'Word simulator', dia: 'Diagrams', lab: 'Cases', quiz: 'Test yourself', map: 'Connectivity map', net: 'Network', act: 'Activity' };
+var LOP = { tract: 14 }, SEC_WORDS = { explore: 'Structures', tracts: 'Pathways', tract: 'Pathways', words: 'Word simulator', dia: 'Diagrams', lesion: 'Lesion lab', lab: 'Cases', quiz: 'Test yourself', map: 'Connectivity map', net: 'Network', act: 'Activity' };
+/* The sections stand in three groups by what a visitor comes to do, and only the open group's sections are in the row: [key, its button, its sections].
+   The head page belongs to two of them as a link (SEC_LINKS). The start page has the same groups in the same order. */
+var SEC_GROUPS = [['explore', 'Explore', ['explore', 'tracts', 'tract', 'map', 'net']], ['learn', 'Learn', ['dia', 'lab', 'quiz']], ['sim', 'Simulate', ['words', 'lesion', 'act']]];
+var SEC_LINKS = [['explore', 'tab-head'], ['sim', 'tab-nt']], SEC_LAST = {};   /* SEC_LAST: the section each group was left at, for this visit */
+var START_TRACTS = [['CST_L', 'Corticospinal tract'], ['AF_L', 'Arcuate fasciculus'], ['OR_L', 'Optic radiation']];
+function secKey() { var k = curTab(); return k === 'lab' && LAB.own ? 'lesion' : k; }   /* two sections share a panel with another one */
+function secGroup(k) { return SEC_GROUPS.filter(function (g) { return g[2].indexOf(k) >= 0; })[0] || SEC_GROUPS[0]; }
+function secShown(t) { return !t.hidden && !t.classList.contains('sec-off'); }
+function secRow(k) {   /* the row under a group: its own sections, the others out of the way */
+  if (ROOM !== 'learn' || !$('sec-groups')) return; var g = secGroup(k); SEC_LAST[g[0]] = k;
+  SEC_GROUPS.forEach(function (x) { x[2].forEach(function (s) { $('tab-' + s).classList.toggle('sec-off', x !== g); }); });
+  SEC_LINKS.forEach(function (l) { $(l[1]).hidden = l[0] !== g[0]; });
+  Array.prototype.forEach.call($('sec-groups').children, function (b) { if (b.getAttribute('data-g') === g[0]) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
+  $('tabs').setAttribute('aria-label', g[1]);
+}
+function secOpen(g) {   /* a group's button: the section it was left at, or its first */
+  var x = SEC_GROUPS.filter(function (y) { return y[0] === g; })[0], on = x[2].filter(function (s) { return tabAvail(s); }), was = SEC_LAST[g], k;
+  if ((was === 'tract' || was === 'tracts') && on.indexOf(was) < 0) was = was === 'tract' ? 'tracts' : 'tract';   /* Pathways is one tab on a computer and another on a phone */
+  k = was && on.indexOf(was) >= 0 ? was : on[0];
+  if (k && secGroup(secKey()) !== x) $('tab-' + k).onclick();
+}
+function labGo(own) { LAB.own = !!own; if (own) SGN.i = -1; setMode('lab'); $('pane-lab').scrollTop = 0; }   /* the Lesion lab is a section of its own on the panel it shares with Cases */
 function learnTabs() { if (ROOM === 'learn') Object.keys(SEC_WORDS).forEach(function (k) { $('tab-' + k).textContent = SEC_WORDS[k]; }); }
 function learnArrange(three) {
   if (ROOM !== 'learn') return; var row = $('tabrow'), det = $('details'), hd = LOP.head;
   if (!hd) {
     hd = LOP.head = document.createElement('div'); hd.id = 'det-head'; hd.innerHTML = '<span class="label">Details</span>';
-    var gap = document.createElement('span'); gap.className = 'tabgap'; gap.setAttribute('role', 'presentation'); gap.textContent = 'Connections';
-    TABS.forEach(function (k) { if (k === 'map') $('tabs').appendChild(gap); $('tabs').appendChild($('tab-' + k)); });
-    var st = document.createElement('button'); st.type = 'button'; st.className = 'tab'; st.id = 'to-start'; st.textContent = 'Start'; st.title = 'The start page: search everything, or choose a section'; st.onclick = function () { startPage(true); }; row.insertBefore(st, $('tabs'));
+    var gs = document.createElement('div'); gs.id = 'sec-groups'; gs.setAttribute('role', 'group'); gs.setAttribute('aria-label', 'Groups of sections');
+    gs.innerHTML = SEC_GROUPS.map(function (g) { return '<button type="button" class="sec-g" data-g="' + g[0] + '">' + g[1] + '</button>'; }).join('');
+    Array.prototype.forEach.call(gs.children, function (b) { b.onclick = function () { secOpen(b.getAttribute('data-g')); }; });
+    var line = document.createElement('div'); line.id = 'sec-line'; row.insertBefore(line, $('tabs')); line.appendChild($('tabs')); line.appendChild($('tab-head')); line.appendChild($('tab-nt')); row.insertBefore(gs, line);
+    SEC_GROUPS.forEach(function (g) { g[2].forEach(function (k) { $('tabs').appendChild($('tab-' + k)); }); });
+    var st = document.createElement('button'); st.type = 'button'; st.className = 'tab'; st.id = 'to-start'; st.textContent = 'Start'; st.title = 'The start page: search everything, or choose a section'; st.onclick = function () { startPage(true); }; row.insertBefore(st, gs);
+    var vs = document.createElement('select'); vs.id = 'view-sel'; vs.setAttribute('aria-label', 'Turn the brain to a view'); vs.innerHTML = '<option value="">View</option>';   /* a phone: the six view buttons as one list, on one line with the rest */
+    Array.prototype.forEach.call(document.querySelectorAll('#views [data-view]'), function (b) { var o = document.createElement('option'); o.value = b.getAttribute('data-view'); o.textContent = o.value === 'left' || o.value === 'right' ? (o.value === 'left' ? 'Left' : 'Right') : { front: 'Anterior', back: 'Posterior', top: 'Superior', bottom: 'Inferior' }[o.value]; vs.appendChild(o); });
+    vs.onchange = function () { if (vs.value) goView(vs.value); vs.value = ''; }; $('zoombar').insertBefore(vs, $('zoombar').firstChild);
+    var tr = document.createElement('div'); tr.className = 'row'; tr.id = 'tract-try'; tr.innerHTML = START_TRACTS.map(function (t) { return '<button class="mini" type="button" data-t="' + t[0] + '">' + esc(t[1]) + '</button>'; }).join('');   /* a first tract, one click away */
+    Array.prototype.forEach.call(tr.children, function (b) { b.onclick = function () { var B = bundles.filter(function (x) { return x.d.id === b.getAttribute('data-t'); })[0]; if (B) select(B); }; });
+    $('tract-empty').innerHTML = '<span>' + esc($('tract-empty').textContent) + ' To start, open one of these:</span>'; $('tract-empty').appendChild(tr);
     row.insertBefore($('back-btn'), st);                 /* Back sits at the head of the section row, which is on screen in every section */
   }
+  if (three) $('views').appendChild($('spin')); else $('zoombar').insertBefore($('spin'), $('lec'));
   if (three) { $('rail').insertBefore(row, $('rail').firstChild); det.insertBefore(hd, det.firstChild); hd.appendChild($('fold-r')); $('pane-tracts').appendChild($('ex-side')); $('view-bar').insertBefore($('g-ex'), $('g-save')); $('view-bar').insertBefore($('g-cut'), $('g-save')); }
   else { row.appendChild($('fold-r')); if (hd.parentNode) hd.parentNode.removeChild(hd);   /* the button leaves first: it sits in this heading, and is not found once the heading is off the page */
     det.insertBefore(row, det.firstChild); $('pane-explore').appendChild($('ex-side')); $('ex-side').insertBefore($('g-ex'), $('ex-side').children[1]); $('ex-side').insertBefore($('g-cut'), $('ex-side').children[1]); }
@@ -12988,8 +13073,9 @@ function learnView(v) {
   if (SEC_LINK.indexOf(S.mode) >= 0) v.sec = S.mode;
   if (CUT.axis) v.cut = [CUT.axis, CUT.at[CUT.axis]].concat(CUT.flip ? [1] : []);
   if (S.mode === 'quiz' && (QZ.topic !== 'tracts' || QZ.how !== 'choose')) v.quiz = [QZ.topic, QZ.how];
+  if (S.mode === 'lab' && LAB.own) v.lesion = 1;
   if (S.mode === 'lab' && typeof SGN !== 'undefined' && SGN.i >= 0) v.cas = [SGN.i];   /* which case is open, so a step back closes it and a link opens it */
-  if (S.mode === 'words' && (TP.own || TP.key)) v.topic = TP.own ? 'own' : TP.key;
+  if (S.mode === 'words' && TP.key) v.topic = TP.key;
   if (S.mode === 'dia') v.dia = [DIA.fig].concat(DIA.fig === 'cord' ? [DIA.level, DIA.cut] : DIA.fig === 'stem' ? [DIA.stem, DIA.stroke] : [DIA.nt, DIA.step]);
   if (S.mode !== 'explore') return;
   if (EX.colour === 'artery') v.art = EX.terr || 'all';
@@ -13003,7 +13089,8 @@ function learnClean(v, o, num) {   /* only known sections, axes and parts pass *
   if (Array.isArray(v.cut) && typeof v.cut[0] === 'string' && Object.prototype.hasOwnProperty.call(CUT_AX, v.cut[0])) { var a = CUT_AX[v.cut[0]]; o.cut = [v.cut[0], Math.round(num(v.cut[1], a[1], a[2], 0))].concat(+v.cut[2] === 1 ? [1] : []); }
   if (Array.isArray(v.dia) && typeof TractCord !== 'undefined') { var dk = { cord: [TractCord.LEVELS, TractCord.CUTS], stem: [TractStem.LEVELS, TractStem.CUTS], neuron: [TractNeuron.NT, [0, 1, 2, 3, 4]] }, has = Object.prototype.hasOwnProperty, df = v.dia[0]; if (typeof df === 'string' && has.call(dk, df) && dk[df].every(function (x, i) { var k = v.dia[i + 1]; return (typeof k === 'string' || typeof k === 'number') && has.call(x, k) && k !== 'length'; })) o.dia = v.dia.slice(0, 3); }
   if (Array.isArray(v.quiz) && typeof TractQuiz !== 'undefined' && TractQuiz.TOPICS.some(function (t) { return t[0] === v.quiz[0]; })) o.quiz = [v.quiz[0], v.quiz[1] === 'type' || (v.quiz[1] === 'find' && v.quiz[0] === 'parts') ? v.quiz[1] : 'choose'];
-  if (typeof TractTopics !== 'undefined' && typeof v.topic === 'string' && (v.topic === 'own' || TractTopics.get(v.topic))) o.topic = v.topic;
+  if (typeof TractTopics !== 'undefined' && typeof v.topic === 'string' && TractTopics.get(v.topic)) o.topic = v.topic;
+  if (+v.lesion === 1) o.lesion = 1;
   if (Array.isArray(v.cas) && typeof TractCases !== 'undefined') { var ci = Math.round(num(v.cas[0], 0, TractCases.LIST.length - 1, -1)); if (ci >= 0) o.cas = [ci]; }
   if (typeof TractTerritory !== 'undefined' && (v.art === 'all' || TractTerritory.KEYS.indexOf(v.art) >= 0)) o.art = v.art;
   if (Array.isArray(v.part) && own(v.part[0])) o.part = [v.part[0], v.part[1] === 'L' || v.part[1] === 'R' ? v.part[1] : 'B'].concat(+v.part[2] === 1 ? [1] : []);
@@ -13018,8 +13105,9 @@ function learnApply(v) {
     var qt = v.quiz ? v.quiz[0] : 'tracts', qh = v.quiz ? v.quiz[1] : 'choose';
     if (qt !== QZ.topic || qh !== QZ.how) qzSet(qt, qh);  /* the same topic: the question in progress stays, because the step back was about something else */
   }
-  if (v.sec === 'words') { TP.own = v.topic === 'own'; if (!TP.own) TP.key = v.topic || null; }
-  if (v.sec) setMode(v.sec);
+  var word = v.sec === 'words' && !v.topic && TP.key ? TP.word : ''; if (v.sec === 'words') TP.key = v.topic || null;
+  if (v.sec === 'lab') LAB.own = v.lesion === 1;
+  if (v.sec) setMode(v.sec); if (word) wordsType(word);     /* Back from a topic: the word it took the place of */
   if (v.sec === 'lab' && typeof SGN !== 'undefined') { var ci = v.cas ? v.cas[0] : -1; if (ci !== SGN.i) { if (ci < 0) sgnLeave(); else sgnStart(ci); } }   /* the link says which case is open, if any */
   if (v.sec === 'explore' && exOk()) { if (v.art) exArtGo(v.art); else if (EX.colour === 'artery') $('ex-colour').querySelector('[data-v=natural]').click(); }
   if (v.sec === 'explore' && exOk()) {
@@ -13042,7 +13130,7 @@ var WORD_HELP = [
   ['white matter', 'White matter', 'Axons wrapped in myelin, joining one patch of grey matter to another. The pale tissue on a cut face, and what the tracts run in.', function () { setMode('explore'); cutSet('x', 0); }],
   ['cortex cortical layers', 'Cortex', 'The folded sheet of grey matter over the brain, about six cell layers thick.', 'head.html'],
   ['tract tracts bundle pathway fibre fiber', 'Tract', 'A bundle of axons running together between two places. The 87 here come from an atlas, as drawn lines.', function () { setMode('tracts'); }],
-  ['lesion damage infarct stroke', 'Lesion', 'A patch of damaged tissue. Place one on the brain and the page shows which tracts it cuts.', function () { setMode('lab'); }]
+  ['lesion damage infarct stroke', 'Lesion', 'A patch of damaged tissue. Place one on the brain and the page shows which tracts it cuts.', function () { labGo(true); }]
 ];
 function startFind(q) {   /* [{ kind, name, go }]: what the typed words find, a few of each kind */
   q = q.trim().toLowerCase(); if (q.length < 2) return []; var out = [], ws = q.split(/[^a-z0-9]+/).filter(function (w) { return w && !/^(a|an|and|the|of|in|on|or|with|side|one)$/.test(w); }), hit = function (s) { s = ' ' + s.toLowerCase().replace(/[^a-z0-9]+/g, ' '); return ws.length > 0 && ws.every(function (w) { return s.indexOf(' ' + w) >= 0; }); };
@@ -13051,37 +13139,46 @@ function startFind(q) {   /* [{ kind, name, go }]: what the typed words find, a 
   var lines = FIND.lines(USES, q), tr = {}, both = [];
   bundles.forEach(function (B) { var f = FIND.one(B, q, lines, LINKS); if (f === null || tr[B.meta.name]) return; tr[B.meta.name] = 1; both.push([f < 0 ? 0 : 1, B]); });
   both.sort(function (a, b) { return a[0] - b[0]; }); var asTract = function (x) { out.push({ kind: 'Tract', name: x[1].meta.name, go: function () { select(x[1]); } }); }; both = both.slice(0, 6); both.filter(function (x) { return !x[0]; }).forEach(asTract);
-  if (exOk()) TractTopics.LIST.forEach(function (t) { if (hit(t.name + ' ' + t.words)) out.push({ kind: 'Topic', name: t.name, go: function () { TP.key = t.key; wordsGo(false); } }); });   /* a page about the word comes before the tracts whose text only mentions it */
+  if (exOk()) TractTopics.LIST.forEach(function (t) { if (hit(t.name + ' ' + t.words)) out.push({ kind: 'Topic', name: t.name, go: function () { TP.key = t.key; setMode('words'); $('pane-words').scrollTop = 0; } }); });   /* a page about the word comes before the tracts whose text only mentions it */
   both.filter(function (x) { return x[0]; }).forEach(asTract);
-  if (labOk()) TractDamage.CASES.forEach(function (k, i) { if (hit(k.name + ' lesion damage ' + k.why)) out.push({ kind: 'Lesion site', name: k.name, go: function () { SGN.i = -1; setMode('lab'); $('lab-cases').children[i].click(); } }); });
-  if (labOk()) TractCases.LIST.forEach(function (k, i) { if (hit('case stroke '.slice(0, k.art ? 12 : 5) + k.name + ' ' + (k.words || '') + ' ' + k.signs.join(' '))) out.push({ kind: 'Case', name: k.name, go: function () { setMode('lab'); sgnStart(i); } }); });
+  if (labOk()) TractDamage.CASES.forEach(function (k, i) { if (hit(k.name + ' lesion damage ' + k.why)) out.push({ kind: 'Lesion site', name: k.name, go: function () { labGo(true); $('lab-cases').children[i].click(); } }); });
+  if (labOk()) TractCases.LIST.forEach(function (k, i) { if (hit('case stroke '.slice(0, k.art ? 12 : 5) + k.name + ' ' + (k.words || '') + ' ' + k.signs.join(' '))) out.push({ kind: 'Case', name: k.name, go: function () { labGo(false); sgnStart(i); } }); });
   if (diaOk()) DIA_WORDS.forEach(function (x) { if (hit(x[0] + ' ' + x[1])) out.push({ kind: 'Diagram', name: x[0], go: function () { Object.keys(x[2]).forEach(function (k) { DIA[k] = x[2][k]; }); setMode('dia'); } }); });
   if (exOk()) TractQuiz.TOPICS.forEach(function (t) { if (hit('quiz test yourself question practice exam ' + t[1])) out.push({ kind: 'Quiz', name: t[1], go: function () { qzSet(t[0], QZ.how); setMode('quiz'); } }); });
   if (exOk()) TractTerritory.KEYS.forEach(function (k) { var t = TractTerritory.T[k]; if (hit(t[0] + ' ' + k + ' territory blood supply stroke infarct ' + t[3])) out.push({ kind: 'Territory', name: t[0], go: function () { setMode('explore'); exPick(null); exArtGo(k); } }); });
   HEAD_WORDS.forEach(function (x) { if (hit(x[0] + ' ' + x[1])) out.push({ kind: 'Head layer', name: x[0], href: 'head.html' + (x[2] ? '#show=' + x[2] : '') }); });
   WORD_HELP.forEach(function (x) { if (hit(x[1] + ' ' + x[0])) out.push(typeof x[3] === 'string' ? { kind: 'Word', name: x[1], note: x[2], href: x[3] } : { kind: 'Word', name: x[1], note: x[2], go: x[3] }); });
-  if (wordsOk()) { var m = TractWords.match(wordsData(), q); if (m.hits.length) out.push({ kind: 'Topic', name: 'Brain areas studied with “' + q + '”', go: function () { wordsGo(true); $('wd-in').value = WD.text = q; wordsRun(); } }); }
+  if (wordsOk()) { var m = TractWords.match(wordsData(), q); if (m.hits.length) out.push({ kind: 'Topic', name: 'Brain areas studied with “' + q + '”', go: function () { TP.key = null; setMode('words'); wordsType(q); $('pane-words').scrollTop = 0; } }); }
   return out;
 }
-var START_TILES = [
-  ['explore', 'Explore the brain', 'Name the main gyri, deep nuclei and ventricles. Cut the brain open at any level.'],
-  ['tracts', 'Pathways', 'The 87 tracts of the HCP-1065 atlas: where they run, what they connect and what they do.'],
-  ['words', 'Topics', 'Memory, language, fear, sleep and nine more: the parts, a classic study and what is debated.'],
-  ['stim', 'Word simulator', 'Type a word or a thought, such as fear, faces or sleep, and see which regions studies report for it and the tracts that end there.'],
-  ['dia', 'Diagrams', 'The spinal cord, the brainstem with its cranial nerves, and a neuron and synapse, all drawn to click through.'],
-  ['lab', 'Cases', 'Work out where the lesion is from the signs, or place a lesion and see what it cuts.'],
-  ['quiz', 'Test yourself', 'Tracts, structures, arteries, cranial nerves, syndromes and synapses. Choose, type or point.'],
-  ['map', 'Connections', 'The connectivity map, network measures and a simulation of spreading activity.'],
-  ['head', 'Head layers', 'From the scalp to the cortex: skull, meninges, fluid, vessels and neurons.']
-];
-/* named starting points for the things a tile's name does not say out loud: [label, note, where to go] */
+var START_TILES = {   /* what each section gives, under the name it has in the row */
+  explore: 'The main gyri, deep nuclei and ventricles by name, and the brain cut open at any level.',
+  tracts: 'The 87 tracts of the HCP-1065 atlas: where they run, what they connect and what they do.',
+  map: 'Which regions each tract joins, drawn as a map of lines and nodes.',
+  net: 'The regions with many connections, and how few steps separate any two.',
+  'tab-head': 'From the scalp to the cortex: skull, meninges, fluid, vessels and neurons.',
+  dia: 'The spinal cord, the brainstem with its cranial nerves, and a neuron with its synapse.',
+  words: 'Type a word such as fear or faces, or open one of 13 topics. The brain shows where studies report activity for a word, not a real thought.',
+  lesion: 'Place a lesion and see which tracts it cuts and what each loss can mean.',
+  act: 'Stimulate one region and follow the signal along the connections of the atlas.',
+  'tab-nt': 'Dopamine, serotonin, noradrenaline and acetylcholine, from the cells that make them to the areas they reach.',
+  lab: 'Thirteen cases: read the signs, then work out where the damage is.',
+  quiz: 'Tracts, structures, arteries, cranial nerves, syndromes and synapses. Choose, type or point.'
+};
+/* named starting points for the things a section's name does not say out loud: [label, note, where to go] */
 var START_JUMPS = [
-  ['Transmitter systems', 'Dopamine, serotonin, noradrenaline and acetylcholine, from the cells that make them to the areas they reach.', 'head.html#show=da,ht,ne,ach'],
-  ['Word simulator', 'Type a word or a thought such as fear, faces or sleep and see where studies report activity. It shows reported findings, not a real thought.', function () { wordsGo(true); }],
   ['Action potential', 'Watch one calculated from the Hodgkin-Huxley equations, with threshold and the refractory period.', function () { DIA.fig = 'neuron'; setMode('dia'); }],
-  ['Work out a stroke from the signs', 'Thirteen cases: read the signs, choose where the lesion is, then see the answer and its source.', function () { setMode('lab'); }],
+  ['Work out a stroke from the signs', 'Read the signs, choose where the lesion is, then see the answer and its source.', function () { labGo(false); }],
   ['Connect Claude', 'Ask questions about any tract, structure or topic in plain words, with answers from this site and links to the 3D view.', 'claude.html']
 ];
+function startTiles() {   /* one heading for each group, its sections under it, then its page of the layered head */
+  return SEC_GROUPS.map(function (g) {
+    var links = SEC_LINKS.filter(function (l) { return l[0] === g[0]; }).map(function (l) { return l[1]; });
+    return '<section class="ls-group" aria-labelledby="ls-g-' + g[0] + '"><h3 class="ls-sub" id="ls-g-' + g[0] + '">' + g[1] + '</h3><div class="ls-tiles">' + g[2].filter(function (k) { return START_TILES[k]; }).map(function (k) {
+      return '<button class="ls-tile" type="button" data-k="' + k + '"><b>' + esc(SEC_WORDS[k]) + '</b><span>' + esc(START_TILES[k]) + '</span></button>'; }).join('') + links.map(function (id) {
+      return '<a class="ls-tile" href="' + esc($(id).getAttribute('href')) + '"><b>' + esc($(id).textContent) + '</b><span>' + esc(START_TILES[id]) + '</span></a>'; }).join('') + '</div></section>';
+  }).join('');
+}
 function startPage(on) {
   var el = $('lstart');
   need = true; hashSoon();                                /* opening or leaving the start page is a step: ask for the redraw that writes it */
@@ -13090,7 +13187,7 @@ function startPage(on) {
     el = document.createElement('section'); el.id = 'lstart'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'ls-title');
     el.innerHTML = '<div class="ls-in"><div class="ls-top"><span class="eyebrow">Learning Lab</span><a class="mini" id="ls-home" href="./" title="Home: the opening page"><span aria-hidden="true">⌂</span> Home</a></div><h2 id="ls-title" tabindex="-1">What do you want to study?</h2>' +
       '<input id="ls-q" type="search" placeholder="Search a structure, tract, function or lesion site" aria-label="Search the whole Learning Lab" autocomplete="off"><div id="ls-res" aria-live="polite"></div>' +
-      '<div class="ls-tiles">' + START_TILES.map(function (t) { return (t[0] === 'head' ? '<a class="ls-tile" href="head.html">' : '<button class="ls-tile" type="button" data-k="' + t[0] + '">') + '<b>' + esc(t[1]) + '</b><span>' + esc(t[2]) + '</span>' + (t[0] === 'head' ? '</a>' : '</button>'); }).join('') + '</div>' +
+      startTiles() +
       '<h3 class="ls-sub" id="ls-jump-t">Or start here</h3><div class="ls-jumps" aria-labelledby="ls-jump-t">' + START_JUMPS.map(function (j, i) {
         var tag = typeof j[2] === 'string' ? '<a class="ls-jump" href="' + esc(j[2]) + '">' : '<button class="ls-jump" type="button" data-j="' + i + '">';
         return tag + '<b>' + esc(j[0]) + '</b><span>' + esc(j[1]) + '</span>' + (typeof j[2] === 'string' ? '</a>' : '</button>');
@@ -13122,7 +13219,7 @@ function lecSubject() {   /* [name, one line] for whatever is chosen now, or the
   }
   if (S.sel && S.sel.meta) return [tractLabel(S.sel), S.sel.meta.what || ''];
   if (S.mode === 'words') { var t = tpGet(); if (t) return [t.name, t.line || '']; }
-  return [SEC_WORDS[S.mode === 'words' && TP.own ? 'stim' : S.mode] || 'Learning Lab', 'Choose a part, a tract or a topic and its name shows here.'];
+  return [SEC_WORDS[secKey()] || 'Learning Lab', 'Choose a part, a tract or a topic and its name shows here.'];
 }
 function lecDraw() {
   if (!LEC.on) return; var x = lecSubject(), key = x.join('|'); if (key === LEC.last) return; LEC.last = key;
@@ -13153,22 +13250,23 @@ function wordsMoving() { return WD.on && !REDUCE.matches && WD.lines.length > 0;
 function wordsOpen() { if (!wordsOk()) return; if (!$('wd-in')) wordsPane(); tpDraw(true); tpPane(); wordsRun(); }
 function wordsPane() {
   var T = TractWords.WORDS, W = wordsData();
-  $('pane-words').innerHTML = '<div id="tp"></div><div id="wd-all"><div class="group"><div class="label">' + esc(TractTopics.WORDS.type) + '</div>' +
-    '<form class="wd-form" id="wd-form"><input id="wd-in" type="text" aria-label="Search terms (NeuroQuery)" autocomplete="off" spellcheck="false" maxlength="200" placeholder="faces, music, moving your hand"><button class="mini" type="submit">Show</button></form>' +
-    '<p class="lead"><b>' + esc(T.title) + ':</b> ' + esc(T.intro) + '</p>' +
-    '<div class="wd-ex" id="wd-ex">' + T.examples.map(function (x) { return '<button class="mini" type="button">' + esc(x) + '</button>'; }).join('') + '</div></div>' +
-    '<div class="group" id="wd-res" aria-live="polite"></div>' +
-    '<div class="group"><p class="hint wd-label" id="wd-label">' + esc(T.label) + '</p><p class="hint">' + esc(T.reverse) + '</p><p class="hint">' + esc(T.bias) + '</p>' +
+  $('pane-words').innerHTML = '<div class="group">' +   /* the box, then the open topic, or else what the word found, what to try, the ready-made topics and how to read it */
+    '<form class="wd-form" id="wd-form"><input id="wd-in" type="text" enterkeyhint="search" aria-label="Search terms (NeuroQuery)" autocomplete="off" spellcheck="false" maxlength="200" placeholder="faces, music, moving your hand"><button class="mini" type="submit">Show</button></form></div>' +
+    '<div id="tp" hidden></div><div id="wd-all"><div class="group" id="wd-res" aria-live="polite"></div>' +
+    '<div class="group"><p class="hint" id="wd-try">' + esc(T.tryThese) + '</p><div class="wd-ex" id="wd-ex">' + T.examples.map(function (x) { return '<button class="mini" type="button">' + esc(x) + '</button>'; }).join('') + '</div></div><div id="tp-all"></div>' +
+    '<div class="group"><div class="label">About typed words</div><p class="lead">' + esc(T.intro) + '</p><p class="hint wd-label" id="wd-label">' + esc(T.label) + '</p><p class="hint">' + esc(T.reverse) + '</p><p class="hint">' + esc(T.bias) + '</p>' +
     '<label class="hint" id="wd-only-l"><input type="checkbox" id="wd-only"' + (WD.only ? ' checked' : '') + '> ' + esc(T.only) + '</label> ' +
     '<label class="hint" id="wd-move"><input type="checkbox" id="wd-pulse"' + (WD.on ? ' checked' : '') + '> Animate direction</label><p class="hint" id="wd-pulse-why">' + esc(T.pulse) + (REDUCE.matches ? ' Disabled: this device requests reduced motion.' : '') + '</p>' +
     '<p class="hint" id="wd-speed">' + esc(T.speed) + ' ' + esc(T.speedHow) + '</p>' +
-    '<p class="hint" id="wd-src">' + esc(T.source(W.papers)) + ' Sample tracts: HCP-1065 tract atlas (Yeh, 2022), CC BY-SA 4.0.</p></div></div>';
-  $('wd-form').onsubmit = function (e) { e.preventDefault(); WD.text = $('wd-in').value; wordsRun(); };
-  Array.prototype.forEach.call($('wd-ex').children, function (b) { b.onclick = function () { $('wd-in').value = WD.text = b.textContent; wordsRun(); }; });
+    '<p class="hint" id="wd-src">' + esc(T.source(W.papers)) + ' Sample tracts: HCP-1065 tract atlas (Yeh, 2022), CC BY-SA 4.0. Names of gyri: DKT atlas (Klein and Tourville, 2012), CC BY 4.0.</p></div></div>';
+  $('wd-form').onsubmit = function (e) { e.preventDefault(); wordsType($('wd-in').value); if (PHONE.matches) { $('wd-in').blur(); wordsSee(); } };   /* a phone: the keyboard leaves, so the brain and the answer show */
+  Array.prototype.forEach.call($('wd-ex').children, function (b) { b.onclick = function () { wordsType(b.textContent); wordsSee(); }; });
   $('wd-pulse').onchange = function () { WD.on = this.checked; refresh(); };
   $('wd-only').onchange = function () { WD.only = this.checked; refresh(); };
   if (REDUCE.matches) $('wd-pulse').disabled = true;
 }
+function wordsType(t) { if (TP.key) tpSet(null); $('wd-in').value = WD.text = t; wordsRun(); }   /* a word to show, in place of an open topic */
+function wordsSee() { if ($('wd-res').getBoundingClientRect().top < $('pane-words').getBoundingClientRect().top || PHONE.matches) $('wd-form').scrollIntoView({ block: 'start' }); }   /* the box with its answer under it, at the top of the panel */
 function wordsRun() {
   var W = wordsData(), m = TractWords.match(W, WD.text), v = TractWords.query(W, m.hits), md = WD.md = amapLinkData();
   WD.m = m; WD.lit = TractWords.lit(v, 8); WD.list = TractWords.tracts(md.wiring, v); WD.drawn = {};
@@ -13198,11 +13296,12 @@ function wordsDots() {   /* the moving dots: up to 8 lines of each drawn tract, 
     for (var d = 0; d < 2; d++) for (var i = 0; i < WD_TAIL; i++) { var f = (1 - i / WD_TAIL) * (1 - i / WD_TAIL) * (d ? back : 1), o = 3 * (2 * WD_TAIL * j + WD_TAIL * d + i); col[o] = f; col[o + 1] = f; col[o + 2] = f; }
   });
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * np), 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  WD.dots = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffe2a8, vertexColors: true, size: 2.6, transparent: true, opacity: 0.75, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
+  WD.dots = new THREE.Points(g, new THREE.PointsMaterial({ vertexColors: true, size: 2.6, transparent: true, opacity: 0.75, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
   WD.dots.renderOrder = 17; WD.dots.visible = false; world.add(WD.dots); wordsPulse();
 }
 var WD_TAIL = 7, WD_GAP = 0.022;                          /* points in one pulse, and how far apart they sit along the tract */
 function wordsPulse() {
+  sigLook(WD.dots);
   var now = performance.now() / 2600, a = WD.dots.geometry.attributes.position, o = 0;
   WD.lines.forEach(function (L, j) {
     var n = L.length / 3, f = (now * WD.speeds[j]) % 1;   /* each tract at its own relative speed (TractWords.speed) */
@@ -13215,22 +13314,23 @@ function wordsPulse() {
   });
   a.needsUpdate = true;
 }
-function wordsList() {
-  var T = TractWords.WORDS, m = WD.m, h = '', st = function (r) { var W = wordsData(), n = regionName(WD.md.names[r - 1], W.centres[r - 1]); return '<b title="' + esc(n.full) + '">' + esc(n.short) + '</b>'; };
-  if (m.hits.length) h += '<p class="hint" id="wd-used">' + esc(T.matched) + ' ' + m.hits.map(function (x) { return esc(x.text) + (x.term !== x.text ? ' (as ' + esc(x.term) + ')' : '') + ', ' + esc(T.papers(x.papers)); }).join('; ') + '</p>';
-  if (m.hits.some(function (x) { return /child|infan|adolesc|toddler|newborn|puberty|developm/.test(x.term); })) h += '<p class="hint" id="wd-young">The brain shown is an average of 152 adults. A child\'s brain differs in size and shape.</p>';
+function wordsList() {   /* what was not understood, the regions, the tracts, then the papers behind them and narrower terms */
+  var T = TractWords.WORDS, m = WD.m, h = '', st = function (r) { return '<b title="' + esc(regionName(WD.md.names[r - 1], wordsData().centres[r - 1]).full) + '">' + actName(r).html + '</b>'; };
   if (m.left.length) h += '<p class="hint" id="wd-left">' + esc(T.left) + ' ' + esc(m.left.join(', ')) + '.</p>';
   if (m.unknown.length) h += '<p class="hint" id="wd-unknown">' + esc(T.unknown) + ' ' + esc(m.unknown.join(', ')) + '.</p>';
   if (WD.text && !m.hits.length) h += '<p id="wd-none">' + esc(T.none) + '</p>';
-  if (!WD.keep) WD.chips = { base: WD.text, list: TractWords.specific(wordsData(), m.hits, 6).map(function (x) { return x.term; }) };   /* a click on one keeps the word's list, so the others stay to try */
-  WD.keep = false;
-  if (WD.chips.list.length) h += '<p class="hint">' + esc(T.specific) + '</p><div class="wd-ex" id="wd-more">' + [WD.chips.base].concat(WD.chips.list).map(function (t, k) { return '<button class="mini' + (k ? '' : ' wd-back') + '" type="button" aria-pressed="' + (t === WD.text) + '">' + esc(t) + '</button>'; }).join('') + '</div>';
   if (WD.lit.length) {
-    h += '<p class="hint">' + esc(T.regions) + '</p><ul class="wd-list" id="wd-regions">' + WD.lit.map(function (x) { return '<li>' + st(x.r) + '</li>'; }).join('') + '</ul>';
     var name = function (id) { return tractLabel(bundles.filter(function (B) { return B.d.id === id; })[0]); };
+    h += '<div class="legend" id="wd-key"><span><i style="background:#5cc8b4"></i>Activity reported, deeper for more evidence</span></div><p class="hint">' + esc(T.regions) + '</p><ul class="wd-list" id="wd-regions">' + WD.lit.map(function (x) { return '<li>' + st(x.r) + '</li>'; }).join('') + '</ul>';
     TractWords.notes(m.hits).forEach(function (n) { h += '<p class="hint wd-note"><b>Not shown:</b> ' + esc(n) + '</p>'; });
     h += '<p class="hint">' + esc(T.tracts(WD.list.length, WD.list.length && WD.list[0].near)) + '</p>' + (WD.list.length ? '<ul class="wd-list" id="wd-tracts">' + WD.list.map(function (x) { var f = TractWords.flow(x.id); return '<li><b>' + esc(name(x.id)) + '</b>' + (f ? '<span class="wd-way"> ' + esc(T.way[f.way]) + ': ' + esc(f.note) + '</span>' : '') + '</li>'; }).join('') + '</ul>' : '') + '<p class="hint" id="wd-bright">' + esc(T.bright) + '</p>';
   }
+  if (m.hits.length) h += '<p class="hint" id="wd-used">' + esc(T.matched) + ' ' + m.hits.map(function (x) { return esc(x.text) + (x.term !== x.text ? ' (as ' + esc(x.term) + ')' : '') + ', ' + esc(T.papers(x.papers)); }).join('; ') + '</p>';
+  if (m.hits.some(function (x) { return /child|infan|adolesc|toddler|newborn|puberty|developm/.test(x.term); })) h += '<p class="hint" id="wd-young">The brain shown is an average of 152 adults. A child\'s brain differs in size and shape.</p>';
+  if (!WD.keep) WD.chips = { base: WD.text, list: TractWords.specific(wordsData(), m.hits, 6).map(function (x) { return x.term; }) };   /* a click on one keeps the word's list, so the others stay to try */
+  WD.keep = false;
+  if (WD.chips.list.length) h += '<p class="hint">' + esc(T.specific) + '</p><div class="wd-ex" id="wd-more">' + [WD.chips.base].concat(WD.chips.list).map(function (t, k) { return '<button class="mini' + (k ? '' : ' wd-back') + '" type="button" aria-pressed="' + (t === WD.text) + '">' + esc(t) + '</button>'; }).join('') + '</div>';
+  $('wd-res').hidden = !h;
   $('wd-res').innerHTML = h;
   Array.prototype.forEach.call(document.querySelectorAll('#wd-more button'), function (b) { b.onclick = function () { $('wd-in').value = WD.text = b.textContent; WD.keep = true; wordsRun(); }; });
 }
@@ -13263,7 +13363,7 @@ function labNow() {                                       /* the ball where it i
   labList(); refresh();
 }
 function labPane() {
-  var W = TractDamage.WORDS, h = sgnHtml(); if (sgnOpen()) { $('pane-lab').innerHTML = h; sgnWire(); return; }   /* a question is waiting: the sites and the lesion controls would give it away */
+  var W = TractDamage.WORDS, h = LAB.own ? '' : sgnHtml(); if (sgnOpen()) { $('pane-lab').innerHTML = h; sgnWire(); return; }   /* a question is waiting: the sites and the lesion controls would give it away */
   h += '<div class="group"><p class="lead"><b>' + esc(W.title) + ':</b> ' + esc(W.intro) + '</p><p class="hint">' + esc(W.how) + '</p><p class="hint" id="lab-caveat">' + esc(W.caveat) + '</p></div>';
   h += '<div class="group"><div class="label">Classic lesion sites</div><div class="lab-cases" id="lab-cases">' + TractDamage.CASES.map(function (k, i) { return '<button class="mini" type="button" data-i="' + i + '" title="' + esc(k.why) + '">' + esc(k.name) + '</button>'; }).join('') + '</div><p class="hint" id="lab-why" aria-live="polite"></p></div>';
   h += '<div class="group" id="lab-ctl"><div class="label">Lesion</div><div class="lab-sl"><label for="lab-r">Diameter</label><input type="range" id="lab-r" min="4" max="40" step="1"><output id="lab-r-v"></output>' +
@@ -13271,7 +13371,7 @@ function labPane() {
     '<p class="hint">MNI coordinates (mm); the origin lies near the anterior commissure.</p></details></div>';
   h += '<div class="group" id="lab-res" aria-live="polite"></div><p class="hint" id="lab-levels">Evidence: ' + Object.keys(TractDamage.LEVEL).map(function (k) { return esc(TractDamage.LEVEL[k]) + '.'; }).join(' ') + '</p>';
   h += '<p class="hint">Sample tracts: HCP-1065 tract atlas (Yeh, 2022), CC BY-SA 4.0.</p>';
-  $('pane-lab').innerHTML = h; sgnWire();
+  $('pane-lab').innerHTML = h; if (!LAB.own) sgnWire();
   Array.prototype.forEach.call($('lab-cases').children, function (b) { b.onclick = function () { var k = TractDamage.CASES[+b.getAttribute('data-i')], c = labCase(k); if (!c) return; if (SGN.i >= 0) { SGN.i = -1; labPane(); } LAB.r = 8; labMove(c); labWhy(k.name + ': ' + k.why); }; });
   $('lab-r').oninput = function () { LAB.r = +this.value / 2; labNow(); labSliders(); };
   LAB_AXES.forEach(function (a) { $('lab-' + a[1]).oninput = function () { var m = TractDamage.toMni(LAB.centre); m[a[1]] = +this.value; labMove(TractDamage.fromMni(m)); }; });
@@ -13315,8 +13415,9 @@ function labLinks() {
    While a case is open and not answered the lesion is hidden and every tract is drawn, so the brain gives nothing away. A click on the brain is a try;
    an answer button settles it and puts the lesion in its place. */
 var SGN = { i: -1, order: [], picked: -1, say: '', done: {} };
-function sgnOpen() { return S.mode === 'lab' && SGN.i >= 0 && SGN.picked < 0; }   /* a question is waiting: nothing of the lesion shows */
+function sgnOpen() { return S.mode === 'lab' && !LAB.own && SGN.i >= 0 && SGN.picked < 0; }   /* a question is waiting: nothing of the lesion shows */
 function sgnStart(i) {
+  if (LAB.own) { LAB.own = false; panes(); }   /* a case belongs to Cases, not to the Lesion lab */
   SGN.i = i; SGN.picked = -1; SGN.say = ''; SGN.order = [0, 1, 2, 3]; for (var a = 3; a > 0; a--) { var b = Math.floor(Math.random() * (a + 1)), t = SGN.order[a]; SGN.order[a] = SGN.order[b]; SGN.order[b] = t; }
   LAB.res = []; LAB.cut = {}; labPane(); refresh(); $('sg-name').focus({ preventScroll: true }); $('pane-lab').scrollTop = 0;
 }
@@ -13350,13 +13451,13 @@ function sgnWire() {
 var DIA = { fig: 'cord', on: false, level: 'C5', cut: 'none', show: 'all', part: null, amp: 10, gap: 0, myelin: true, nt: 'ser', step: 0, drug: false, npart: null, stem: 'med', stroke: 'none', nerve: null, spart: null };
 var DIA_FIGS = [['cord', 'Spinal cord', cordDraw], ['neuron', 'Neuron and synapse', neuronDraw], ['stem', 'Brainstem and cranial nerves', stemDraw]];
 /* the tracts' and the brain's credits belong to the 3D view, which is covered here: kept aside while a drawing is open. chrome() calls it too, after it writes them */
-function diaFoot() { DIA.foot = $('foot').textContent; $('foot').textContent = 'Drawn, not from a scan. ' + DISCLAIMER; }
+function diaFoot() { DIA.foot = $('foot').innerHTML; $('foot').textContent = 'Drawn, not from a scan. ' + DISCLAIMER; }
 function diaOk() { return ROOM === 'learn' && !!(D && D.meta && D.meta.kind === 'sample'); }
 function diaShow() {
   if (ROOM !== 'learn') return;
   var on = S.mode === 'dia' && diaOk(), big = on && threePanel(), app = $('app');
   $('dia').hidden = !on; app.classList.toggle('dia-on', big); $('stage').classList.toggle('dia-on', on);
-  if (on && !DIA.footOn) { DIA.footOn = true; diaFoot(); } else if (!on && DIA.footOn) { DIA.footOn = false; $('foot').textContent = DIA.foot; }
+  if (on && !DIA.footOn) { DIA.footOn = true; diaFoot(); } else if (!on && DIA.footOn) { DIA.footOn = false; $('foot').innerHTML = DIA.foot; }
   if (!on) return;
   if (!$('dia-ctl')) $('pane-dia').innerHTML = (DIA_FIGS.length > 1 ? diaSeg('dia-pick', 'Diagram', DIA_FIGS, DIA.fig) : '') + '<div id="dia-ctl" class="group"></div>';
   if (!$('dia-fig')) { var f = document.createElement('div'); f.id = 'dia-fig'; $('dia').appendChild(f); }
@@ -13433,6 +13534,7 @@ function stemDraw() {
    Which regions each atlas tract ends in (atlas_wiring.json, make_wiring.js), as a Tube map: tracts are lines, regions stations, interchanges list
    their tracts in the tract list's order. No count, share, weight or region-pair table. Never for a visitor's file or scan (amapOk). */
 var AM_WORDS = {
+  brief: 'It shows which regions each tract joins, not how strongly.', made: 'How the map was made',
   lead: 'Atlas connectivity map:', leadRest: ' terminations of the 87 atlas tracts in 151 grey-matter regions.',
   what: 'Tracts: expert-vetted streamlines from a population-averaged template of 1,065 young adults (HCP-1065). The map shows which regions each tract connects, not connection strength. Short association (U-) fibres between adjacent gyri are not included. Terminations were computed here from the atlas streamlines and region atlases; Yeh (2022) does not report them for these parcellations.',
   how: 'Each coloured line is a tract. A node is a region containing at least 10% of the streamline endpoints of the tract, in the full set and in both split halves. A white bar marks a shared node, where several tracts terminate. All tracts are weighted equally.',
@@ -13466,21 +13568,21 @@ function amapModel() {
   if (AM.of === D) return AM;
   if (!AM.names) { var rj = JSON.parse($('regionsref').textContent); AM.names = rj.names; AM.deep = rj.deep; }
   var w = D.wiring;
-  AM.st = w.s.map(function (s, i) { var raw = AM.names[s[0] - 1], c = [s[1], s[2], s[3]], r = regionName(raw, c); return { i: i, label: s[0], raw: raw, c: c, full: r.full, short: r.short, side: r.side, part: r.part, sub: s[0] <= AM.deep, lines: [] }; });
+  AM.st = w.s.map(function (s, i) { var raw = AM.names[s[0] - 1], c = [s[1], s[2], s[3]], r = regionName(raw, c), g = typeof regGyrus === 'function' ? regGyrus(s[0], raw, c) : {}; return { i: i, label: s[0], raw: raw, c: c, full: g.gyrus ? g.text : r.full, short: g.gyrus ? g.text : r.short, gyrus: g.gyrus || '', tag: g.tag || '', side: r.side, part: r.part, sub: s[0] <= AM.deep, lines: [] }; });
   AM.lines = bundles.filter(function (B) { return w.t[B.d.id]; }).map(function (B) { return { B: B, name: tractLabel(B), st: w.t[B.d.id].map(function (i) { return AM.st[i]; }) }; });   /* the tract list's order: family, then name */
   AM.lines.forEach(function (L) { L.st.forEach(function (s) { s.lines.push(L); }); });
   AM.of = D; AM.sel = null; AM.drawn = ''; AM.pane = null; return AM;
 }
 /* Five columns (left cortex, left deep parts and cerebellum, brainstem, right mirrored), front at the top; each tract in its own lane with an arm
    to each station, the arms into an interchange side by side. The same set always gives the same map. */
-function amapLayout(st, lines, W, H, foot) {   /* foot: px the disclaimer and credits cover at the bottom of the map; the stations stop above them */
-  var pad = 12, top = 64, bottom = H - Math.max(62, foot || 0), lab = Math.max(96, Math.min(185, 0.205 * W)), X = [pad + lab, 0, W / 2, 0, W - pad - lab], cols = [[], [], [], [], []];
+function amapLayout(st, lines, W, H, foot, need) {   /* need: px the longest cortical name takes; foot: px the disclaimer and credits cover at the bottom of the map; the stations stop above them */
+  var pad = 12, top = 64, bottom = H - Math.max(62, foot || 0), lab = need ? Math.max(96, Math.min(need + 12, (W > 1000 ? 0.25 : 0.205) * W)) : Math.max(96, Math.min(185, 0.205 * W)), X = [pad + lab, 0, W / 2, 0, W - pad - lab], cols = [[], [], [], [], []], least = 18;
   X[1] = X[0] + 0.5 * (X[2] - X[0]); X[3] = W - X[1];
   st.forEach(function (s) { var inner = s.sub || !!s.part; s.col = s.side === 'M' ? 2 : s.side === 'L' ? (inner ? 1 : 0) : (inner ? 3 : 4); s.x = X[s.col]; cols[s.col].push(s); });
   cols.forEach(function (cs, k) {   /* by MNI y; the brainstem by height; at least a row apart */
     var t = function (s) { return Math.max(top, Math.min(bottom, k === 2 ? top + (bottom - top) * (0.45 + -s.c[2] / 150) : top + (bottom - top) * (72 - s.c[1]) / 180)); };
     cs.sort(function (a, b) { return t(a) - t(b) || a.label - b.label; });
-    var gap = Math.min(18, (bottom - top) / Math.max(1, cs.length - 1)), i;
+    var gap = Math.min(18, (bottom - top) / Math.max(1, cs.length - 1)), i; if (cs.length) least = Math.min(least, gap);
     for (i = 0; i < cs.length; i++) cs[i].y = Math.max(t(cs[i]), i ? cs[i - 1].y + gap : top);
     for (i = cs.length - 1; i >= 0; i--) cs[i].y = Math.min(cs[i].y, i === cs.length - 1 ? bottom : cs[i + 1].y - gap);
   });
@@ -13506,7 +13608,7 @@ function amapLayout(st, lines, W, H, foot) {   /* foot: px the disclaimer and cr
     if (L.bridge !== null) d += 'M' + L.parts[0].x.toFixed(1) + ',' + L.bridge.toFixed(1) + 'H' + L.parts[1].x.toFixed(1);
     L.d = d;
   });
-  return { X: X, top: top, bottom: bottom, lab: lab };
+  return { X: X, top: top, bottom: bottom, lab: lab, gap: least };
 }
 /* The ring: the stations round an oval, the left side's on the left half and the right side's on the right half, each half in front-to-back order
    (by MNI y) from the top down, the brainstem at the bottom between them. Stations sit an equal distance apart along the oval, so names never crowd.
@@ -13538,10 +13640,14 @@ function amapRing(st, lines, W, H, foot) {
   return { cx: cx, cy: cy, rx: rx, ry: ry, top: top, bottom: bottom, lab: lab, fits: lab >= 96 && step >= 10.5 };   /* fits: room for names, and neighbours far enough apart that 11 px names, turned outward, do not touch (checked in e2e_wiring.js) */
 }
 /* a name on the map: no side (the column says it), shorter network names */
-function ringName(s) { return s.short.replace(/^(Left|Right) /, '').replace(/ \((L|R)\)$/, '').replace(' · Default mode ', ' · Default '); }   /* the ring has no columns, so cerebellum and brainstem keep their word */
-function amapName(s) { return s.short.replace(/^(Left|Right) /, '').replace(/ \((L|R)\)$/, '').replace(/^(Cerebellum|Brainstem:) /, '').replace(' · Default mode ', ' · Default '); }
+function amapGyrus(s) { return s.gyrus + (s.tag ? ' \u00b7 ' + s.tag.replace('Default mode ', 'Default ').replace('Limbic network ', 'Limbic ') : ''); }   /* the largest gyrus, then the atlas label; both gyri are on the card */
+function ringName(s) { return s.gyrus ? amapGyrus(s) : s.short.replace(/^(Left|Right) /, '').replace(/ \((L|R)\)$/, '').replace(' · Default mode ', ' · Default '); }   /* the ring has no columns, so cerebellum and brainstem keep their word */
+function amapName(s) { return s.gyrus ? amapGyrus(s) : s.short.replace(/^(Left|Right) /, '').replace(/ \((L|R)\)$/, '').replace(/^(Cerebellum|Brainstem:) /, '').replace(' · Default mode ', ' · Default '); }
 function amapFit(ctx, text, max) {   /* shortened with "…" to the room it has */
   if (ctx.measureText(text).width <= max) return text;
+  ['superior sup.', 'inferior inf.', 'posterior post.', 'anterior ant.', 'middle mid.', 'lateral lat.'].forEach(function (w) { w = w.split(' '); text = text.replace(w[0] + ' ', w[1] + ' '); });   /* the usual short forms first, then without the atlas label: the tooltip, the card and the list have the whole name */
+  if (ctx.measureText(text).width <= max) return text;
+  text = text.replace(/ \u00b7 .*$/, ''); if (ctx.measureText(text).width <= max) return text;
   while (text.length > 4 && ctx.measureText(text + '…').width > max) text = text.slice(0, -1);
   return text.replace(/[\s,·:]+$/, '') + '…';
 }
@@ -13553,8 +13659,10 @@ function amapDraw() {
   AM.drawn = key;
   var ring = AM.view === 'ring', g = ring ? amapRing(m.st, m.lines, W, H, foot) : null;
   AM.small = ring && !g.fits; if (AM.small) ring = false;   /* too small a view for the ring's names: the map, with a line saying so; the ring comes back when there is room */
-  amapViewRows(); if (!ring) g = amapLayout(m.st, m.lines, W, H, foot);
-  var ctx = AM.ctx || (AM.ctx = document.createElement('canvas').getContext('2d')), X = g.X, NS = 'http://www.w3.org/2000/svg', h = '';
+  amapViewRows();
+  var ctx = AM.ctx || (AM.ctx = document.createElement('canvas').getContext('2d')), face = 'px ' + getComputedStyle(el).fontFamily, fs = 11;
+  if (!ring) { ctx.font = 12 + face; g = amapLayout(m.st, m.lines, W, H, foot, Math.max.apply(null, m.st.filter(function (s) { return s.gyrus; }).map(function (s) { return ctx.measureText(amapName(s)).width; }))); if (g.gap >= 14.5) fs = 12; }
+  var X = g.X, NS = 'http://www.w3.org/2000/svg', h = '';
   ctx.font = '500 10.5px ' + getComputedStyle($('app')).getPropertyValue('--mono');
   var kx = 12, ky = 18, kw = function (t) { return ctx.measureText(t).width; }, items = [['dot', AM_WORDS.key[0]], [ring ? 'big' : 'ring', AM_WORDS.key[1]], ['', ring ? AM_WORDS.ringKey : AM_WORDS.key[2]]];
   items.forEach(function (it) {   /* the key; wraps when narrow */
@@ -13569,7 +13677,7 @@ function amapDraw() {
     AM.caps = '<text class="am-col am-cap" x="' + (g.cx - g.rx * 0.42).toFixed(1) + '" y="' + (g.cy + 4).toFixed(1) + '" text-anchor="middle">' + esc(AM_WORDS.ringSides[0]) + '</text><text class="am-col am-cap" x="' + (g.cx + g.rx * 0.42).toFixed(1) + '" y="' + (g.cy + 4).toFixed(1) + '" text-anchor="middle">' + esc(AM_WORDS.ringSides[1]) + '</text>';
   } else AM_WORDS.cols.forEach(function (t, k) { h += '<text class="am-col" x="' + X[k].toFixed(1) + '" y="' + (g.top - (k % 2 ? 12 : 26)) + '" text-anchor="' + (k === 0 ? 'end' : k === 4 ? 'start' : 'middle') + '">' + esc(t) + '</text>'; });
   m.lines.forEach(function (L, j) { h += '<g class="am-line" data-j="' + j + '" tabindex="0" role="button" aria-label="' + esc(AM_WORDS.line(L.name)) + '"><title>' + esc(L.name) + '</title><path class="am-hit" d="' + L.d + '"/><path class="am-vis" d="' + L.d + '" style="stroke:' + L.B.col + '"/></g>'; });
-  ctx.font = '11px ' + getComputedStyle(el).fontFamily;
+  ctx.font = fs + face;
   var mids = m.st.filter(function (s) { return s.col === 2; }), clear = function (s) { return mids.every(function (q) { var b = q.y - q.h / 2 - 8; return s.y + 5 < b - 12 || s.y - 8 > b + 3; }) ? 16 : 40; };
   if (ring) m.st.forEach(function (s) {   /* names point straight out from the oval; on the left half they read from the outside in, so none is upside down */
     var k = s.lines.length, deg = s.t * 180 / Math.PI, right = deg < 180, ux = Math.sin(s.t), uy = -Math.cos(s.t), tx = s.x + ux * 9, ty = s.y + uy * 9, rot = right ? deg - 90 : deg + 90;
@@ -13582,12 +13690,14 @@ function amapDraw() {
     var k = s.lines.length, name = amapName(s), tx, ty = s.y + 4, anc, max;
     if (s.col === 0 || s.col === 3) { tx = s.x - 8; anc = 'end'; max = s.col ? X[3] - X[2] - clear(s) : g.lab - 8; } else if (s.col === 4 || s.col === 1) { tx = s.x + 8; anc = 'start'; max = s.col === 1 ? X[2] - X[1] - clear(s) : g.lab - 8; }
     else { tx = s.x; ty = s.y - s.h / 2 - 8; anc = 'middle'; max = X[3] - X[1] - 16; }
+    name = amapFit(ctx, name, max); var tw = ctx.measureText(name).width + 6;   /* a plate behind each name that lines run past, so no line crosses the letters */
     h += '<g class="am-st" data-i="' + s.i + '" tabindex="0" role="button" aria-label="' + esc(AM_WORDS.station(s)) + '"><title>' + esc(s.full) + '</title>' +
+      (s.col > 0 && s.col < 4 ? '<rect class="am-plate" x="' + (anc === 'end' ? tx - tw + 3 : anc === 'start' ? tx - 3 : tx - tw / 2).toFixed(1) + '" y="' + (ty - fs + 1).toFixed(1) + '" width="' + tw.toFixed(1) + '" height="' + (fs + 2) + '" rx="3"/>' : '') +
       (k > 1 ? '<rect class="am-ring" x="' + (s.x - 4.5).toFixed(1) + '" y="' + (s.y - s.h / 2 - 4.5).toFixed(1) + '" width="9" height="' + (s.h + 9).toFixed(1) + '" rx="4.5"/>' : '<circle class="am-dot" cx="' + s.x.toFixed(1) + '" cy="' + s.y.toFixed(1) + '" r="3.6" style="fill:' + s.lines[0].B.col + '"/>') +
-      '<text x="' + tx.toFixed(1) + '" y="' + ty.toFixed(1) + '" text-anchor="' + anc + '">' + esc(amapFit(ctx, name, max)) + '</text></g>';
+      '<text x="' + tx.toFixed(1) + '" y="' + ty.toFixed(1) + '" text-anchor="' + anc + '">' + esc(name) + '</text></g>';
   });
   if (ring) h += AM.caps;   /* the side words over the tracts' lines, so they stay readable */
-  el.innerHTML = '<svg xmlns="' + NS + '"' + (ring ? ' class="ring"' : '') + ' viewBox="0 0 ' + W + ' ' + H + '" role="group" aria-label="' + esc(AM_WORDS.lead.replace(/:$/, '') + (ring ? ', ring' : '')) + '">' + h + '</svg>';
+  el.innerHTML = '<svg xmlns="' + NS + '"' + (ring ? ' class="ring"' : '') + ' style="--am-fs:' + fs + 'px" viewBox="0 0 ' + W + ' ' + H + '" role="group" aria-label="' + esc(AM_WORDS.lead.replace(/:$/, '') + (ring ? ', ring' : '')) + '">' + h + '</svg>';
   var svg = el.firstChild, hot = function (L, s) { amapHot(L ? [L] : s ? s.lines : null); };
   [].forEach.call(svg.querySelectorAll('.am-line'), function (n) {
     var L = m.lines[+n.getAttribute('data-j')], go = function () { select(L.B); };
@@ -13612,10 +13722,12 @@ function amapPick(s) { if (s !== AM.sel) SHEET.big = false; AM.sel = s; amapHot(
 function amapPane() {   /* the words and the list (for screen readers and phones), once per set */
   if (AM.pane === D) return; AM.pane = D;
   var m = amapModel(), few = D.wiring.few.map(function (id) { var B = bundles.filter(function (b) { return b.d.id === id; })[0]; return B ? tractLabel(B) : id; });
-  $('am-intro').innerHTML = '<p class="lead"><b>' + esc(AM_WORDS.lead) + '</b>' + esc(AM_WORDS.leadRest) + '</p>' +
+  $('am-intro').innerHTML = '<p class="lead"><b>' + esc(AM_WORDS.lead) + '</b>' + esc(AM_WORDS.leadRest) + ' ' + esc(AM_WORDS.brief) + '</p>' +
     '<div class="row" id="am-views"><span class="label">' + esc(AM_WORDS.viewLabel) + '</span><div class="seg" id="am-view" role="group" aria-label="' + esc(AM_WORDS.viewLabel) + '">' + ['map', 'ring'].map(function (v, k) { return '<button type="button" data-v="' + v + '" aria-pressed="' + (AM.view === v) + '">' + esc(AM_WORDS.views[k]) + '</button>'; }).join('') + '</div></div>' +
-    '<p class="hint">' + esc(AM_WORDS.what) + '</p><p class="hint">' + esc(AM_WORDS.how) + ' <span id="am-use"></span></p><p class="hint" id="am-ring-how" hidden>' + esc(AM_WORDS.ring) + '</p><p class="hint" id="am-small" role="status" hidden>' + esc(AM_WORDS.small) + '</p>' +
-    '<p class="hint" id="am-few">' + esc(AM_WORDS.few(m.lines.length, few.join('; '))) + '</p><p class="fine" id="am-credit">' + esc(AM_WORDS.credit + ' ' + CONN_WORDS.endsHint) + '</p>';
+    '<p class="hint" id="am-use"></p><p class="hint" id="am-ring-how" hidden>' + esc(AM_WORDS.ring) + '</p><p class="hint" id="am-small" role="status" hidden>' + esc(AM_WORDS.small) + '</p>' +
+    '<p class="fine" id="am-credit">' + esc(AM_WORDS.credit + ' ' + CONN_WORDS.endsHint) + '</p>';
+  $('am-after').innerHTML = '<details class="fold" id="am-how"><summary>' + esc(AM_WORDS.made) + '</summary><p class="hint">' + esc(AM_WORDS.what) + '</p><p class="hint">' + esc(AM_WORDS.how) + '</p><p class="hint">' + esc(TractGraph.WORDS.names) + '</p></details>' +
+    '<p class="hint" id="am-few">' + esc(AM_WORDS.few(m.lines.length, few.join('; '))) + '</p>';   /* after the map and its list: how it was made, and what it leaves out */
   $('am-lists').innerHTML = '<div class="label">' + esc(AM_WORDS.byTract) + '</div><dl>' + m.lines.map(function (L) { return '<dt>' + esc(L.name) + '</dt><dd>' + esc(L.st.map(function (s) { return s.short; }).join('; ')) + '</dd>'; }).join('') + '</dl>' +
     '<div class="label">' + esc(AM_WORDS.byRegion) + '</div><dl>' + m.st.map(function (s) { return '<dt>' + esc(s.full) + '</dt><dd>' + esc(s.lines.map(function (L) { return L.name; }).join('; ')) + '</dd>'; }).join('') + '</dl>';
 }
@@ -13763,12 +13875,11 @@ function qzClick(e) {   /* Find it: the first part clicked is the answer given; 
   if (QZ.how !== 'find' || !qzOpen()) return; var w = exHit(e); if (!w || !w.key) return;
   var b = TractStructures.parse(w.key).base; qzDone(b === QZ.q.key, TractStructures.T[b][0]);
 }
-/* ---------- topic pages (topics.js), at the top of the Topics section ----------
+/* ---------- topic pages (topics.js), the ready-made topics of the Word simulator ----------
    While a page is open the brain is glass, its parts are lit and its tracts drawn. It borrows Explore's named parts (EX.many): what Explore had chosen is
-   put back on leaving (exReturn). The literature search below the list (viewer_words.js) is hidden while a page is open. */
-var TP = { key: null, own: false };   /* own: the Word simulator section, the same pane with only the box to type in; the topic that was open is kept for Topics */
-function wordsGo(own) { TP.own = !!own; setMode('words'); $('pane-words').scrollTop = 0; }
-function tpGet() { return ROOM === 'learn' && !TP.own && TP.key && exOk() && typeof TractTopics !== 'undefined' ? TractTopics.get(TP.key) : null; }
+   put back on leaving (exReturn). The box to type in (viewer_words.js) stays above the page: typing a word leaves the topic, and opening a topic empties the box. */
+var TP = { key: null, word: '' };   /* word: what was shown before the topic, for the browser's Back */
+function tpGet() { return ROOM === 'learn' && TP.key && exOk() && typeof TractTopics !== 'undefined' ? TractTopics.get(TP.key) : null; }
 function tpOn() { return S.mode === 'words' && !!tpGet(); }
 function tpShown(B) { return tpGet().tracts.some(function (t) { return t[0].indexOf(B.d.id) >= 0; }); }
 function tpDraw(turn) {
@@ -13776,16 +13887,19 @@ function tpDraw(turn) {
   EX.sel = EX.side = EX.terr = EX.half = null; EX.off = {}; EX.colour = 'natural'; EX.mono = false; EX.tracts = true; EX.many = {}; t.parts.forEach(function (p) { EX.many[p[0]] = p[1]; });
   if (turn) { exWhole(); goView(t.view); }
 }
-function tpGo(key) {   /* open a page, or with null the list again */
-  var was = TP.key; TP.key = key && TractTopics.get(key) ? key : null; if (S.mode !== 'words') return;
+function tpSet(key) {   /* open a page, or with null the box and the list again */
+  TP.key = key && TractTopics.get(key) ? key : null; if (S.mode !== 'words') return;
   $('how').textContent = $('how').textContent.replace(/click [^·]*$/, TP.key ? 'click a part' : 'click a tract'); opacityFor('words'); tpDraw(true); tpPane(); refresh(); $('pane-words').scrollTop = 0;
-  if (TP.key) $('tp-name').focus({ preventScroll: true }); else { var b = document.querySelector('#tp [data-k="' + was + '"]'); if (b) b.focus(); }
+}
+function tpGo(key) {   /* the same from a button, which moves the keyboard along */
+  var was = TP.key; tpSet(key); if (S.mode !== 'words') return;
+  if (TP.key) $('tp-name').focus({ preventScroll: true }); else { var b = document.querySelector('#tp-all [data-k="' + was + '"]'); if (b) b.focus(); }
 }
 function tpPane() {
-  var W = TractTopics.WORDS, t = tpGet(), el = $('tp'), h; $('wd-all').hidden = !!t; el.hidden = TP.own || !exOk(); if (el.hidden) return;
+  var W = TractTopics.WORDS, t = tpGet(), el = $('tp'), all = $('tp-all'), h; $('wd-all').hidden = !!t; el.hidden = !t; all.hidden = !exOk();
   if (!t) {
-    el.innerHTML = '<div class="group"><div class="label">' + esc(W.title) + '</div><p class="hint">' + esc(W.how) + '</p><div class="tp-list">' + TractTopics.LIST.map(function (x) { return '<button type="button" data-k="' + x.key + '"><b>' + esc(x.name) + '</b><span>' + esc(x.line) + '</span></button>'; }).join('') + '</div></div>';
-    Array.prototype.forEach.call(el.querySelectorAll('[data-k]'), function (b) { b.onclick = function () { tpGo(b.getAttribute('data-k')); }; }); return;
+    all.innerHTML = '<div class="group"><div class="label">' + esc(W.title) + '</div><p class="hint">' + esc(W.how) + '</p><div class="tp-list">' + TractTopics.LIST.map(function (x) { return '<button type="button" data-k="' + x.key + '"><b>' + esc(x.name) + '</b><span>' + esc(x.line) + '</span></button>'; }).join('') + '</div></div>';
+    Array.prototype.forEach.call(all.querySelectorAll('[data-k]'), function (b) { b.onclick = function () { tpGo(b.getAttribute('data-k')); }; }); return;
   }
   var row = function (kind, i, name, role) { return '<button type="button" data-' + kind + '="' + i + '"><b>' + esc(name) + '</b><span>' + esc(role) + '</span></button>'; };
   h = '<div class="group"><button class="mini" type="button" id="tp-back">' + esc(W.back) + '</button><h2 id="tp-name" tabindex="-1">' + esc(t.name) + '</h2><p>' + esc(t.text) + '</p></div>' +
@@ -13794,6 +13908,7 @@ function tpPane() {
     '<div class="group"><div class="label">' + esc(W.study) + '</div><p><b>' + esc(t.study[0]) + '.</b> ' + esc(t.study[1]) + '</p></div><div class="group"><div class="label">' + esc(W.debate) + '</div><p>' + esc(t.debate[0]) + '</p></div>' +
     (t.more.length ? '<div class="group"><div class="label">' + esc(W.more) + '</div><div class="row">' + t.more.map(function (m, i) { return m[1].href ? '<a class="mini" href="' + m[1].href + '">' + esc(m[0]) + '</a>' : '<button class="mini" type="button" data-m="' + i + '">' + esc(m[0]) + '</button>'; }).join('') + '</div></div>' : '') +
     '<div class="group"><p class="hint">' + esc(W.limit) + '</p><details class="srcs" id="tp-refs"><summary>Sources</summary><ul>' + TractTopics.refsOf(t).map(function (r) { return '<li><a href="' + TractTopics.url(r) + '" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">' + esc(r[0]) + '</a>: ' + esc(r[1]) + '</li>'; }).join('') + '<li>' + esc(TractStructures.WORDS.credit) + '</li><li>Sample tracts: HCP-1065 tract atlas (Yeh, 2022), CC BY-SA 4.0</li></ul></details></div>';
+  if ($('wd-in').value || WD.text) { TP.word = WD.text; $('wd-in').value = WD.text = ''; wordsRun(); }   /* one answer at a time */
   el.innerHTML = h; $('tp-back').onclick = function () { tpGo(null); };
   var on = function (kind, f) { Array.prototype.forEach.call(el.querySelectorAll('[data-' + kind + ']'), function (b) { b.onclick = function () { f(+b.getAttribute('data-' + kind)); }; }); };
   on('p', function (i) { exPick(t.parts[i][0], t.parts[i][1] || null); exFace(); });
@@ -13837,7 +13952,7 @@ function setMode(m) {
    On a phone (and in the older looks) the rail has three tabs, one for each mode: Tracts, Wiring, Quiz. On the site on a computer
    (three panels) the Tracts pane is the left panel, always there, and the right panel's tabs are Tract, Results, Connectome, Scan and
    Quiz: the Connectome and Quiz tabs are the wiring and quiz modes, the other three share the tracts mode (DT says which of them shows). */
-var TABS = ROOM === 'learn' ? ['explore', 'tracts', 'tract', 'results', 'words', 'stim', 'dia', 'lab', 'quiz', 'map', 'net', 'act', 'wiring', 'scan'] : ['tracts', 'tract', 'results', 'wiring', 'map', 'net', 'act', 'lab', 'words', 'explore', 'dia', 'scan', 'quiz'], DT = 'tract', THREE_MQ = window.matchMedia('(min-width: 1000px) and (min-height: 501px)');
+var TABS = ROOM === 'learn' ? ['explore', 'tracts', 'tract', 'results', 'map', 'net', 'dia', 'lab', 'quiz', 'words', 'lesion', 'act', 'wiring', 'scan'] : ['tracts', 'tract', 'results', 'wiring', 'map', 'net', 'act', 'lab', 'words', 'explore', 'dia', 'scan', 'quiz'], DT = 'tract', THREE_MQ = window.matchMedia('(min-width: 1000px) and (min-height: 501px)');
 function threePanel() { return DES.layout === 'dock' && THREE_MQ.matches; }
 function tabAvail(k) {   /* a tab with nothing to show is hidden, as the Connectome tab always was */
   var three = threePanel();
@@ -13845,8 +13960,8 @@ function tabAvail(k) {   /* a tab with nothing to show is hidden, as the Connect
   if (ROOM === 'all' && (k === 'wiring' || k === 'map' || k === 'lab' || k === 'quiz')) return false;   /* the Tractographer: the connectome, the wiring map, the Damage lab and the quiz are in the Learning Lab */
   if (k === 'wiring') return nodes.length > 0 && researchOk();   /* tracts made here: only with Research tools on */
   if (k === 'map') return amapOk();   /* the sample only: never for a visitor's file or scan */
-  if (k === 'lab') return labOk();   /* the sample only, the same rule */
-  if (k === 'words' || k === 'stim') return wordsOk();   /* the learning room only */
+  if (k === 'lab' || k === 'lesion') return labOk();   /* the sample only, the same rule */
+  if (k === 'words') return wordsOk();   /* the learning room only */
   if (k === 'net') return netOk();   /* the learning room only: the sample's connection table */
   if (k === 'act') return actOk();   /* the same rule */
   if (k === 'dia') return diaOk();   /* the learning room's drawn figures */
@@ -13858,26 +13973,26 @@ function tabAvail(k) {   /* a tab with nothing to show is hidden, as the Connect
 }
 function curTab() { return S.mode === 'tracts' ? (threePanel() ? DT : 'tracts') : S.mode; }
 function panes() {
-  var three = threePanel(), cur = curTab(), tab = cur === 'words' && TP.own ? 'stim' : cur, any = false;   /* Word simulator is a tab of its own on the Topics pane */
+  var three = threePanel(), cur = curTab(), tab = secKey(), any = false;   /* the Lesion lab is a tab of its own on the pane of Cases */
   TABS.forEach(function (k) {
     var t = $('tab-' + k), p = $('pane-' + k), on = tabAvail(k); any = any || (on && k !== 'tracts');
     t.hidden = !on; t.setAttribute('aria-selected', k === tab); t.tabIndex = k === tab ? 0 : -1;
     if (p) p.hidden = three && k === 'tracts' ? false : k !== cur;
   });
-  $('pane-words').setAttribute('aria-labelledby', tab === 'stim' ? 'tab-stim' : 'tab-words');
+  $('pane-lab').setAttribute('aria-labelledby', tab === 'lesion' ? 'tab-lesion' : 'tab-lab');
   $('tab-groups').hidden = ROOM === 'learn' || PHONE.matches;   /* the group comparison (groups.html): reads the Tractographer's saved measures, on its own page; not offered in a phone's short sheet */
   $('tab-claude').hidden = $('tab-groups').hidden;   /* Connect Claude (claude.html); the Learning Lab links to it from its start page, a phone from the opening page */
   headNow();
-  $('tab-head').hidden = ROOM !== 'learn' || (PHONE.matches && cur === 'quiz');   /* the layered head (head.html): a subsection of the Learning Lab, on its own page; on a phone the quiz needs the sheet's every line */
+  secRow(tab);
   $('tabs').hidden = three ? false : !any;
   var none = !QUIZ_OK; $('pane-quiz').classList.toggle('noquiz', none); $('quiz-none').hidden = !none; $('quiz-none').textContent = QUIZ_WORDS.none(EMBED && EMBED.bundles ? EMBED.bundles.length : 87, three);
   $('tract-empty').hidden = $('card').hidden === false && S.mode === 'tracts';
-  $('app').setAttribute('data-sec', cur); if (PHONE.matches && ROOM === 'learn') { var ct = $('tab-' + tab), tr = $('tabrow'); if (ct.offsetLeft < tr.scrollLeft || ct.offsetLeft + ct.offsetWidth > tr.scrollLeft + tr.clientWidth) tr.scrollLeft = ct.offsetLeft - 40; }   /* the open section's tab in view */
-  sideRoom(); exCap(); amapShow(); diaShow();
+  $('app').setAttribute('data-sec', cur); if (PHONE.matches && ROOM === 'learn') { var ct = $('tab-' + tab), tr = $('sec-line'); if (ct.offsetLeft < tr.scrollLeft || ct.offsetLeft + ct.offsetWidth > tr.scrollLeft + tr.clientWidth) tr.scrollLeft = ct.offsetLeft - 40; }   /* the open section's tab in view */
+  sideRoom(); amapShow(); diaShow();
 }
 var SIDE = { on: false, folded: false };
 function sideRoom() {   /* the left list folds away while a section that does not use it is open (not remembered), and comes back after */
-  var app = $('app'), on = ROOM === 'learn' && threePanel() && ['map', 'dia', 'words', 'quiz', 'act'].indexOf(S.mode) >= 0; if (on === SIDE.on) return; SIDE.on = on;
+  var app = $('app'), on = ROOM === 'learn' && threePanel() && ['map', 'net', 'dia', 'words', 'quiz', 'act'].indexOf(S.mode) >= 0; if (on === SIDE.on) return; SIDE.on = on;
   if (on && !app.classList.contains('fold-l')) { SIDE.folded = true; app.classList.add('fold-l'); foldState(); requestAnimationFrame(size); }
   else if (!on && SIDE.folded) { SIDE.folded = false; app.classList.remove('fold-l'); foldState(); requestAnimationFrame(size); }
 }
@@ -13890,7 +14005,7 @@ function detailsTab(k) {
 /* keyboard on the tabs: left and right arrows, Home and End move between the tabs that show and open them */
 $('tabs').addEventListener('keydown', function (e) {
   var keys = { ArrowLeft: -1, ArrowRight: 1, Home: 0, End: 0 }; if (!(e.key in keys)) return;
-  var shown = TABS.map(function (k) { return $('tab-' + k); }).filter(function (t) { return !t.hidden; }), i = shown.indexOf(document.activeElement); if (!shown.length) return;
+  var shown = TABS.map(function (k) { return $('tab-' + k); }).filter(secShown), i = shown.indexOf(document.activeElement); if (!shown.length) return;
   var j = e.key === 'Home' ? 0 : e.key === 'End' ? shown.length - 1 : (i < 0 ? 0 : (i + keys[e.key] + shown.length) % shown.length);
   e.preventDefault(); shown[j].focus(); shown[j].click();
 });
@@ -13912,7 +14027,7 @@ var FOLD_KEY = 'tract-explorer.fold';
 /* the page's main heading and its name in the browser's tab say which section is open. The panel's own heading does that until the panel is folded away or the
    Learning Lab is open, where a heading for screen readers names the section (its tab shows it on screen) */
 function headNow() {
-  var n = ROOM === 'learn' ? SEC_WORDS[S.mode === 'words' && TP.own ? 'stim' : curTab()] || 'Learning Lab' : 'Tractographer', folded = ROOM === 'learn' || $('app').classList.contains('fold-l') && threePanel();
+  var n = ROOM === 'learn' ? SEC_WORDS[secKey()] || 'Learning Lab' : 'Tractographer', folded = ROOM === 'learn' || $('app').classList.contains('fold-l') && threePanel();
   if (ROOM === 'learn') $('room-name').setAttribute('role', 'presentation');   /* there the open section is the page's heading, and the panel's name is a label */
   $('sec-h').textContent = n; $('sec-h').hidden = !folded; document.title = n + ' | Tract Explorer';
 }
@@ -15630,7 +15745,7 @@ var HOW_TEXT = $('how').textContent, HOW_SEEN = false;
 /* "Drag to turn…" fades once the brain has been dragged; other instructions (picking lines, a flat slice) always show */
 function howFade() { $('how').classList.toggle('faded', HOW_SEEN && $('how').textContent === HOW_TEXT); }
 canvas.addEventListener('pointerdown', function () { if (!HOW_SEEN) { HOW_SEEN = true; setTimeout(howFade, 1200); } });
-$('cred-btn').onclick = function () { var f = $('cred-full'), open = f.hidden; f.hidden = !open; this.setAttribute('aria-expanded', open ? 'true' : 'false'); this.textContent = open ? 'Hide credits' : 'Show credits'; };
+$('cred-btn').onclick = function () { var f = $('cred-full'), open = f.hidden; f.hidden = !open; this.setAttribute('aria-expanded', open ? 'true' : 'false'); this.textContent = open ? 'Hide credits' : 'Show credits'; $('footwrap').classList.toggle('cred-open', open); };
 function howText() { return PK.on ? 'Lasso selection: draw around streamlines · Esc or "Lasso select" to stop · scroll or pinch to zoom' : V2.on ? '2D slice ' + V2_SAY[V2.plane] + '. Only streamlines within a slab around it are shown · drag to move · scroll or pinch to zoom · click a tract' : HOW_TEXT; }   /* the line in the corner of the 3D view */
 function pickable() { return !!(D && D.meta && D.meta.kind === 'files' && bundles.length && bundles.every(function (B) { return B.d.from && B.d.from.tg && B.d.idx; })); }
 function pickReset() { PK.sel = []; PK.undo = []; PK.msg = ''; pickDraw(); pickMode(false); }
@@ -16444,8 +16559,9 @@ $('show-none').onclick = function () { bundles.forEach(function (B) { B.on = fal
 $('w-save').onclick = saveConnections; $('w-again').onclick = runAgain;
 $('edges').oninput = function () { S.edgeN = +this.value; if (S.node) pickNode(null); else drawEdges(); };
 $('qnext').onclick = quizNext;
-['tracts', 'wiring', 'map', 'net', 'act', 'lab', 'quiz', 'explore', 'dia'].forEach(function (k) { $('tab-' + k).onclick = function () { setMode(k); }; });
-$('tab-words').onclick = function () { wordsGo(false); }; $('tab-stim').onclick = function () { wordsGo(true); };
+$('tab-lab').onclick = function () { labGo(false); }; $('tab-lesion').onclick = function () { labGo(true); };
+['tracts', 'wiring', 'map', 'net', 'act', 'quiz', 'explore', 'dia'].forEach(function (k) { $('tab-' + k).onclick = function () { setMode(k); }; });
+$('tab-words').onclick = function () { setMode('words'); $('pane-words').scrollTop = 0; };
 ['tract', 'results', 'scan'].forEach(function (k) { $('tab-' + k).onclick = function () { detailsTab(k); }; });
 Array.prototype.forEach.call(document.querySelectorAll('#views [data-view]'), function (b) { b.onclick = function () { goView(b.getAttribute('data-view')); }; });
 $('spin').onclick = function () { if (V2.on) { view2D(false); sliceControls(); } lasso(null); S.spin = !S.spin; this.setAttribute('aria-pressed', S.spin); };
@@ -16483,13 +16599,13 @@ window.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (
    file is checked (cleanView, cleanSettings, cleanScene) before it is used. "Save picture" draws the 3D view again at the chosen size and
    adds the credit line, the disclaimer and, for colour by direction, the colour key. */
 var SHARE_TICKS_MAX = 12;                                 /* the most ticked tracts a link names; with more it says nothing about them (a scene holds them all) */
-var LINK_KEYS = ['src', 't', 'h', 'on', 'off', 'k', 'ly', 'so', 'm', 'c', 'flat', 'lay', 'show', 'sl', 'at', 'sec', 'cut', 'quiz', 'topic', 'art', 'part', 'alone', 'without', 'dia', 'cas'];
+var LINK_KEYS = ['src', 't', 'h', 'on', 'off', 'k', 'ly', 'so', 'm', 'c', 'flat', 'lay', 'show', 'sl', 'at', 'sec', 'cut', 'quiz', 'topic', 'art', 'part', 'alone', 'without', 'dia', 'cas', 'lesion'];
 var PEND = null, HASH = { timer: 0, last: '' }, LASTPIC = null;
 /* Going back: the address bar already names the view, so each step that moves somewhere
    (a section, a part, a tract, a topic, a figure, a case, the cut) gets its own entry in the
    browser's history. Turning the brain, opacity and such change the same entry, so Back is
    never spent on them. Back then goes one step back instead of leaving the page. */
-var NAV_KEYS = ['src', 'sec', 't', 'part', 'topic', 'dia', 'quiz', 'art', 'cut', 'cas', 'alone', 'without', 'flat', 'sl'];
+var NAV_KEYS = ['src', 'sec', 't', 'part', 'topic', 'dia', 'quiz', 'art', 'cut', 'cas', 'lesion', 'alone', 'without', 'flat', 'sl'];
 var NAV_HEAD = { cut: 1 };   /* cutting the brain is a move, but dragging the cut along is a setting: only the axis of the cut counts as a step */
 var STEP = { key: null, depth: 0, going: false };   /* depth: how many steps back there are to go; it travels in the history entry, so Forward restores it */
 function stepKey(h) {
@@ -16536,7 +16652,7 @@ function linkText(v) {                                    /* the "#" part, witho
   if (v.cam) put('c', v.cam);
   if (v.sec) put('sec', v.sec);
   if (v.cut) put('cut', v.cut);
-  if (v.quiz) put('quiz', v.quiz); if (v.topic) put('topic', v.topic); if (v.art) put('art', v.art); if (v.part) put('part', v.part);  if (v.dia) put('dia', v.dia); if (v.cas) put('cas', v.cas);
+  if (v.quiz) put('quiz', v.quiz); if (v.topic) put('topic', v.topic); if (v.art) put('art', v.art); if (v.part) put('part', v.part);  if (v.dia) put('dia', v.dia); if (v.cas) put('cas', v.cas); if (v.lesion) put('lesion', 1);
   if (v.alone) put('alone', v.alone); if (v.without) put('without', v.without);
   if (s) { if (s.dim === '2d') put('flat', s.plane); if (s.layer !== 4) put('lay', s.layer); if (s.show !== 'dec') put('show', s.show); if (s.on.length) put('sl', s.on); if (s.dim === '2d' || s.on.length) put('at', s.at); }
   return q.join('&');
@@ -16556,7 +16672,7 @@ function parseLink(h) {                                   /* a view from a "#" p
   if (q.c) v.cam = q.c.map(Number);
   if (q.sec) v.sec = q.sec[0];
   if (q.cut) v.cut = q.cut;
-  if (q.quiz) v.quiz = q.quiz; if (q.topic) v.topic = q.topic[0]; if (q.art) v.art = q.art[0]; if (q.part) v.part = q.part;  if (q.dia) v.dia = q.dia;
+  if (q.quiz) v.quiz = q.quiz; if (q.topic) v.topic = q.topic[0]; if (q.art) v.art = q.art[0]; if (q.part) v.part = q.part;  if (q.dia) v.dia = q.dia; if (q.cas) v.cas = q.cas; if (q.lesion) v.lesion = q.lesion[0];
   if (q.alone) v.alone = q.alone; if (q.without) v.without = q.without;
   if (q.at || q.sl || q.flat || q.lay || q.show) v.slices = { dim: q.flat ? '2d' : '3d', plane: one('flat'), layer: q.lay ? q.lay[0] : 4, show: one('show') || 'dec', on: q.sl || [], at: q.at ? q.at.map(Number) : [] };
   return cleanView(v);

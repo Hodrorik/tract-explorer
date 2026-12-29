@@ -132,6 +132,8 @@ a.btn { color: var(--muted); }
 #foot { position: absolute; left: 0; right: 0; bottom: 0; background: var(--ink); border-top: 1px solid var(--line); padding: 6px 14px 7px; font-size: var(--fs-1); color: var(--muted); display: flex; flex-direction: column; gap: 2px; z-index: 3; }
 #foot #disclaimer { color: var(--soft); }
 #foot .credits { font-size: var(--fs-1); line-height: 1.4; }
+#foot .short { display: none; }
+#cred-btn { background: none; border: 0; padding: 0; color: var(--soft); font: inherit; text-decoration: underline; cursor: pointer; }
 #hint { position: absolute; left: 50%; bottom: calc(var(--fh, 0px) + 18px); transform: translateX(-50%); max-width: calc(100% - 40px); background: var(--glass); border: 1px solid var(--line-2); border-radius: var(--r-2); padding: 7px 14px; color: var(--text); font-size: var(--fs-2); z-index: 3; pointer-events: none; text-align: center; }
 #note { position: absolute; left: 50%; top: 60px; transform: translateX(-50%); background: var(--glass); border: 1px solid var(--line-2); border-radius: var(--r-2); padding: 6px 12px; color: var(--text); font-size: var(--fs-2); z-index: 4; pointer-events: none; }
 #layers .grp.dim .tog { opacity: .4; }
@@ -195,7 +197,21 @@ a.btn { color: var(--muted); }
   @media (min-height: 501px) { #app:has(#closeup:not([hidden])) .side { max-height: 24vh; } }   /* and the list below gives the drawing some of its room */
   @media (max-width: 599px), (max-height: 500px) { #closeup { padding: 58px 6px 67px; } #closeup:not([hidden]) ~ #trail { display: none; } }   /* a phone: Head, Region and Cortex above say where you are and lead back, so the drawing gets the path's line too */
   #hint { font-size: var(--fs-2); padding: 5px 10px; bottom: calc(var(--fh, 0px) + 8px); max-width: calc(100% - 24px); }
+  #trail:not(:has(button, .sep)) { display: none; }   /* the pressed Head button above already says it */
+  #trail:not(:has(button, .sep)) ~ #badge { top: 64px; }
   #fps { top: 172px; left: 12px; right: auto; background: var(--glass); padding: 2px 6px; border-radius: var(--r-1); }
+}
+@media (max-width: 599px), (max-width: 999px) and (max-height: 500px) {   /* a phone, upright or on its side (SMALL in head.js): the disclaimer and the atlas credit stay, the other credits open with a tap, and the first hint and the brain state sit under the head, not over it */
+  #foot .short { display: block; }
+  #foot:not(.open) #cred-all { display: none; }
+  #foot.open { z-index: 6; } #foot.open #cred-all { max-height: 30vh; overflow-y: auto; }   /* opened, they lie over the view until closed; the head keeps its size */
+  #cred-btn { min-height: 44px; margin: -14px 0; padding: 0 4px; position: relative; }
+  #hint { margin: 0; left: 0; right: 0; bottom: var(--fh, 0px); transform: none; max-width: none; border-width: 1px 0 0; border-radius: 0; background: var(--ink); }
+  #ntbar { left: 0; right: 0; bottom: var(--fh, 0px); border-width: 1px 0 0; border-radius: 0; background: var(--ink); }
+  #stage { height: calc(100% - var(--fh, 0px) - var(--bar, 0px)); }
+  .side { max-height: 42vh; }
+  .side-head { padding-top: 8px; padding-bottom: 8px; } .side-head h1 { margin: 0; } .side-head .sub { display: none; }
+  .side-head .top { float: right; } .side-head .eyebrow { display: none; }
 }
 @media (min-width: 600px) and (max-width: 999px) and (max-height: 500px) {   /* a phone on its side: the list beside the picture, not under it */
   #app, #app.carded { grid-template-columns: 270px 1fr; grid-template-rows: 1fr; }
@@ -220,7 +236,7 @@ a.btn { color: var(--muted); }
       <div class="pair"><div class="label">Colour</div><div class="seg" id="look" role="group" aria-label="Colours"><button type="button" data-look="real" aria-pressed="true">Realistic</button><button type="button" data-look="code" aria-pressed="false">Colour-coded</button></div></div>
       <div class="pair" hidden><div class="label">Tracts</div><div class="seg" id="draw" role="group" aria-label="Draw tracts as lines or tubes"><button type="button" data-draw="lines" aria-pressed="false">Lines</button><button type="button" data-draw="tubes" aria-pressed="true">Tubes</button></div></div>
       <p class="hint">Click a structure to identify it. Drag to rotate; scroll or pinch to zoom; Esc steps back.</p>
-      <p class="links"><a href="learn.html?tab=quiz" title="Quiz, in the Learning Lab">Test yourself</a> · <a href="learn.html?tab=words" title="Brain areas studied with a topic, in the Learning Lab">Topics</a> · <a href="learn.html?tab=lab" title="Lesions and what they affect, in the Learning Lab">Cases</a> · <a href="./">Home</a></p>
+      <p class="links"><a href="learn.html?tab=quiz" title="Quiz, in the Learning Lab">Test yourself</a> · <a href="learn.html?tab=words" title="Brain areas studied with a word or a topic, in the Learning Lab">Word simulator</a> · <a href="learn.html?tab=lab" title="Teaching cases that start from the signs, in the Learning Lab">Cases</a> · <a href="./">Home</a></p>
     </div>
   </aside>
   <main id="view" aria-label="3D view of the head">
@@ -248,7 +264,8 @@ a.btn { color: var(--muted); }
     <div id="note" role="status" hidden></div>
     <div id="foot">
       <span id="disclaimer">A learning tool. Not for diagnosis, treatment or surgical planning, or any decision about a person's care.</span>
-      <span class="credits">Head: New York Head (Huang et al., 2016), an average of 152 adults. Arteries: Mouches and Forkert (2019), 544 people, CC0. Brain: ICBM 152 average brain (Fonov et al., 2011), McConnell Brain Imaging Centre, McGill University. Tracts: HCP-1065 tract atlas (Yeh, 2022), CC BY-SA 4.0. Meninges, dural venous sinuses, cerebral veins, transmitter pathways and the cortical close-up with its synapse: drawn (schematic).</span>
+      <span class="credits short">Tracts: HCP-1065 tract atlas (Yeh, 2022), CC BY-SA 4.0. <button type="button" id="cred-btn" aria-expanded="false" aria-controls="cred-all">Show credits</button></span>
+      <span class="credits" id="cred-all">Head: New York Head (Huang et al., 2016), an average of 152 adults. Arteries: Mouches and Forkert (2019), 544 people, CC0. Brain: ICBM 152 average brain (Fonov et al., 2011), McConnell Brain Imaging Centre, McGill University. Tracts: HCP-1065 tract atlas (Yeh, 2022), CC BY-SA 4.0. Meninges, dural venous sinuses, cerebral veins, transmitter pathways and the cortical close-up with its synapse: drawn (schematic).</span>
     </div>
     <span id="fps" hidden></span>
   </main>
@@ -353,7 +370,7 @@ a.btn { color: var(--muted); }
     tentorium: { name: 'Tentorium cerebelli', tags: ['Drawn'], is: 'A fold of dura mater between the occipital lobes and the cerebellum; its free anterior edge bounds the tentorial notch, through which the midbrain passes.', does: 'Supports the occipital lobes above the cerebellum. The transverse sinuses run in its attached posterior margin. Drawn here 2 mm above the cerebellum of the average brain.', src: ['kandel', 'diedrichsen'] },
     arachnoid: { name: 'Arachnoid mater', tags: ['Drawn', 'Debated'], is: 'The thin middle meningeal layer, deep to the dura mater; arachnoid trabeculae cross the subarachnoid space to the pia mater.', does: 'The subarachnoid space beneath it contains cerebrospinal fluid and the major cerebral arteries. A fourth meningeal layer, the subarachnoid lymphatic-like membrane (SLYM), was proposed in 2023; critics consider it part of the arachnoid.', src: ['mollgard', 'pla', 'siegenthaler', 'kandel'] },
     fluid: { name: 'Cerebrospinal fluid (CSF)', tags: ['Drawn', 'Debated'], is: 'Clear fluid in the subarachnoid space and the ventricles. Drawn here as the outer boundary of the subarachnoid space, 0.9 mm inside the average skull.', does: 'Provides buoyancy and maintains fluid homeostasis of the brain. In one real-time MRI study, CSF flow was driven mainly by inspiration, with only a minor cardiac component. Its outflow routes (arachnoid granulations, perineural pathways, dural lymphatics) remain debated.', src: ['dreha', 'proulx', 'kandel'] },
-    ventricles: { name: 'Ventricles', tags: ['Average'], is: 'CSF-filled cavities within the brain. Shown here: the two lateral ventricles and the third ventricle between the two thalami. Not shown: the fourth ventricle, between the brainstem and the cerebellum, joined to the third by the cerebral aqueduct. Explore, in the Learning Lab, shows it.', does: 'The choroid plexus produces most CSF here; it flows out into the subarachnoid space.', src: ['huang', 'dreha', 'proulx', 'kandel'] },
+    ventricles: { name: 'Ventricles', tags: ['Average'], is: 'CSF-filled cavities within the brain. Shown here: the two lateral ventricles and the third ventricle between the two thalami. Not shown: the fourth ventricle, between the brainstem and the cerebellum, joined to the third by the cerebral aqueduct. Structures, in the Learning Lab, shows it.', does: 'The choroid plexus produces most CSF here; it flows out into the subarachnoid space.', src: ['huang', 'dreha', 'proulx', 'kandel'] },
     arteries: { name: 'Arteries', tags: ['Average'], is: 'Cerebral arteries, shown where an artery was present in at least 20% of 544 people. Smaller branches vary too much between individuals to survive averaging.', does: 'Mean flow velocity in the middle cerebral artery is about 60 cm/s. The pulse wave propagates faster: median 8.1 m/s in younger (29 to 53 years) and 10.7 m/s in older adults (70 to 91 years). The circle of Willis is often incomplete: in a UK cohort of 750 adults it was complete in 25% of women and 18% of men.', src: ['mouches', 'farhoudi', 'bjornfot', 'rehwald'] },
     arteriesMid: { name: 'Midline vessels (probable anterior cerebral artery branches)', tags: ['Average'], is: 'Thin vessels in the artery atlas close to the inner skull along the superior midline, from just anterior to the vertex to the frontal region.', does: 'Probably branches of the anterior cerebral artery (supplying the medial surface of the frontal and parietal lobes). Signal from the superior sagittal sinus is also possible; marked uncertain pending a venous atlas.', src: ['mouches', 'perlmutter'] },
     veins: { name: 'Dural venous sinuses', tags: ['Drawn'], is: 'Endothelium-lined channels within the dura mater that collect cerebral venous blood and drain into the internal jugular veins.', does: 'Venous blood is dark red; the colour-coded view uses the conventional blue. Drawn from standard anatomy along the average skull, not measured: no openly licensed venous atlas was found.', src: ['kandel', 'rivera', 'jordan'] },
@@ -849,9 +866,9 @@ a.btn { color: var(--muted); }
   }
   function ntOn() { return Object.keys(NT).some(function (id) { return ITEMS[id] && ITEMS[id].on; }); }
   function ntBar() {   /* the brain state control, on screen only while a transmitter system is on */
-    var on = ntOn(); $('ntbar').hidden = !on; if (!on) return;
+    var on = ntOn(), was = $('ntbar').hidden; $('ntbar').hidden = !on; if (!on) { if (!was) resize(); return; }
     if (!$('ntstate').options.length) $('ntstate').innerHTML = NT_STATES.map(function (s) { return '<option value="' + s.key + '">' + s.label + '</option>'; }).join('');
-    $('ntstate').value = ntWhen; $('ntwhat').textContent = ntStateNow().what;
+    $('ntstate').value = ntWhen; $('ntwhat').textContent = ntStateNow().what; resize();   /* on a phone the head keeps clear of this bar */
   }
   function ntMaterial(it, kind) {
     var m = new THREE.MeshBasicMaterial({ color: it.real, transparent: true, depthWrite: false, depthTest: kind === 'cortex', side: THREE.DoubleSide });
@@ -914,7 +931,8 @@ a.btn { color: var(--muted); }
   function placeCamera() { place(camera, cam); }
   var ghost = new THREE.PerspectiveCamera();
   function camAt(st) { ghost.fov = camera.fov; ghost.aspect = camera.aspect; place(ghost, st); return ghost; }   /* the camera as it will be when a glide ends */
-  function resize() { var fh = $('foot').offsetHeight; view.style.setProperty('--fh', fh + 'px'); var w = view.clientWidth, h = view.clientHeight - fh; renderer.setSize(w, h, false); camera.aspect = w / Math.max(h, 1); camera.updateProjectionMatrix(); if (typeof fitHead === 'function' && LEVELS) fitHead(); }
+  var SMALL = matchMedia('(max-width: 599px), (max-width: 999px) and (max-height: 500px)');   /* a phone: the same line as in the page's styles */
+  function resize() { var fh = $('foot').offsetHeight - (SMALL.matches && $('foot').classList.contains('open') ? $('cred-all').offsetHeight + 2 : 0); view.style.setProperty('--fh', fh + 'px'); var w = view.clientWidth, bar = SMALL.matches ? Math.max($('ntbar').offsetHeight, $('hint') ? $('hint').offsetHeight : 0) : 0, h = Math.max(view.clientHeight - fh - bar, 1); view.style.setProperty('--bar', bar + 'px'); renderer.setSize(w, h, false); camera.aspect = w / Math.max(h, 1); camera.updateProjectionMatrix(); if (typeof fitHead === 'function' && LEVELS) fitHead(); }
   var ray = new THREE.Raycaster(); ray.params.Line.threshold = 1.2;
   function ntOver(hits, i) {   /* a transmitter path, cell group or deep target on the ray (drawn over everything): a cell group first */
     var over = hits.slice(i + 1).filter(function (h) { return h.object.userData.nt && !h.object.material.depthTest; });
@@ -1314,7 +1332,8 @@ a.btn { color: var(--muted); }
     });
     syncList();
   }
-  function hideHint() { var h = $('hint'); if (h) h.hidden = true; }
+  $('cred-btn').onclick = function () { var o = $('foot').classList.toggle('open'); this.setAttribute('aria-expanded', o); this.textContent = o ? 'Hide credits' : 'Show credits'; resize(); };
+  function hideHint() { var h = $('hint'); if (h && !h.hidden) { h.hidden = true; resize(); } }
   var noteT = null;
   function note(t) { var n = $('note'); n.textContent = t; n.hidden = false; clearTimeout(noteT); noteT = setTimeout(function () { n.hidden = true; }, 4000); }
   /* unfold the groups that hold these layers, so their switches are on screen and not hidden behind a folded heading */
