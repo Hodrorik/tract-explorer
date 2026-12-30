@@ -9,7 +9,9 @@
 <meta name="description" content="What Claude adds to Tract Explorer, and how to connect it: questions answered from the atlas, group comparisons explained and methods sections drafted.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; img-src data: blob:; base-uri 'none'; form-action 'none'">
 <style>@font-face{font-family:"Albert Sans";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/albert-sans-latin-400-normal.woff2) format("woff2")}@font-face{font-family:"Albert Sans";font-style:normal;font-weight:500;font-display:swap;src:url(fonts/albert-sans-latin-500-normal.woff2) format("woff2")}@font-face{font-family:"Albert Sans";font-style:normal;font-weight:600;font-display:swap;src:url(fonts/albert-sans-latin-600-normal.woff2) format("woff2")}@font-face{font-family:"Albert Sans";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/albert-sans-latin-700-normal.woff2) format("woff2")}@font-face{font-family:"Atkinson Hyperlegible";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/atkinson-hyperlegible-latin-400-normal.woff2) format("woff2")}@font-face{font-family:"Atkinson Hyperlegible";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2) format("woff2")}@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/ibm-plex-mono-latin-400-normal.woff2) format("woff2")}@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:500;font-display:swap;src:url(fonts/ibm-plex-mono-latin-500-normal.woff2) format("woff2")}</style>
-<script>(function(){var t=null;try{t=localStorage.getItem('tract-explorer.theme')}catch(e){}if(t==='light'||(t!=='dark'&&window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches))document.documentElement.setAttribute('data-theme','light')})();</script>
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#090d12">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f1f3f6">
+<script>(function(){var r=document.documentElement,t=null;window.__look=function(l){if(l)r.setAttribute('data-theme','light');else r.removeAttribute('data-theme');document.querySelectorAll('meta[name=theme-color]').forEach(function(m){m.content=l?'#f1f3f6':'#090d12'})};try{t=localStorage.getItem('tract-explorer.theme')}catch(e){}__look(t==='light'||(t!=='dark'&&!!window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches))})();</script>
 <style>
 /* Connect Claude: what the connector (connector/) adds and how to install it. The tokens and pieces are those of groups_template.html.
    List only what already works in the file the page offers (test_content.js holds the page against the connector's tools). */
@@ -41,6 +43,8 @@
   --fs-4: 18px;          /* headings */
   --fs-5: 24px;          /* a page's own title */
   --fs-show: clamp(26px, 3.6vw, 48px);   /* only the opening page's title and Lecture view, read from across a room */
+  --fs-in: 16px;         /* a box to type in or a menu, on a touchscreen: an iPhone zooms the whole page into anything smaller */
+  --safe: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);   /* the room the notch and the home bar take */
   /* three corners: an inner corner is the outer one less the gap between them. Dots and pills are round (50%, 999px) */
   --r-1: 3px;            /* marks inside a control */
   --r-2: 8px;            /* controls */
@@ -52,9 +56,12 @@
   --text: #16202a; --soft: #2c3844; --muted: #5b6978; --accent: #955800; --on-accent: #ffffff; --pick: #7a3fd0;
   --good: #1a7a43; --bad: #c5352f; --glass: rgba(255,255,255,.95);
 }
+@media (pointer: coarse) { input:not([type="range"], [type="checkbox"], [type="radio"], [type="file"]), select, textarea { font-size: var(--fs-in) !important; } }
+/* a hint too long for its box ends in dots, not in half a letter */
+input:placeholder-shown { text-overflow: ellipsis; }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
-body { background: var(--ink); color: var(--text); font: var(--fs-3)/1.5 var(--ui); }
+body { padding: var(--safe); background: var(--ink); color: var(--text); font: var(--fs-3)/1.5 var(--ui); }
 button { font: inherit; color: inherit; cursor: pointer; }
 a { color: var(--accent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -80,7 +87,7 @@ section { display: flex; flex-direction: column; gap: 12px; }
 .ask { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .ask q { color: var(--text); }
 .mini, .primary { border-radius: var(--r-2); padding: 6px 12px; border: 1px solid var(--ctl); background: none; color: var(--text); text-decoration: none; display: inline-block; }
-.mini:hover { border-color: var(--accent); }
+@media (hover: hover) { .mini:hover { border-color: var(--accent); } }
 .primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; padding: 9px 16px; }
 .ibtn { min-width: 30px; height: 30px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; color: var(--muted); }
 .how { padding-left: 22px; display: flex; flex-direction: column; gap: 8px; max-width: 76ch; }
@@ -162,7 +169,7 @@ section { display: flex; flex-direction: column; gap: 12px; }
 (function () {
   var root = document.documentElement, b = document.getElementById('theme');
   function show() { var l = root.getAttribute('data-theme') === 'light'; b.textContent = l ? '☾' : '☀'; b.setAttribute('aria-pressed', l); }
-  b.onclick = function () { var l = root.getAttribute('data-theme') !== 'light'; if (l) root.setAttribute('data-theme', 'light'); else root.removeAttribute('data-theme'); try { window.localStorage.setItem('tract-explorer.theme', l ? 'light' : 'dark'); } catch (e) {} show(); };
+  b.onclick = function () { var l = root.getAttribute('data-theme') !== 'light'; window.__look(l); try { window.localStorage.setItem('tract-explorer.theme', l ? 'light' : 'dark'); } catch (e) {} show(); };
   show();
   [].forEach.call(document.querySelectorAll('.copy'), function (c) {
     var q = c.parentNode.querySelector('q'), t = 0;
