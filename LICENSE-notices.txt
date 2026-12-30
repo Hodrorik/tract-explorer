@@ -14,6 +14,9 @@
 | DKT31 cortical labels (the Desikan-Killiany-Tourville protocol, Klein and Tourville, 2012, doi:10.3389/fnins.2012.00171): Mindboggle's joint fusion atlas, as TemplateFlow holds it on the MNI152 2009c 2 mm grid. The atlas files are under CC BY 4.0 at their source (osf.io, Mindboggle data); the 2012 paper stated CC BY-NC-SA 3.0, so check again before selling | `prototype/brain_structures.json` (made by `prototype/make_structures.py`): the names of the cortex in Explore and on the cut faces. Changed: grown to fill the grey matter of the ICBM 2009a average, joined with the regions above, given to the corners of the brain surface. The file also holds the brainstem parts of Iglesias (2015), with their FreeSurfer licence text (`terms`), and the list of tracts that end in each part (`ends`), derived from the HCP-1065 tract atlas | CC BY 4.0, with the credit "DKT atlas (Klein and Tourville, 2012)"; the brainstem parts under the terms carried in the file; `ends` under CC BY-SA 4.0, with the credit "HCP-1065 tract atlas (Yeh, 2022), CC BY-SA 4.0" |
 | New York Head (ICBM-NY), the average head of the ICBM 152 adults segmented into skin, bone, fluid, grey and white matter and air (Huang et al., 2016, doi:10.1016/j.neuroimage.2015.12.019), 0.5 mm segmentation from parralab.org/nyhead | `prototype/head_layers.json` (made by `prototype/make_head.py`): scalp, skull, air spaces and the ventricles as thinned surfaces; the drawn layers (dura, arachnoid, the outer edge of the fluid, falx, tentorium) and the venous sinuses are made from its inner skull by rule | Copyright notice below; any use, including commercial, with the notice kept |
 | Artery atlas (Mouches and Forkert, 2019, doi:10.1038/s41597-019-0034-5), the share of 544 people with an artery in each 0.5 mm voxel, figshare record 7026179 | `prototype/head_layers.json`: the arteries, kept where at least 20% of the people had one, small pieces dropped, thinned | CC0 1.0 (no conditions) |
+| BundleParc (Antoine Théberge, Zineb El Yamani, François Rheault, Maxime Descoteaux and Pierre-Marc Jodoin, 2025; Sherbrooke Connectivity Imaging Lab), from scilpy 2.2.0, commit 09c9c68 | `originals/bundleparc/`, unedited; its input and output steps written again in `prototype/bundleparc.js` | MIT; parts from SAM-Med3D (Apache 2.0) and multidim-positional-encoding (MIT). All three licence texts are in `originals/bundleparc/` |
+| BundleParc's trained weights, `123_4_5_bundleparc.ckpt` (Zenodo record 15579498), converted to ONNX by `originals/convert/` | `site/network/` | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The tracts it learned from (Wasserthal et al., Zenodo 1477956) are CC BY-NC 4.0: ask the authors before any sale |
+| ONNX Runtime Web 1.31.1 (Microsoft) | Three files in `site/network/`, unedited. Licence and third-party notices in `originals/onnxruntime-web/` | MIT |
 | three.js r128 | `prototype/three.min.js` | MIT |
 | neurolib 0.6.2's Wilson-Cowan model (`neurolib/models/wc`: equations, default parameters and time step; Cakan et al., 2021, doi:10.1007/s12559-021-09931-9) | Written again in JavaScript in `prototype/activity.js` | MIT (text below) |
 | Albert Sans, Atkinson Hyperlegible, IBM Plex Mono | `prototype/fonts`, `site/fonts` | SIL Open Font License 1.1 (licence texts are in the fonts folder) |
@@ -199,6 +202,34 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+### scilpy licence (for `prototype/bundleparc.js`)
+
+The MIT License (MIT)
+
+Copyright (c) 2012-- Sherbrooke Connectivity Imaging Lab [SCIL],
+Université de Sherbrooke.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+The scripts including the bctpy library are under the license GNU
+GENERAL PUBLIC LICENSE (GPLv3). Any project or script using, directly or
+indirectly, the bctpy library should comply with GPLv3.
 
 ### ICBM 152 average brain licence (for `prototype/brain_icbm.json`)
 

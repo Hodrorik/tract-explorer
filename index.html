@@ -19,7 +19,7 @@
 <meta name="twitter:title" content="Tract Explorer">
 <meta name="twitter:description" content="Look at brain tracts in 3D, learn their names, open your own tract files and make tracts from a diffusion scan. Everything runs on your own device.">
 <meta name="twitter:image" content="https://hodrorik.github.io/tract-explorer/preview.jpg">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; worker-src blob:; style-src 'unsafe-inline'; font-src 'self'; img-src data: blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; connect-src 'self'; worker-src blob:; style-src 'unsafe-inline'; font-src 'self'; img-src data: blob:; base-uri 'none'; form-action 'none'">
 <style>@font-face{font-family:"Albert Sans";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/albert-sans-latin-400-normal.woff2) format("woff2")}@font-face{font-family:"Albert Sans";font-style:normal;font-weight:500;font-display:swap;src:url(fonts/albert-sans-latin-500-normal.woff2) format("woff2")}@font-face{font-family:"Albert Sans";font-style:normal;font-weight:600;font-display:swap;src:url(fonts/albert-sans-latin-600-normal.woff2) format("woff2")}@font-face{font-family:"Albert Sans";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/albert-sans-latin-700-normal.woff2) format("woff2")}@font-face{font-family:"Atkinson Hyperlegible";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/atkinson-hyperlegible-latin-400-normal.woff2) format("woff2")}@font-face{font-family:"Atkinson Hyperlegible";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2) format("woff2")}@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/ibm-plex-mono-latin-400-normal.woff2) format("woff2")}@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:500;font-display:swap;src:url(fonts/ibm-plex-mono-latin-500-normal.woff2) format("woff2")}</style>
 <style>
 /* Layout: one-screen instrument. A 3D stage fills the window. On the site (data-layout="dock") a computer 1000 px and wider gets three
@@ -4243,14 +4243,21 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
   }
 
   /* ---------- brain mask ---------- */
-  function otsu(values, count) {                         /* threshold splitting the values into two classes; top 0.5% clipped */
+  /* Threshold splitting the values into two classes; top 0.5% clipped. The 1024 counting steps run up to the largest value, so one value
+     thousands of times too high puts all the others in the first step or two and the answer means nothing. With narrow, the range is cut to
+     where the clipped top falls and the values are counted again, until the 256 classes used below have at least a step each. */
+  function otsu(values, count, narrow) {
     var n = count === undefined ? values.length : count, max = 0, i;
     for (i = 0; i < n; i++) if (values[i] > max) max = values[i];
     if (!(max > 0)) return 0;
-    var H = new Float64Array(1024);
-    for (i = 0; i < n; i++) { var v = values[i]; if (v > 0) H[Math.min(1023, Math.floor(v / max * 1023))]++; }
-    var total = 0; for (i = 0; i < 1024; i++) total += H[i];
-    var acc = 0, top = 1023; for (i = 1023; i >= 0; i--) { acc += H[i]; if (acc > total * 0.005) { top = i; break; } }
+    for (var round = 0; ; round++) {
+      var H = new Float64Array(1024);
+      for (i = 0; i < n; i++) { var v = values[i]; if (v > 0) H[Math.min(1023, Math.floor(v / max * 1023))]++; }
+      var total = 0; for (i = 0; i < 1024; i++) total += H[i];
+      var acc = 0, top = 1023; for (i = 1023; i >= 0; i--) { acc += H[i]; if (acc > total * 0.005) { top = i; break; } }
+      if (!narrow || top >= 255 || round === 20) break;
+      max *= (top + 1) / 1023;
+    }
     var B = 256, h = new Float64Array(B), sum = 0, tot = 0;
     for (i = 0; i < 1024; i++) { var b = Math.min(B - 1, Math.floor(i / (top + 1) * B)); h[b] += H[i]; }
     for (i = 0; i < B; i++) { sum += i * h[i]; tot += h[i]; }
@@ -4730,9 +4737,31 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
      have one, two and three peaks above the tracking cut-off. Shared by single-shell and multi-tissue CSD. */
   function fodLevels(model, list, amp, P3) {
     var firsts = new Float32Array(list.length), nf = 0, i, v; for (i = 0; i < list.length; i++) if (model.core[list[i]]) firsts[nf++] = amp[P3 * list[i]];
-    var level = otsu(firsts, nf), c1n = 0, c2n = 0, c3n = 0, cut = TRACK_DEFAULTS.fodThreshold * level;
+    /* narrow: the constrained fit runs away in a few voxels at the edge of some brains (FOD thousands of times too high) */
+    var level = otsu(firsts, nf, true), c1n = 0, c2n = 0, c3n = 0, cut = TRACK_DEFAULTS.fodThreshold * level;
     for (i = 0; i < list.length; i++) { v = list[i]; if (!model.core[v] || !(amp[P3 * v] > cut)) continue; c1n++; if (P3 > 1 && amp[P3 * v + 1] > cut) { c2n++; if (P3 > 2 && amp[P3 * v + 2] > cut) c3n++; } }
     return { level: level, c1: c1n, c2: c2n, c3: c3n };
+  }
+  /* The shell CSD uses: the only one, or the one nearest b = 1000 to 3000 (then the one with more images, then the higher b). */
+  function csdShell(shells) {
+    function off(b) { return b < 1000 ? 1000 - b : b > 3000 ? b - 3000 : 0; }
+    var best = 0;
+    for (var k = 1; k < shells.length; k++) { var a = shells[k], c = shells[best]; if (off(a.b) < off(c.b) || (off(a.b) === off(c.b) && (a.n > c.n || (a.n === c.n && a.b > c.b)))) best = k; }
+    return best;
+  }
+  function differentDirections(grad, list) {   /* a direction and its opposite count once; 0 0 0 (an averaged image) is none */
+    var uniq = [];
+    list.forEach(function (t) { var x = grad.bvecs[3 * t], y = grad.bvecs[3 * t + 1], z = grad.bvecs[3 * t + 2]; if (!(x * x + y * y + z * z > 0.25)) return; if (!uniq.some(function (u) { return Math.abs(x * u[0] + y * u[1] + z * u[2]) > 0.9995; })) uniq.push([x, y, z]); });
+    return uniq.length;
+  }
+  /* Whether a scan starts with CSD: a b = 0 image, and 30 different directions in all or CSD_FROM on the shell CSD uses. */
+  var CSD_FROM = 20;
+  function csdStarts(grad, unique) {
+    var groups = shellGroups(grad.bvals), best = csdShell(groups.shells), list = [];
+    if (!groups.nB0 || !groups.shells.length) return false;
+    if (unique >= 30) return true;
+    for (var t = 0; t < grad.n; t++) if (groups.of[t] === best) list.push(t);
+    return differentDirections(grad, list) >= CSD_FROM;
   }
   /* Works out CSD for a model made by fitJob from the same scan. Returns a job: call job.step(ms) until it returns 1; model.csd is then set.
      model.csd holds, per voxel, up to 3 peaks (sphere index and FOD amplitude, like model.gqi) and the whole FOD as spherical harmonic
@@ -4747,14 +4776,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
     var o = Object.assign({ maxPeaks: FIT_DEFAULTS.maxPeaks, peakRel: FIT_DEFAULTS.peakRel, peakSep: FIT_DEFAULTS.peakSep }, options || {});
     var nx = vol.dims[0], ny = vol.dims[1], nz = vol.dims[2], nt = vol.dims[3], nvox = nx * ny * nz, data = vol.data, slope = vol.slope, inter = vol.inter, gn = gainOf(model, nvox), notes = [], t0 = now(), i, j, k, t, v;
     if (nx !== model.dims[0] || ny !== model.dims[1] || nz !== model.dims[2] || grad.n !== nt) throw new Error('The scan does not match the maps derived from it.');
-    /* one shell: the only one, or the one nearest b = 1000 to 3000 (then the one with more images, then the higher b) */
-    var groups = shellGroups(grad.bvals), shells = groups.shells, best = 0;
+    var groups = shellGroups(grad.bvals), shells = groups.shells, best = csdShell(shells);
     if (!groups.nB0) throw new Error('CSD requires at least one b = 0 volume to normalise the single-fibre response.');
     if (shells.length > 1 && o.msmt && !o.singleShell) {   /* asked for, with two or more shells: multi-tissue CSD (msmtJob). Not by default: about 9 times slower */
       try { return msmtJob(vol, grad, model, o); } catch (err) { if (!err.what) throw err; notes.push('CSD could not tell fluid, grey and white matter apart in this scan: ' + err.what + '. So it uses one shell.'); }
     }
-    function off(b) { return b < 1000 ? 1000 - b : b > 3000 ? b - 3000 : 0; }
-    for (k = 1; k < shells.length; k++) { var a1 = shells[k], c1 = shells[best]; if (off(a1.b) < off(c1.b) || (off(a1.b) === off(c1.b) && (a1.n > c1.n || (a1.n === c1.n && a1.b > c1.b)))) best = k; }
     var b0 = [], dw = []; for (t = 0; t < nt; t++) { if (groups.of[t] < 0) b0.push(t); else if (groups.of[t] === best) dw.push(t); }
     var shellB = shells[best].b, uniq = [], fx = model.flipX ? -1 : 1, ndw = dw.length;
     if (shells.length > 1) notes.push('This scan has several b-values. CSD uses one shell: the ' + ndw + ' volumes at b = ' + shellB + ' and the b = 0 volumes.');
@@ -5896,8 +5922,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
 
   return { VERSION: VERSION, PURPOSE: PURPOSE, GQI_TRUST: GQI_TRUST, gunzip: gunzip, readNifti: readNifti, writeNifti: writeNifti, trFromJson: trFromJson, parseGradients: parseGradients, pickGradients: pickGradients, writeGradients: writeGradients, shellGroups: shellGroups, fitJob: fitJob, fit: fit, csdJob: csdJob, trackJob: trackJob, trackParts: trackParts, trackModel: trackModel, joinParts: joinParts, PART_FROM: PART_FROM, track: track, flipCheck: flipCheck, flipText: flipText, fixGradients: fixGradients, fixName: fixName, UNPACK_LIMIT: UNPACK_LIMIT,
     select: select, subset: subset, prepareRegions: prepareRegions, sphere: sphere, decColour: decColour, sliceAxes: sliceAxes, sliceMaps: sliceMaps, sliceImage: sliceImage, slicesText: slicesText, measureMaps: measureMaps, microMaps: microMaps, mapVolumes: mapVolumes, mapsText: mapsText, densityVolumes: densityVolumes, densityText: densityText, coneMap: coneMap,
-    toTractogram: toTractogram, writeTck: writeTck, zip: zip, methodsText: methodsText, modelText: modelText, trackingText: trackingText, actText: actText, pruneText: pruneText, closingText: closingText, FIT_DEFAULTS: FIT_DEFAULTS, TRACK_DEFAULTS: TRACK_DEFAULTS, faStart: faStart,
-    _: { peaksOf: peaksOf, gainOf: gainOf, brainMask: brainMask, eig3: eig3, otsu: otsu, invert: invert, cholSolve: cholSolve, shBasis: shBasis, ldpNnls: ldpNnls, ldpWork: ldpWork, qpSolver: qpSolver, largestComponent: largestComponent, erode: erode, rng: rng, flipDecision: flipDecision } };
+    toTractogram: toTractogram, writeTck: writeTck, zip: zip, methodsText: methodsText, modelText: modelText, trackingText: trackingText, actText: actText, pruneText: pruneText, closingText: closingText, FIT_DEFAULTS: FIT_DEFAULTS, TRACK_DEFAULTS: TRACK_DEFAULTS, faStart: faStart, csdStarts: csdStarts,
+    _: { peaksOf: peaksOf, gainOf: gainOf, brainMask: brainMask, eig3: eig3, otsu: otsu, fodLevels: fodLevels, invert: invert, cholSolve: cholSolve, shBasis: shBasis, ldpNnls: ldpNnls, ldpWork: ldpWork, qpSolver: qpSolver, largestComponent: largestComponent, erode: erode, rng: rng, flipDecision: flipDecision } };
 });
 
 /* TractNamer: lines a set of streamlines up with a tract atlas and gives tracts their names.
@@ -6078,7 +6104,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
   }
 
   /* ---------- lining up ---------- */
-  var REG_DEFAULTS = { minLength: 40, maxLength: 250, groupDistance: 12, groups: 400, cap: 25, evaluations: 1400 };
+  var REG_DEFAULTS = { minLength: 40, maxLength: 250, groupDistance: 12, groups: 400, cap: 25, evaluations: 1400, maxTurn: 35, sureCost: 15.4 };
+  /* maxTurn, sureCost: a head turned further than maxTurn degrees is accepted only if the lines then lie within sureCost mm of the atlas's. From 31 real scans
+     (16 of them of two people), their streamlines also turned 17 ways: answers that agreed with the unturned one (within 6 mm) ended at 12.0 to 14.9 mm, the
+     others at 15.9 to 18.2 (28 Dec 2026). Only two of the 86 others were themselves turned further than maxTurn. A smaller turn is not held to sureCost. */
   /* How far apart are two sets of representative streamlines? Mean distance from each to its nearest counterpart, both ways, each capped. */
   function spread(A, nA, cA, B, nB, cB, cap) {
     var rowBest = new Float32Array(nA).fill(cap), colBest = new Float32Array(nB).fill(cap), i, j;
@@ -6130,7 +6159,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
           if (stage >= stages.length) { var M = build(cur, p0, a0), final = cost(cur); var st3 = [Math.exp(cur[6]), Math.exp(cur[7]), Math.exp(cur[8])], turn = Math.max(Math.abs(cur[3]), Math.abs(cur[4]), Math.abs(cur[5])) * 180 / Math.PI, why = '';
             /* a believable answer: the brain is neither squashed nor turned over, and the starting set really was a whole brain */
             if (Math.min.apply(null, st3) < 0.75 || Math.max.apply(null, st3) > 1.4) why = 'the fit required implausible scaling (' + st3.map(function (v) { return v.toFixed(2); }).join(', ') + ')';
-            else if (turn > 35) why = 'the fit required an implausible rotation (' + turn.toFixed(0) + ' degrees)';
+            else if (turn > o.maxTurn && !(final < o.sureCost)) why = 'the fit required an implausible rotation (' + turn.toFixed(0) + ' degrees)';
             else if (nS < 60 || Math.min(sdS[0], sdS[1], sdS[2]) < 225) why = 'the streamlines do not cover a whole brain';
             else if (!(final < 20)) why = 'the streamlines do not resemble the atlas closely enough';
             job.result = { M: M, inverse: invert(M), cost: final, start: start, groups: nS, atlasGroups: nA, evaluations: evals, parameters: cur.slice(), stretch: st3, turn: turn, ok: !why, why: why }; } }
@@ -6322,6 +6351,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
      both sides, in each of the three tuning people who had a reference for it (one person only, for some), between 1,000 and 5,000 streamlines (docs/validation/level.md). */
   var LARGE = /^(CC|CST_[LR]|CPT_[FPO]_[LR]|IFOF_[LR]|FAT_[LR])$/;
   function linesFor(id, count, trackOptions, large) { return (trackOptions || {}).tracking === 'prob' && LARGE.test(id) ? count * (large || JOB_DEFAULTS.large) : count; }
+  /* With probabilistic tracking these tracts keep only streamlines of the atlas tract's full length: at 60% many stop part of the way. Chosen on the same three
+     tuning people (docs/validation/level.md); a stricter length still loses streamlines in the right superior longitudinal fasciculus.
+     The uncinate was on the list until 28 Dec 2026: at full length it agreed less between scanners of the same person. */
+  var FULL = /^(SLF[23]_[LR]|MCP)$/;
+  function completeFor(id, trackOptions) { return (trackOptions || {}).tracking === 'prob' && FULL.test(id) ? 1 : GUIDE_DEFAULTS.complete; }
+  /* They need two to five times as many starting points as at 60%, so their search may go on for longer before it gives up. */
+  function seedsFor(id, trackOptions) { return GUIDE_DEFAULTS.seedsPerStreamline * (completeFor(id, trackOptions) > GUIDE_DEFAULTS.complete ? 2.5 : 1); }
   function linesIn(atlas, count, trackOptions, large) { return atlas.bundles.reduce(function (a, B) { return a + linesFor(B.id, count, trackOptions, large); }, 0); }
   /* job.step(ms) -> 0..1; job.stage says what it is doing; job.result = { reg, tracts: [{ id, result, covered }], missing: [{ id, why }], error }
      options.reg: the lining-up, if it is worked out already (the result's reg of an earlier job with the same options; "tracts": [] gives only that).
@@ -6338,7 +6374,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
           if (!reg.ok) { job.result = { error: 'The scan could not be registered to the atlas: ' + reg.why + '.', reg: reg, tracts: [], missing: [] }; break; }
           local = localAtlas(atlas, model, reg); list = (o.tracts || atlas.bundles.map(function (B) { return B.id; })).map(function (id) { return atlas.byId[id]; }).filter(function (b) { return b !== undefined; }); job.stage = 'Tracking named tracts'; }
         else if (at < list.length) {
-          if (!cur) cur = guideJob(engine, model, reg, local, list[at], base, { count: linesFor(atlas.bundles[list[at]].id, o.count, base, o.large), distance: o.distance === undefined ? GUIDE_DEFAULTS.distance : o.distance, margin: o.margin === undefined ? GUIDE_DEFAULTS.margin : o.margin });
+          if (!cur) cur = guideJob(engine, model, reg, local, list[at], base, { count: linesFor(atlas.bundles[list[at]].id, o.count, base, o.large), complete: completeFor(atlas.bundles[list[at]].id, base), seedsPerStreamline: seedsFor(atlas.bundles[list[at]].id, base), distance: o.distance === undefined ? GUIDE_DEFAULTS.distance : o.distance, margin: o.margin === undefined ? GUIDE_DEFAULTS.margin : o.margin });
           job.detail = atlas.bundles[list[at]].id;
           if (cur.step(Math.max(5, until - now())) < 1) break;
           if (base.prune && !cur.prune) cur.prune = pruneJob(engine, cur.result);   /* each tract's own streamlines, as in DIPY's example on one bundle */
@@ -6348,7 +6384,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
           if (r.stats.kept >= o.found) tracts.push({ id: B.id, result: r, covered: B.covered });
           else missing.push({ id: B.id, kept: r.stats.kept, covered: B.covered, why: r.stats.note || (B.covered < 0.85 ? 'partly outside the field of view' : r.stats.kept ? 'only ' + r.stats.kept + ' matching streamlines' : 'no matching streamlines') });
           cur = null; at++;
-        } else job.result = { reg: reg, tracts: tracts, missing: missing, seconds: (now() - t0) / 1000, settings: { quick: o.quick, count: o.count, countLarge: base.tracking === 'prob' ? o.count * (o.large || JOB_DEFAULTS.large) : o.count, complete: GUIDE_DEFAULTS.complete, distance: o.distance === undefined ? GUIDE_DEFAULTS.distance : o.distance, margin: o.margin === undefined ? GUIDE_DEFAULTS.margin : o.margin, atlas: atlas.source } };
+        } else job.result = { reg: reg, tracts: tracts, missing: missing, seconds: (now() - t0) / 1000, settings: { quick: o.quick, count: o.count, countLarge: base.tracking === 'prob' ? o.count * (o.large || JOB_DEFAULTS.large) : o.count, complete: GUIDE_DEFAULTS.complete, completeFull: base.tracking === 'prob' ? 1 : GUIDE_DEFAULTS.complete, distance: o.distance === undefined ? GUIDE_DEFAULTS.distance : o.distance, margin: o.margin === undefined ? GUIDE_DEFAULTS.margin : o.margin, atlas: atlas.source } };
         if (now() > until) break;
       }
       if (job.result) return 1;
@@ -6439,7 +6475,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
     if (!s) return '';
     return engine.modelText(model, s.follow) + ' ' + engine.trackingText(Object.assign({}, s, { seedRegion: 'atlas' })).replace('a seed region', 'voxels within 3 mm of the atlas tract') +
       ' Named tracts were reconstructed with atlas guidance. A preliminary whole-brain set of ' + st.quick + ' streamlines, tracked along the main diffusion tensor direction, was aligned to the ' + st.atlas.replace(/,? CC BY-SA 4\.0/, '') + ' by a nine-parameter streamline-based registration (translation, rotation and scaling per axis; streamlines resampled to 12 points and compared by minimum average direct-flip distance), then refined so that streamlines lay close to the atlas tract they resembled.' + LINEAR_TEXT + ' ' +
-      'Each atlas tract was trimmed to the part inside the brain mask and tracked from seeds placed along it. A streamline was kept if its distance to that tract was under ' + st.distance + ' mm, ' + (st.margin ? 'no other atlas tract was more than ' + st.margin + ' mm closer' : 'that tract was the nearest atlas tract to it (no other was closer)') + ', and it was at least ' + Math.round(st.complete * 100) + '% as long as the tract. ' + engine.pruneText(s).replace('every other streamline', 'every other streamline of the same tract') +
+      'Each atlas tract was trimmed to the part inside the brain mask and tracked from seeds placed along it. A streamline was kept if its distance to that tract was under ' + st.distance + ' mm, ' + (st.margin ? 'no other atlas tract was more than ' + st.margin + ' mm closer' : 'that tract was the nearest atlas tract to it (no other was closer)') + ', and it was at least ' + Math.round(st.complete * 100) + '% as long as the tract' + (st.completeFull > st.complete ? ' (' + Math.round(st.completeFull * 100) + '% for the superior longitudinal fasciculi II and III and the middle cerebellar peduncle)' : '') + '. ' + engine.pruneText(s).replace('every other streamline', 'every other streamline of the same tract') +
       (s.core ? 'Within each tract, streamlines were then grouped by QuickBundles (' + s.core.group + ' mm) and a group was removed if its centroid was more than ' + s.core.core + ' mm from every streamline of the atlas tract (the pruning step of RecoBundles, Garyfallidis et al., 2018, as in DIPY). ' : '') +
       named.tracts.length + ' tracts were traced (' + n + ' streamlines; up to ' + st.count + ' per tract' + (st.countLarge > st.count ? ', and up to ' + st.countLarge + ' for the largest: corpus callosum, corticospinal, corticopontine, inferior fronto-occipital and frontal aslant tracts' : '') + ')' + (named.missing.length ? '; ' + named.missing.length + ' were not traced: the method could not reconstruct them with these settings, which does not imply that they are absent' : '') + '. Tract names are the best match to the atlas, not an anatomical confirmation. ' + engine.closingText(s, model);
   }
@@ -6947,7 +6983,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
     return { tracts: lists.map(function (l, b) { return l.length ? { id: atlas.bundles[b].id, result: engine.subset(result, l) } : null; }).filter(Boolean), unsorted: engine.subset(result, rest) };
   }
 
-  return { K: K, linesFor: linesFor, linesIn: linesIn, ALIGN_DEFAULTS: ALIGN_DEFAULTS, reduce: reduce, cluster: cluster, pruneJob: pruneJob, PRUNE_DEFAULTS: PRUNE_DEFAULTS, loadAtlas: loadAtlas, unpackLines: unpackLines, unpackFaces: unpackFaces, registerJob: registerJob, register: register, polish: polish, toTract: toTract, resampleInto: resampleInto, name: name, nearest: nearest, belongs: belongs, localAtlas: localAtlas, seedMask: seedMask, guideJob: guideJob, alignJob: alignJob, nameJob: nameJob, nameParts: nameParts, joinNamed: joinNamed, methodsText: methodsText, split: split, loadRegions: loadRegions, regionAt: regionAt, connections: connections, connectionsCsvs: connectionsCsvs, connectionsFiles: connectionsFiles, connectionsText: connectionsText, weakBelow: weakBelow, weakOf: weakOf, WEAK: WEAK, stability: stability, STABLE: STABLE, bandName: bandName, lengthSlope: lengthSlope, REGION_WORDS: REGION_WORDS, regionNameOf: regionNameOf, atlasLabel: atlasLabel, regionPlace: regionPlace, cortexPlace: cortexPlace, centreLobe: centreLobe, regionLobe: regionLobe, endPlace: endPlace, regionDisplay: regionDisplay, regionShort: regionShort, NAME_WORDS: NAME_WORDS, tractEnds: tractEnds,
+  return { K: K, linesFor: linesFor, completeFor: completeFor, seedsFor: seedsFor, linesIn: linesIn, ALIGN_DEFAULTS: ALIGN_DEFAULTS, reduce: reduce, cluster: cluster, pruneJob: pruneJob, PRUNE_DEFAULTS: PRUNE_DEFAULTS, loadAtlas: loadAtlas, unpackLines: unpackLines, unpackFaces: unpackFaces, registerJob: registerJob, register: register, polish: polish, toTract: toTract, resampleInto: resampleInto, name: name, nearest: nearest, belongs: belongs, localAtlas: localAtlas, seedMask: seedMask, guideJob: guideJob, alignJob: alignJob, nameJob: nameJob, nameParts: nameParts, joinNamed: joinNamed, methodsText: methodsText, split: split, loadRegions: loadRegions, regionAt: regionAt, connections: connections, connectionsCsvs: connectionsCsvs, connectionsFiles: connectionsFiles, connectionsText: connectionsText, weakBelow: weakBelow, weakOf: weakOf, WEAK: WEAK, stability: stability, STABLE: STABLE, bandName: bandName, lengthSlope: lengthSlope, REGION_WORDS: REGION_WORDS, regionNameOf: regionNameOf, atlasLabel: atlasLabel, regionPlace: regionPlace, cortexPlace: cortexPlace, centreLobe: centreLobe, regionLobe: regionLobe, endPlace: endPlace, regionDisplay: regionDisplay, regionShort: regionShort, NAME_WORDS: NAME_WORDS, tractEnds: tractEnds,
     lineFlags: lineFlags, sphereTest: sphereTest, regionTest: regionTest, keepByRegions: keepByRegions, regionMask: regionMask, regionPoints: regionPoints, regionsText: regionsText,
     apply: apply, invert: invert, build: build, mdf: mdf, REG_DEFAULTS: REG_DEFAULTS, NAME_DEFAULTS: NAME_DEFAULTS, GUIDE_DEFAULTS: GUIDE_DEFAULTS, JOB_DEFAULTS: JOB_DEFAULTS,
     coreKeep: coreKeep, trimToCore: trimToCore, filterJob: filterJob, filterText: filterText, CORE_DEFAULTS: CORE_DEFAULTS, FILTER_DEFAULTS: FILTER_DEFAULTS };
@@ -10282,6 +10318,190 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
   return { rotation: rotation, toOut: toOut, shMatrix: shMatrix, fodVolume: fodVolume, tissueVolume: tissueVolume, peaksVolume: peaksVolume, tensorVolume: tensorVolume, maskVolume: maskVolume, choices: choices, volumes: volumes, readme: readme };
 });
 
+/* TractParc: the glue between this site's fibre orientation distributions and BundleParc, a trained network that outlines 71 named tracts
+   (Théberge et al., Sherbrooke Connectivity Imaging Lab; code MIT, weights CC BY 4.0). The network itself is the authors' own, unchanged:
+   see originals/README.md. This file only does what the authors' script does around it (scil_fodf_bundleparc.py, scilpy 2.2.0):
+   the harmonics in DIPY's legacy basis along the image's axes, the image turned to left, front, up and cut to the brain, resampled in straight
+   lines to 128 x 128 x 128, the first 45 numbers, mean 0 and spread 1; and then takes the answer back to the scan's own voxels. */
+(function (root, factory) {
+  var m = factory();
+  if (typeof module === 'object' && module.exports) module.exports = m; else root.TractParc = m;
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  var N = 128, K = 45;
+  /* the order of the network's 71 questions (DEFAULT_BUNDLES in scilpy's bundleparc/utils.py; a check compares them) */
+  var BUNDLES = 'AF_left AF_right ATR_left ATR_right CA CC_1 CC_2 CC_3 CC_4 CC_5 CC_6 CC_7 CG_left CG_right CST_left CST_right FPT_left FPT_right FX_left FX_right ICP_left ICP_right IFO_left IFO_right ILF_left ILF_right MCP MLF_left MLF_right OR_left OR_right POPT_left POPT_right SCP_left SCP_right SLF_III_left SLF_III_right SLF_II_left SLF_II_right SLF_I_left SLF_I_right STR_left STR_right ST_FO_left ST_FO_right ST_OCC_left ST_OCC_right ST_PAR_left ST_PAR_right ST_POSTC_left ST_POSTC_right ST_PREC_left ST_PREC_right ST_PREF_left ST_PREF_right ST_PREM_left ST_PREM_right T_OCC_left T_OCC_right T_PAR_left T_PAR_right T_POSTC_left T_POSTC_right T_PREC_left T_PREC_right T_PREF_left T_PREF_right T_PREM_left T_PREM_right UF_left UF_right'.split(' ');
+
+  /* which scan axis runs left, front and up, and which way: want[a] is the sign along scanner axis a (the network's images run -x, +y, +z) */
+  function turn(A) {
+    var z = [0, 1, 2].map(function (c) { return Math.hypot(A[c], A[4 + c], A[8 + c]); }), best = null;
+    [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]].forEach(function (p) { var s = 0, a; for (a = 0; a < 3; a++) s += Math.abs(A[4 * a + p[a]] / z[p[a]]); if (!best || s > best.s + 1e-9) best = { s: s, p: p }; });
+    return { axis: best.p, sign: [-1, 1, 1].map(function (w, a) { return A[4 * a + best.p[a]] * w > 0 ? 1 : -1; }) };
+  }
+  /* the box round the brain mask, along the turned axes: from (in scan voxels, at the turned axis's start), size */
+  function box(model, T) {
+    var d = model.dims, m = model.mask, lo = [1e9, 1e9, 1e9], hi = [-1, -1, -1], i = 0, q = [0, 0, 0], a;
+    for (q[2] = 0; q[2] < d[2]; q[2]++) for (q[1] = 0; q[1] < d[1]; q[1]++) for (q[0] = 0; q[0] < d[0]; q[0]++, i++) if (m[i]) for (a = 0; a < 3; a++) { if (q[a] < lo[a]) lo[a] = q[a]; if (q[a] > hi[a]) hi[a] = q[a]; }
+    if (hi[0] < 0) throw new Error('The brain mask is empty.');
+    return { size: T.axis.map(function (c) { return hi[c] - lo[c] + 1; }), from: T.axis.map(function (c, a) { return T.sign[a] > 0 ? lo[c] : hi[c]; }) };
+  }
+  /* The fit can fail in a few voxels at the scan's edge and answer with amplitudes thousands of times the brain's. The input is divided by its overall
+     spread, so 364 such voxels among 1.8 million were enough to spoil every outline (docs/validation/originals.md). A voxel whose coefficients
+     are longer than TOO_LONG times the brain's median is shortened to that; its direction stays. Returns the factors, or null when none is. */
+  var TOO_LONG = 10;
+  function shorten(sh, k) {
+    var n = Math.floor(sh.length / k), L = new Float64Array(n), i, j, q, f = null, count = 0; for (i = 0; i < n; i++) { for (q = 0, j = 0; j < k; j++) q += sh[i * k + j] * sh[i * k + j]; L[i] = Math.sqrt(q); }
+    var most = TOO_LONG * (n ? Float64Array.from(L).sort()[n >> 1] : 0); if (!(most > 0)) return { factor: null, count: 0 };
+    for (i = 0; i < n; i++) if (L[i] > most) { if (!f) f = new Float32Array(n).fill(1); f[i] = most / L[i]; count++; }
+    return { factor: f, count: count };
+  }
+  /* The network's input: Float32Array 45 x 128 x 128 x 128 (last axis fastest). F: TractModelFiles; fix: { flip, axes } from TractEngine.flipCheck */
+  function input(E, F, model, fix) {
+    var C = model.csd, T = turn(model.affine), b = box(model, T), d = model.dims, st = [1, d[0], d[0] * d[1]], k = Math.min(K, (C.lmax + 1) * (C.lmax + 2) / 2), k0 = (C.lmax + 1) * (C.lmax + 2) / 2;
+    var P = [0, 0, 0, 0, 0, 0, 0, 0, 0], O = F.toOut(model, 'dipy', fix), R = [], a, r, c, h, i, j; for (a = 0; a < 3; a++) P[3 * a + T.axis[a]] = T.sign[a];
+    for (r = 0; r < 3; r++) for (c = 0; c < 3; c++) R.push(P[3 * r] * O[c] + P[3 * r + 1] * O[3 + c] + P[3 * r + 2] * O[6 + c]);
+    var M = F.shMatrix(E, C.lmax, 'dipy', R), out = new Float32Array(K * N * N * N), row = new Float64Array(k0), step = T.axis.map(function (x, y) { return T.sign[y] * st[x]; });
+    var o0 = 0, near = [], w = []; for (a = 0; a < 3; a++) o0 += b.from[a] * st[T.axis[a]];
+    for (a = 0; a < 3; a++) { near.push(new Int32Array(N)); w.push(new Float64Array(N)); for (i = 0; i < N; i++) { var x = i * b.size[a] / N, f = Math.floor(x); if (x > b.size[a] - 1) f = -1; else if (f === b.size[a] - 1 && f > 0) f--; near[a][i] = f; w[a][i] = x - f; } }
+    var N3 = N * N * N, at = 0, sum = 0, sq = 0, cut = shorten(C.sh, k0);
+    for (var u = 0; u < N; u++) for (var v = 0; v < N; v++) for (var t = 0; t < N; t++, at++) {
+      if (near[0][u] < 0 || near[1][v] < 0 || near[2][t] < 0) continue; row.fill(0); var any = false, base = o0 + near[0][u] * step[0] + near[1][v] * step[1] + near[2][t] * step[2];
+      for (h = 0; h < 8; h++) { var g = (h & 4 ? w[0][u] : 1 - w[0][u]) * (h & 2 ? w[1][v] : 1 - w[1][v]) * (h & 1 ? w[2][t] : 1 - w[2][t]); if (!g) continue; var V = base + (h & 4 ? step[0] : 0) + (h & 2 ? step[1] : 0) + (h & 1 ? step[2] : 0), s = C.shRow[V]; if (s < 0 || !model.mask[V]) continue; any = true; if (cut.factor) g *= cut.factor[s]; for (j = 0; j < k0; j++) row[j] += g * C.sh[s * k0 + j]; }
+      if (!any) continue;
+      for (j = 0; j < k; j++) { var e = 0; for (i = 0; i < k0; i++) e += M[j * k0 + i] * row[i]; out[at + N3 * j] = e; sum += e; sq += e * e; }
+    }
+    var n = out.length, mean = sum / n, sd = Math.sqrt(sq / n - mean * mean); if (!(sd > 0)) throw new Error('No fibre orientations were found in the brain.');
+    for (i = 0; i < n; i++) out[i] = (out[i] - mean) / sd;
+    return { data: out, dims: [1, K, N, N, N], shortened: cut.count, place: { turn: T, box: b, dims: Array.from(d).slice(0, 3) } };
+  }
+  /* one answer (128 x 128 x 128) back on the scan's grid, in straight lines, 0 to 250 */
+  function onScan(p, place) {
+    var d = place.dims, T = place.turn, b = place.box, st = [1, d[0], d[0] * d[1]], out = new Uint8Array(d[0] * d[1] * d[2]), L = [], a, i, j, k, h;
+    for (a = 0; a < 3; a++) for (L.push([]), i = 0; i < b.size[a]; i++) { var x = i * N / b.size[a], f = Math.min(N - 2, Math.floor(x)); L[a].push([f, Math.min(1, x - f), (b.from[a] + T.sign[a] * i) * st[T.axis[a]]]); }
+    var S = [N * N, N, 1];
+    for (i = 0; i < b.size[0]; i++) for (j = 0; j < b.size[1]; j++) for (k = 0; k < b.size[2]; k++) { var A = L[0][i], B = L[1][j], C = L[2][k], o = A[0] * S[0] + B[0] * S[1] + C[0], e = 0; for (h = 0; h < 8; h++) e += p[o + (h & 4 ? S[0] : 0) + (h & 2 ? S[1] : 0) + (h & 1)] * (h & 4 ? A[1] : 1 - A[1]) * (h & 2 ? B[1] : 1 - B[1]) * (h & 1 ? C[1] : 1 - C[1]); out[A[2] + B[2] + C[2]] = Math.round(250 * e); }
+    return out;
+  }
+  function prompt(name) { var i = BUNDLES.indexOf(name), p = new Float32Array(BUNDLES.length); if (i < 0) throw new Error('No such tract in the network: ' + name); p[i] = 1; return p; }
+  /* Streamlines of one tract inside its outline. prob: onScan's answer (0 to 250); the tracking is the site's own (engine.trackJob, options as
+     for every named tract). Lines start in the outline (probability over 'cut'), at least 'inside' of each must run in it, and each is cut to
+     its longest stretch there; what is then shorter than 'least' mm goes. */
+  var OUTLINE = { cut: 0.7, inside: 0.6, least: 20, minLength: 30, seedsPerStreamline: 60 };
+  function inverse(A) { var a = A[0], b = A[1], c = A[2], d = A[4], e = A[5], f = A[6], g = A[8], h = A[9], i = A[10], D = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g), m = [(e * i - f * h) / D, (c * h - b * i) / D, (b * f - c * e) / D, (f * g - d * i) / D, (a * i - c * g) / D, (c * d - a * f) / D, (d * h - e * g) / D, (b * g - a * h) / D, (a * e - b * d) / D], o = []; for (var r = 0; r < 3; r++) o.push(m[3 * r], m[3 * r + 1], m[3 * r + 2], -(m[3 * r] * A[3] + m[3 * r + 1] * A[7] + m[3 * r + 2] * A[11])); return o; }
+  function outlineJob(engine, model, prob, trackOptions, options) {
+    var o = Object.assign({ count: 1000 }, OUTLINE, options || {}), d = model.dims, nx = d[0], nxy = nx * d[1], n = nxy * d[2], m = new Uint8Array(n), I = inverse(model.affine), vox = 0, i, job, t;
+    for (i = 0; i < n; i++) if (prob[i] > 250 * o.cut) { m[i] = 1; vox++; }
+    function none(why) { return { result: { count: 0, points: new Float32Array(0), offsets: new Uint32Array(1), lengths: new Float32Array(0), stats: { kept: 0, note: why }, settings: {} }, voxels: vox, kept: 0, tried: 0, step: function () { return 1; } }; }
+    if (!vox) return none('the network found no outline');
+    function at(p, q) { var x = p[3 * q], y = p[3 * q + 1], z = p[3 * q + 2], u = Math.round(I[0] * x + I[1] * y + I[2] * z + I[3]), v = Math.round(I[4] * x + I[5] * y + I[6] * z + I[7]), w = Math.round(I[8] * x + I[9] * y + I[10] * z + I[11]); return u >= 0 && v >= 0 && w >= 0 && u < nx && v < d[1] && w < d[2] && m[u + nx * v + nxy * w] === 1; }
+    function accept(p, from, to) { for (var k = 0, q = from; q < to; q++) if (at(p, q)) k++; return k >= o.inside * (to - from); }
+    try { t = engine.trackJob(model, Object.assign({}, trackOptions || {}, { seedMask: m, accept: accept, count: o.count, maxSeeds: o.count * o.seedsPerStreamline, minLength: o.minLength, regions: null, seeds: null })); } catch (e) { return none('no white matter found in the outline'); }
+    job = { result: null, voxels: vox, kept: 0, tried: 0, step: function (ms) { var f = t.step(ms); job.kept = t.kept; job.tried = t.tried; if (f < 1) return f; job.result = cutTo(t.result, at, o.least); return 1; } };
+    return job;
+  }
+  function cutTo(r, at, least) {
+    var pts = [], off = [0], len = [];
+    for (var l = 0; l < r.count; l++) {
+      var best = 0, from = 0, run = 0, L = 0, i; for (i = r.offsets[l]; i <= r.offsets[l + 1]; i++) { if (i < r.offsets[l + 1] && at(r.points, i)) run++; else { if (run > best) { best = run; from = i - run; } run = 0; } }
+      for (i = from + 1; i < from + best; i++) L += Math.hypot(r.points[3 * i] - r.points[3 * i - 3], r.points[3 * i + 1] - r.points[3 * i - 2], r.points[3 * i + 2] - r.points[3 * i - 1]);
+      if (L < least) continue; for (i = 3 * from; i < 3 * (from + best); i++) pts.push(r.points[i]); off.push(pts.length / 3); len.push(L);
+    }
+    return Object.assign({}, r, { count: len.length, points: Float32Array.from(pts), offsets: Uint32Array.from(off), lengths: Float32Array.from(len), stats: Object.assign({}, r.stats, { kept: len.length, meanLength: len.length ? len.reduce(function (a, b) { return a + b; }, 0) / len.length : 0 }) });
+  }
+  /* Which of the site's named tracts take the network's outline: only those where it came closer to hand-checked tracts than the site's own
+     rules did (docs/validation/originals.md; the corticospinal tract, the optic radiation and
+     the parieto-occipital corticopontine tract were tried too, without a clear gain, and part I of the
+     superior longitudinal fasciculus could not be scored). id: the name shown; from: the network's names; cut: how sure the network must be (chosen on three
+     people, then left alone); instead: the atlas's parts that the network draws as one; ends: the one of them that reaches both ends. All others keep the site's own rules. */
+  var PLAN = [];
+  function plan(ids, from, cut, instead, ends) { ['L', 'R'].forEach(function (s) { var side = s === 'L' ? '_left' : '_right'; PLAN.push({ id: ids + '_' + s, from: [from + side], cut: cut, instead: (instead || [ids]).map(function (x) { return x + '_' + s; }), ends: ends ? ends + '_' + s : undefined }); }); }
+  plan('AF', 'AF', 0.85); plan('CG', 'CG', 0.85, ['C_FP', 'C_FPH'], 'C_FPH'); plan('SLF2', 'SLF_II', 0.85); plan('SLF3', 'SLF_III', 0.85);
+  plan('UF', 'UF', 0.7);
+  PLAN.push({ id: 'MCP', from: ['MCP'], cut: 0.85, instead: ['MCP'] }, { id: 'CC', from: [1, 2, 3, 4, 5, 6, 7].map(function (i) { return 'CC_' + i; }), cut: 0.5, instead: ['CC'] });
+  /* several results of outlineJob as one tract */
+  function join(list) {
+    var r = list.filter(function (x) { return x.count; }), pts = 0, n = 0, i, k; if (r.length < 2) return r[0] || list[0]; r.forEach(function (x) { pts += x.points.length; n += x.count; });
+    var P = new Float32Array(pts), O = new Uint32Array(n + 1), L = new Float32Array(n), at = 0, sum = 0; n = 0; for (k = 0; k < r.length; k++) { P.set(r[k].points, at); for (i = 0; i < r[k].count; i++, n++) { L[n] = r[k].lengths[i]; sum += L[n]; O[n + 1] = at / 3 + r[k].offsets[i + 1]; } at += r[k].points.length; }
+    return Object.assign({}, r[0], { count: n, points: P, offsets: O, lengths: L, stats: Object.assign({}, r[0].stats, { kept: n, tried: r.reduce(function (a, x) { return a + (x.stats.tried || 0); }, 0), meanLength: sum / n }) });
+  }
+  return { OUTLINE: OUTLINE, PLAN: PLAN, join: join, cutTo: cutTo, outlineJob: outlineJob, BUNDLES: BUNDLES, SIZE: N, COEFFICIENTS: K, turn: turn, input: input, onScan: onScan, prompt: prompt };
+});
+
+/* TractParcNet: runs the authors' own network (originals/README.md) in the page. The network and the program that runs it (ONNX Runtime Web,
+   Microsoft, MIT) are files beside the page in network/, never part of this script: they are fetched only when asked for, from the site itself,
+   and each is checked against the SHA-256 it had when it was copied from its authors, so a changed byte stops the run. Everything runs in one
+   background worker: on the graphics card where the browser offers one that is large enough, otherwise on the processor. */
+(function (root, factory) {
+  var m = factory(root);
+  if (typeof module === 'object' && module.exports) module.exports = m; else root.TractParcNet = m;
+})(typeof self !== 'undefined' ? self : this, function (root) {
+  'use strict';
+  /* name in network/, bytes, SHA-256; the same list as originals/MANIFEST.json (test_originals.js compares them) */
+  var FILES = {
+    'ort.webgpu.min.js': { bytes: 70811, sha256: '03f4423bd12fdbf5eb4ffcf6c1a3c471c760e10c2a1533f1ca64f5a7619c7731' },
+    'ort-wasm-simd-threaded.asyncify.mjs': { bytes: 53457, sha256: '59cf781530e1a16df2a291d78798e3ec1152467edaec402d6f9599d85047c302' },
+    'ort-wasm-simd-threaded.asyncify.wasm': { bytes: 28747738, sha256: 'ca319e9539cd0f1e291cf56074760121eaf39650f5dbf84b6e52c07f4b2944ec' },
+    'bundleparc-encoder.onnx': { bytes: 19356861, sha256: '29c88cc1b2fc98d4ddd4e5c37e7badd2d797917705d31634a347bdb413736829' },
+    'bundleparc-decoder.onnx': { bytes: 26057114, sha256: '7ceca52ffb6b0774504f2260b26243fc71fdec925b168083a545713ad0aca901' },
+    'bundleparc-processor-steps.json': { bytes: 391, sha256: '08fce00c9d727e92b14fd942ecc93731ef353f0d16b0f9c289ab5ebd84c23cfd' }
+  };
+  var GPU_BUFFER = 320e6;                                  /* the largest block the network needs at once: 302 MB */
+  function total() { var n = 0; for (var k in FILES) n += FILES[k].bytes; return n; }
+
+  function work() {                                        /* the worker's own code; ort is the runtime's script, placed in front of it */
+    self.onmessage = async function (e) {
+      var d = e.data, say = function (t, x) { self.postMessage(Object.assign({ t: t }, x || {})); };
+      try {
+        var ort = self.ort; ort.env.wasm.numThreads = 1; ort.env.wasm.proxy = false; ort.env.wasm.wasmBinary = d.wasm; ort.env.wasm.wasmPaths = { mjs: URL.createObjectURL(new Blob([d.mjs], { type: 'text/javascript' })) }; ort.env.logLevel = 'error';
+        var open = function (model, cpu) { return ort.InferenceSession.create(new Uint8Array(model), { executionProviders: d.gpu ? [{ name: 'webgpu', forceCpuNodeNames: cpu }] : ['wasm'], graphOptimizationLevel: 'disabled', enableCpuMemArena: false, enableMemPattern: false }); };
+        say('stage', { stage: 'Loading the network' });
+        var enc = await open(d.enc, d.cpu.enc), N = 128; say('stage', { stage: 'Reading the scan' });
+        var x = new ort.Tensor('float32', d.input, [1, 45, N, N, N]), h = await enc.run({ fodf: x }); await enc.release(); d.enc = d.input = x = null;
+        var dec = await open(d.dec, d.cpu.dec);
+        for (var i = 0; i < d.prompts.length; i++) {
+          say('stage', { stage: 'Outlining', at: i });
+          var r = await dec.run(Object.assign({}, h, { prompt: new ort.Tensor('float32', d.prompts[i], [1, d.prompts[i].length]) })), p = r.prob.data.slice(0, N * N * N), ok = p[0] >= 0 && p[0] <= 1, k; for (k = 0; ok && k < p.length; k += 997) ok = p[k] >= 0 && p[k] <= 1;
+          if (!ok) throw new Error('the network gave no valid answer'); if (r.prob.dispose) r.prob.dispose();
+          self.postMessage({ t: 'tract', at: i, prob: p }, [p.buffer]);
+        }
+        say('done');
+      } catch (err) { say('error', { message: (err && err.message) || String(err) }); }
+    };
+  }
+  async function sha(buf) { var h = new Uint8Array(await root.crypto.subtle.digest('SHA-256', buf)), s = ''; for (var i = 0; i < h.length; i++) s += (h[i] < 16 ? '0' : '') + h[i].toString(16); return s; }
+  function stopped() { var e = new Error('stopped'); e.stopped = true; return e; }
+  var held = null;                                         /* the checked files, kept for the next scan */
+  async function files(base, onLoad, stop) {              /* stop() true: the download ends at once, even one that has stalled */
+    if (held) return held; var out = {}, got = 0, all = total(), ctl = new AbortController(), left = setInterval(function () { if (stop && stop()) ctl.abort(); }, 200);
+    try {
+    for (var k in FILES) {
+      var r; try { r = await root.fetch(base + k, { signal: ctl.signal }); } catch (e) { r = null; } if (ctl.signal.aborted) throw stopped(); if (!r || !r.ok) throw new Error('the network could not be downloaded (' + k + ')');
+      var b; try { b = await r.arrayBuffer(); } catch (e) { if (ctl.signal.aborted) throw stopped(); throw new Error('the download of the network was interrupted'); } if (await sha(b) !== FILES[k].sha256) throw new Error('the file ' + k + ' is not the original'); out[k] = b; got += FILES[k].bytes; if (onLoad) onLoad(got / all);
+    }
+    } finally { clearInterval(left); }
+    return held = out;
+  }
+  async function here(base) { try { var r = await root.fetch((base || 'network/') + 'bundleparc-processor-steps.json'); if (!r.ok && r.status !== 404) return null; return r.ok && await sha(await r.arrayBuffer()) === FILES['bundleparc-processor-steps.json'].sha256; } catch (e) { return null; } }   /* are the files beside this page? true, false, or null when the site did not answer (the smallest one is asked for) */
+  async function gpuFits() { try { var a = root.navigator.gpu && await root.navigator.gpu.requestAdapter(); if (!a || a.isFallbackAdapter || (a.info && (a.info.isFallbackAdapter || /swiftshader/i.test(a.info.architecture)))) return false; return a.limits.maxStorageBufferBindingSize >= GPU_BUFFER && a.limits.maxBufferSize >= GPU_BUFFER; } catch (e) { return false; } }
+  /* o: { base, input (a function that gives the 45 x 128 x 128 x 128 numbers), prompts, gpu (unset: decided here), onStage(words, 0..1), onTract(i, prob), stop() } -> { gpu, seconds } */
+  async function run(o) {
+    var say = o.onStage || function () {}, f = await files(o.base || 'network/', function (p) { say('Downloading the network', 0.1 * p); }, o.stop), gpu = o.gpu === undefined ? await gpuFits() : o.gpu, t0 = Date.now();
+    try { await once(gpu); } catch (e) { if (!gpu || e.stopped) throw e; gpu = false; await once(false); }   /* a graphics card that fails is not the end: the processor runs the same network, more slowly */
+    return { gpu: gpu, seconds: (Date.now() - t0) / 1000 };
+    function once(g) {
+      return new Promise(function (yes, no) {
+        var text = function (n) { return new TextDecoder().decode(f[n]); }, url = URL.createObjectURL(new Blob([text('ort.webgpu.min.js'), '\n;self.ort = ort;(', String(work), ')();'], { type: 'text/javascript' })), w = new Worker(url), x = Promise.resolve().then(o.input), left;
+        function end(err) { w.terminate(); URL.revokeObjectURL(url); clearInterval(left); if (err) no(err); else yes(); }
+        left = setInterval(function () { if (o.stop && o.stop()) end(stopped()); }, 300);
+        w.onerror = function (e) { end(new Error(e.message || 'the background worker failed')); };
+        w.onmessage = function (m) { var d = m.data; if (d.t === 'error') end(new Error(d.message)); else if (d.t === 'done') end(); else if (d.t === 'tract') { try { o.onTract(d.at, d.prob); } catch (e) { end(e); } } else say(d.stage + (d.at === undefined ? '' : ' ' + (d.at + 1) + ' of ' + o.prompts.length), 0.1 + (d.at === undefined ? 0.05 : 0.1 + 0.8 * d.at / o.prompts.length)); };
+        x.then(function (input) { var enc = f['bundleparc-encoder.onnx'].slice(0), dec = f['bundleparc-decoder.onnx'].slice(0), wasm = f['ort-wasm-simd-threaded.asyncify.wasm'].slice(0); w.postMessage({ gpu: g, input: input, prompts: o.prompts, enc: enc, dec: dec, cpu: JSON.parse(text('bundleparc-processor-steps.json')), wasm: wasm, mjs: text('ort-wasm-simd-threaded.asyncify.mjs') }, [input.buffer, enc, dec, wasm]); }).catch(end);   /* also when the copies do not fit in memory */
+      });
+    }
+  }
+  return { FILES: FILES, total: total, run: run, here: here, gpuFits: gpuFits };
+});
+
 /* TractUnwarp: susceptibility distortion corrected with the person's T1 scan, without a field map (experimental).
    No dependencies of its own; it uses TractT1 (t1.js) and TractCorrect (correct.js), passed in. In the browser or in Node.
 
@@ -10837,7 +11057,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TractGraph
 })(typeof self !== 'undefined' ? self : this, function (root) {
   'use strict';
   var MODS = ['TractRemote', 'TractKit', 'TractEngine', 'TractNamer', 'TractCorrect', 'TractT1', 'TractUnwarp', 'TractDenoise', 'TractDegibbs', 'TractSIFT2', 'TractModelCheck',
-    'TractBoot', 'TractMicro', 'TractACT', 'TractPFT', 'TractMtNorm', 'TractDhollander', 'TractScanCheck', 'TractOwn', 'TractModelFiles'];
+    'TractBoot', 'TractMicro', 'TractACT', 'TractPFT', 'TractMtNorm', 'TractDhollander', 'TractScanCheck', 'TractOwn', 'TractModelFiles', 'TractParc'];
   var KEEP = ['result', 'model'];                          /* object-valued job fields sent back at the end; every number, word and true/false is sent as it changes */
   var STEP_MS = 250;                                       /* the worker's own slice: long enough to waste little time on messages */
 
@@ -11608,7 +11828,7 @@ function chrome() {
   $('back').hidden = !(files && EMBED); $('back').textContent = (EMBED && EMBED.meta && EMBED.meta.ui && EMBED.meta.ui.back) || 'Back to the sample';
   $('clear').hidden = !(files && !EMBED);
   var made = !!(D && D.meta && D.meta.kind === 'files' && D.meta.trackedHere === true && SCAN && (SCAN.result || SCAN.named));
-  if (made) { $('eyebrow').textContent = 'Opened scan'; $('sub').textContent = (D.meta.namedHere ? plural(D.bundles.length, 'named tract') : plural(SCAN.result.count, 'streamline')) + ' tracked on this device'; $('foot').textContent = (D.meta.namedHere ? 'Tracked here from the opened scan and named by their best match to the HCP-1065 tract atlas (Yeh, 2022), CC BY-SA 4.0.' : 'Tracked here from the opened scan.') + ' ' + (SCAN.madeModel && SCAN.madeModel.denoising ? 'Noise reduced. ' : '') + (SCAN.madeModel && SCAN.madeModel.ringing ? 'Ringing removed. ' : '') + (SCAN.madeModel && SCAN.madeModel.correction ? 'Head motion' + (SCAN.madeModel.correction.summary.model === 'rigid' ? '' : ' and eddy currents') + ' corrected; ' + (SCAN.madeModel.unwarp ? sinusDone(SCAN.madeModel) : 'distortion not corrected.') : 'No motion or distortion correction.') + atlasMatchNote() + ' ' + DISCLAIMER; }
+  if (made) { $('eyebrow').textContent = 'Opened scan'; $('sub').textContent = (D.meta.namedHere ? plural(D.bundles.length, 'named tract') : plural(SCAN.result.count, 'streamline')) + ' tracked on this device'; $('foot').textContent = (D.meta.namedHere ? 'Tracked here from the opened scan and named by their best match to the HCP-1065 tract atlas (Yeh, 2022), CC BY-SA 4.0.' + (SCAN.named && SCAN.named.tracts.some(function (t) { return t.network; }) ? ' ' + NET_WORDS.foot : '') : 'Tracked here from the opened scan.') + ' ' + (SCAN.madeModel && SCAN.madeModel.denoising ? 'Noise reduced. ' : '') + (SCAN.madeModel && SCAN.madeModel.ringing ? 'Ringing removed. ' : '') + (SCAN.madeModel && SCAN.madeModel.correction ? 'Head motion' + (SCAN.madeModel.correction.summary.model === 'rigid' ? '' : ' and eddy currents') + ' corrected; ' + (SCAN.madeModel.unwarp ? sinusDone(SCAN.madeModel) : 'distortion not corrected.') : 'No motion or distortion correction.') + atlasMatchNote() + ' ' + DISCLAIMER; }
   var w = W();
   $('row-shell').hidden = !shell || DES.outline === 'off'; $('l-shell-op').previousElementSibling.textContent = brainOk() ? 'Brain opacity' : 'Outline opacity'; $('shell-name').textContent = brainOk() ? 'Brain' : D && D.meta && D.meta.shellAuto ? 'Outline' : w.shell; $('shell-name').title = brainOk() ? 'The ICBM 152 average brain: the average of 152 adults\' scans (Fonov et al., 2011)' : D && D.meta && D.meta.shellAuto ? 'Estimated from the tracts, not taken from a scan' : '';
   $('wm-name').textContent = w.wm; $('deep-name').textContent = w.deep;
@@ -11921,7 +12141,7 @@ function card() {
   if (!files && !made) info += '<p class="fine" id="c-atlas">' + esc(CARD_WORDS.atlas) + '</p>';   /* the sample: the numbers are the atlas's */
   if (!files && !made) info += atlasFacts(d.id);
   if (info) h += '<details class="fold" id="c-info"' + ((CARD_OPEN.on === null ? ROOM !== 'learn' && threePanel() : CARD_OPEN.on) ? ' open' : '') + '><summary>Description</summary><div class="c-info">' + info + '</div></details>';   /* the sample's tract only: never on a card made from a file or a scan, even when a visitor's tract has the same name */
-  if (made) h += '<p class="fine" id="c-within">' + esc(CARD_WORDS.within) + '</p>' + (D.meta.namedHere ? '<p class="fine" id="c-shaped">' + esc(CARD_WORDS.shaped) + '</p>' + (SCAN && SCAN.named && SCAN.named.settings ? '<p class="fine" id="c-rule">' + esc(CARD_WORDS.rule(d.id, SCAN.named.settings, SCAN.named.reg)) + '</p>' : '') : '');
+  if (made) h += '<p class="fine" id="c-within">' + esc(CARD_WORDS.within) + '</p>' + (D.meta.namedHere && netOf(d.id) ? '<p class="fine" id="c-shaped">' + esc(NET_WORDS.shaped) + '</p><p class="fine" id="c-rule">' + esc(NET_WORDS.rule(netOf(d.id), SCAN.named.settings.outlined)) + '</p>' : D.meta.namedHere ? '<p class="fine" id="c-shaped">' + esc(CARD_WORDS.shaped) + '</p>' + (SCAN && SCAN.named && SCAN.named.settings ? '<p class="fine" id="c-rule">' + esc(CARD_WORDS.rule(d.id, Object.assign({}, SCAN.named.settings, { complete: SCAN.named.settings.completeFull === 1 ? TractNamer.completeFor(d.id, { tracking: 'prob' }) : SCAN.named.settings.complete }), SCAN.named.reg)) + '</p>' : '') : '');
   else if (files) h += '<p class="fine" id="c-within">' + esc(CARD_WORDS.file) + '</p>';   /* opened tract files: the same rule as a scan's tracts */
   var ms = d.meas;
   if (ms && ms.span[0] != null) h += '<div class="group"><div class="label">Shape</div><p class="fine" id="c-shape">Span ' + fmt(ms.span[0]) + ' mm: the straight-line distance between its two ends. Curl ' + fmt(ms.curl[0], 2) + ': each streamline\'s length divided by its own span, averaged, so 1 is perfectly straight. Averages over ' + (made || files ? ms.n.toLocaleString() + ' streamlines' : 'its streamlines') + '.</p></div>';
@@ -14370,8 +14590,8 @@ async function openScan(files) {
     if (!maskId(S)) S.autoMask = model.mask;
     S.qc = scanChecks(S.raw.vol, grad, model);
     SCAN = Object.assign(S, { name: f.name, files: gfiles, model: model, check: check, t1: t1, t1Plain: t1, rev: rev, flip: check.use.slice(), axes: check.useAxes.slice(), base: null, result: null, named: null, shown: '', correction: null, madeModel: null, info: { dims: vol.dims.slice(), voxel: vol.voxel.slice(), nB0: grad.nB0, shells: grad.shells, n: grad.n, unique: model.fit.uniqueDirections } });
-    /* several directions per voxel only pays off with enough diffusion directions; below about 30 start with one */
-    MK.o = Object.assign({}, TractEngine.TRACK_DEFAULTS, { maxAngle: 60, probAngle: 45, stepSize: +(0.5 * Math.min(vol.voxel[0], vol.voxel[1], vol.voxel[2])).toFixed(2), count: 50000, per: 1000, prune: false, filter: false, act: true, actNamed: false, msmt: false, boot: false, dki: microSupport(grad).dki.ok, fw: false, seedGmwmi: false, pft: false }, startModel(model.fit.uniqueDirections, grad.nB0, gqiOk(model)));
+    /* several directions per voxel only pays off with enough diffusion directions; the start is chosen by startModel */
+    MK.o = Object.assign({}, TractEngine.TRACK_DEFAULTS, { maxAngle: 60, probAngle: 45, stepSize: +(0.5 * Math.min(vol.voxel[0], vol.voxel[1], vol.voxel[2])).toFixed(2), count: 50000, per: 1000, prune: false, filter: false, net: false, act: true, actNamed: false, msmt: false, boot: false, dki: microSupport(grad).dki.ok, fw: false, seedGmwmi: false, pft: false }, startModel(model.fit.uniqueDirections, TractEngine.csdStarts(grad, model.fit.uniqueDirections), gqiOk(model)));
     MK.o0 = Object.assign({}, MK.o); MK.pe0 = MK.c.pe; MK.sdc = pairOk();   /* with an image recorded the opposite way, the stretching near the sinuses is corrected at first */     /* the starting values, so the fold can say how many settings were changed */
     MK.what = 'whole'; MK.chosen = ''; MK.kept = false; MK.last = false; if (check.none) MK.more = true;    /* nothing to start from: show the threshold setting straight away */
     var from = sceneSet || (again ? prev : visit);
@@ -14482,7 +14702,7 @@ function maker(stay) {
   var cs = csdReady() ? SCAN.model.csd : null, csdOk = nd >= 15 && SCAN.info.nB0 > 0, shown = o.follow === 'csd' ? cs : g;   /* CSD needs 15 directions and a plain image; it is worked out when first used */
   h += '<div data-k="follow" class="mk-opt"><label>Fibre orientations per voxel</label><div class="seg" id="mk-follow">' + [['tensor', 'One', true], ['gqi', 'Multi-fibre (GQI)', gqiOk()], ['csd', 'Multi-fibre (CSD)', csdOk]].map(function (b) { return '<button type="button" data-v="' + b[0] + '" aria-pressed="' + (o.follow === b[0]) + '"' + (b[2] ? '' : ' disabled') + '>' + b[1] + '</button>'; }).join('') + '</div>';
   h += '<small>' + (o.follow === 'gqi' ? 'Up to three orientations per voxel from generalized q-sampling imaging (GQI), after Yeh et al. (2010), so streamlines can traverse fibre crossings.' : o.follow === 'csd' ? 'Up to three orientations per voxel from constrained spherical deconvolution (CSD; Tournier et al., 2007), which models the signal as a fibre orientation distribution convolved with a single-fibre response. On a synthetic scan at b = 3000 it resolved narrower crossing angles than multi-fibre (GQI); at b = 1000, typical of clinical scans, the gain is smaller. ' + (cs ? 'Already computed for this scan.' : 'Computed at the first tractography run: about ' + csdTime(msmtOn()) + ' for this scan.') : 'One orientation per voxel (diffusion tensor; Basser et al., 1994). Requires at least 6 gradient directions but cannot resolve fibre crossings, and a single corrupted volume (motion, slice dropout) can bias it, as no robust fit is implemented yet.') +
-    gqiDistrust() + (g ? ' This scan has ' + nd + ' gradient directions' + (nd < 30 ? ': too few to resolve most crossings, so multi-fibre models add little. About 30 is a practical minimum; 60 or more is preferable.' : nd < 60 ? ': sufficient for wide crossing angles.' : ': sufficient to resolve crossings down to about 60°.') + (shown && shown.voxelsAbove ? ' ' + Math.round(100 * shown.voxelsTwo / shown.voxelsAbove) + '% of traversed voxels show a second orientation at these settings' + (o.follow === 'csd' ? ' with CSD' : '') + '. This fraction depends more on settings and data than on anatomy: crossing fibres are estimated in up to 90% of white-matter voxels (Jeurissen et al., 2013).' : '') + (o.follow === 'csd' && cs ? cs.notes.map(function (n) { return ' ' + plainNote(n); }).join('') : '') : ' Multiple orientations could not be estimated for this scan.') + '</small></div>';
+    gqiDistrust() + (g ? ' This scan has ' + nd + ' gradient directions' + (nd < 20 ? ': too few to resolve most crossings, so multi-fibre models add little. About 20 is a practical minimum; 60 or more is preferable.' : nd < 30 ? ': enough for multi-fibre (CSD) when they share one b-value, but narrower crossings are likely to be missed. 60 or more is preferable.' : nd < 60 ? ': sufficient for wide crossing angles.' : ': sufficient to resolve crossings down to about 60°.') + (shown && shown.voxelsAbove ? ' ' + Math.round(100 * shown.voxelsTwo / shown.voxelsAbove) + '% of traversed voxels show a second orientation at these settings' + (o.follow === 'csd' ? ' with CSD' : '') + '. This fraction depends more on settings and data than on anatomy: crossing fibres are estimated in up to 90% of white-matter voxels (Jeurissen et al., 2013).' : '') + (o.follow === 'csd' && cs ? cs.notes.map(function (n) { return ' ' + plainNote(n); }).join('') : '') : ' Multiple orientations could not be estimated for this scan.') + '</small></div>';
   h += slBlock(o);
   h += fitCheckBlock();
   if (o.follow === 'csd' && multiShell()) h += '<div data-k="msmt" class="mk-opt"><label id="mk-msmt-l">Multi-tissue CSD (slower)</label>' + segButtons('mk-msmt', 'mk-msmt-l', msmtOn(), true) +
@@ -14507,6 +14727,7 @@ function maker(stay) {
   if (SCAN.t1 && SCAN.t1.result) h += '<div data-k="act" class="mk-opt"><label id="mk-act-l">Anatomical constraints (ACT)</label>' + segButtons('mk-act', 'mk-act-l', actOn(), true) +
     '<small>' + esc(ACT_WORDS.what) + ' ' + esc(actOn() ? (probOn() ? ACT_WORDS.prob : ACT_WORDS.det) : ACT_WORDS.off) + ' ' + esc(ACT_WORDS.defaults) + '</small></div>';
   if (actOn() && probOn()) h += '<div data-k="pft" class="mk-f"><label for="mk-pft">On invalid termination</label><select id="mk-pft">' + [['back', 'Backtracking'], ['pft', 'Particle filtering (PFT)']].map(function (p) { return '<option value="' + p[0] + '"' + ((o.pft ? 'pft' : 'back') === p[0] ? ' selected' : '') + '>' + p[1] + '</option>'; }).join('') + '</select><small>' + esc(ACT_WORDS.pft) + '</small></div>';
+  h += netBlock();
   h += '</section>' + foldGroup('Clean-up', 'Filtering applied after tracking.');
   h += '<div data-k="prune" class="mk-opt"><label id="mk-prune-l">Remove outliers (CCI)</label>' + segButtons('mk-prune', 'mk-prune-l', o.prune && !probOn() && !bigOn(), !probOn() && !bigOn()) +
     '<small>Removes streamlines with few close neighbours (low cluster confidence index; Jordan et al., 2018), the typical form of tracking errors. Systematic false pathways shared by many streamlines are not removed. Off by default, because on real scans it also thins valid pathways represented by few streamlines.' + (bigOn() ? ' ' + BIG_WORDS.off : probOn() ? ' Not applied to probabilistic tracking: its streamlines are dispersed, so most lack close neighbours and would be removed.' : '') + '</small></div>';
@@ -14518,7 +14739,7 @@ function maker(stay) {
   h += footHtml(MK.what === 'named' ? 'Make named tracts' : 'Make tracts', 'mk-go');
   el.innerHTML = h; el.hidden = false; MK.view = 'scan'; MK.stop = false; showMaker();
   el.querySelector('.close').onclick = $('mk-cancel').onclick = function () { if (MK.running) MK.stop = true; else el.hidden = true; };
-  [['mk-what', function (v) { MK.what = v; }], ['mk-follow', chooseModel], ['mk-tracking', function (v) { o.tracking = v; }], ['mk-prune', function (v) { o.prune = v === 'on'; }], ['mk-filter', function (v) { o.filter = v === 'on'; }], ['mk-act', function (v) { o[MK.what === 'named' ? 'actNamed' : 'act'] = v === 'on'; }], ['mk-msmt', function (v) { o.msmt = v === 'on'; }], ['mk-boot', function (v) { o.boot = v === 'on'; }], ['mk-dki', function (v) { o.dki = v === 'on'; }], ['mk-fw', function (v) { o.fw = v === 'on'; }], ['mk-research', function (v) { setResearch(v === 'on'); }]].forEach(function (pair) {
+  [['mk-what', function (v) { MK.what = v; }], ['mk-follow', chooseModel], ['mk-tracking', function (v) { o.tracking = v; }], ['mk-prune', function (v) { o.prune = v === 'on'; }], ['mk-filter', function (v) { o.filter = v === 'on'; }], ['mk-net', function (v) { netChoose(v === 'on'); }], ['mk-act', function (v) { o[MK.what === 'named' ? 'actNamed' : 'act'] = v === 'on'; }], ['mk-msmt', function (v) { o.msmt = v === 'on'; }], ['mk-boot', function (v) { o.boot = v === 'on'; }], ['mk-dki', function (v) { o.dki = v === 'on'; }], ['mk-fw', function (v) { o.fw = v === 'on'; }], ['mk-research', function (v) { setResearch(v === 'on'); }]].forEach(function (pair) {
     if ($(pair[0])) Array.prototype.forEach.call($(pair[0]).children, function (b) { b.onclick = function () { if (MK.running || b.disabled) return; pair[1](b.getAttribute('data-v')); maker('#' + pair[0] + ' [data-v="' + b.getAttribute('data-v') + '"]'); }; });
   });
   MK_F.forEach(function (F) {
@@ -14609,19 +14830,19 @@ var PRESET_WORDS = {
   customNone: 'These settings match no preset. Select a preset to restore its values.',
   rough: 'Times are rough estimates for this scan and vary with hardware.'
 };
-/* What a scan starts with: probabilistic CSD, which came level with MRtrix3 and DIPY (docs/validation/level.md), wherever there is a plain image and at least about
-   30 directions; otherwise GQI, or one direction per voxel. The FA threshold goes with the model (TractEngine.faStart). */
-function startModel(nd, nB0, gqi) {
-  var f = nd >= 30 && nB0 > 0 ? 'csd' : nd >= 30 && gqi ? 'gqi' : 'tensor';
+/* What a scan starts with: probabilistic CSD, which came level with MRtrix3 and DIPY (docs/validation/level.md), wherever there is a plain image and at least
+   20 directions on one shell (TractEngine.csdStarts; it was 30 until two people scanned with 21 directions, whose named tracts matched experts' twice as well with CSD); otherwise GQI, or one direction per voxel. The FA threshold goes with the model (TractEngine.faStart). */
+function startModel(nd, csd, gqi) {
+  var f = csd ? 'csd' : nd >= 30 && gqi ? 'gqi' : 'tensor';
   return { follow: f, tracking: f === 'csd' ? 'prob' : 'det', faThreshold: TractEngine.faStart(f) };
 }
 function chooseModel(f) {                                   /* another model chosen: an FA threshold still at the old model's start moves to the new one's */
   var o = MK.o; if (o.faThreshold === TractEngine.faStart(o.follow)) o.faThreshold = TractEngine.faStart(f); o.follow = f;
 }
 function presetSpec(name) {                              /* o: all the tracking values; denoise, degibbs: whether noise and ringing removal are on */
-  var nd = SCAN.info.unique, o = Object.assign({}, MK.o0), go = {};
+  var o = Object.assign({}, MK.o0), go = {};
   if (name === 'quick') go = { follow: 'tensor', tracking: 'det', faThreshold: TractEngine.faStart('tensor'), count: 10000, per: 150 };
-  if (name === 'careful') { go = { count: 100000 }; if (nd < 30 && gqiOk()) Object.assign(go, { follow: 'gqi' }); }   /* below about 30 directions CSD does not pay off */
+  if (name === 'careful') { go = { count: 100000 }; if (o.follow !== 'csd' && gqiOk()) Object.assign(go, { follow: 'gqi' }); }
   return { o: Object.assign(o, go), denoise: name !== 'quick' && canDenoise(), degibbs: name === 'careful' && canRing() };
 }
 function presetSays(name) {
@@ -14676,7 +14897,7 @@ function lastVisit(kind) {                               /* what was used last, 
 function cleanSettings(s, kind) {                        /* settings kept on this browser or read from a scene file, if the scan is the same kind: only plain values of the right type, inside the sliders' limits */
   try {
     if (!s || !s.o || typeof s.o !== 'object' || !s.info || !sameKind(s.info, kind)) return null;
-    var o = {}, ref = Object.assign({}, TractEngine.TRACK_DEFAULTS, { probAngle: 45, per: 1000, prune: false, filter: false, act: true, actNamed: false, msmt: false, boot: false, dki: false, fw: false, seedGmwmi: false, pft: false });
+    var o = {}, ref = Object.assign({}, TractEngine.TRACK_DEFAULTS, { probAngle: 45, per: 1000, prune: false, filter: false, net: false, act: true, actNamed: false, msmt: false, boot: false, dki: false, fw: false, seedGmwmi: false, pft: false });
     Object.keys(ref).forEach(function (k) {
       var v = s.o[k], t = typeof ref[k]; if (typeof v !== t || (t === 'number' && !isFinite(v)) || (t !== 'number' && t !== 'string' && t !== 'boolean')) return;
       MK_F.forEach(function (F) { if (F.k === k && F.min !== undefined) v = Math.min(F.cap && threePanel() ? F.cap : F.max, Math.max(F.min, v)); });
@@ -14714,7 +14935,7 @@ var RUNS = [], RUNS_MAX = 10;
 function settingValue(k) {                               /* a changed setting's value in words, for the log */
   var o = MK.o, F = MK_F.filter(function (f) { return f.k === k; })[0], on = function (b) { return b ? 'on' : 'off'; };
   if (F) return F.opts ? (F.opts.filter(function (p) { return p[0] === o[k]; })[0] || ['', ''])[1] : fieldText(F, o[k]);
-  return ({ follow: { tensor: 'One', gqi: 'Multi-fibre (GQI)', csd: 'Multi-fibre (CSD)' }[o.follow], tracking: probOn() ? 'Probabilistic' : 'Deterministic', msmt: on(msmtOn()), denoise: on(noiseUsed(SCAN)), degibbs: on(ringUsed(SCAN)), prune: on(o.prune && !probOn() && !bigOn()), filter: on(!!o.filter && !bigOn()), act: on(actOn()), mask: SCAN.mask ? SCAN.mask.name + (SCAN.mask.grow ? ', ' + growText(SCAN.mask.grow) : '') : '', corr: on(!!SCAN.model.correction), sdc: on(MK.sdc) })[k] || '';
+  return ({ follow: { tensor: 'One', gqi: 'Multi-fibre (GQI)', csd: 'Multi-fibre (CSD)' }[o.follow], tracking: probOn() ? 'Probabilistic' : 'Deterministic', msmt: on(msmtOn()), denoise: on(noiseUsed(SCAN)), degibbs: on(ringUsed(SCAN)), prune: on(o.prune && !probOn() && !bigOn()), filter: on(!!o.filter && !bigOn()), net: on(netOn()), act: on(actOn()), mask: SCAN.mask ? SCAN.mask.name + (SCAN.mask.grow ? ', ' + growText(SCAN.mask.grow) : '') : '', corr: on(!!SCAN.model.correction), sdc: on(MK.sdc) })[k] || '';
 }
 function logRun(kind, r) {
   var c = changedRows(), named = kind === 'named', total = named ? r.tracts.length + r.missing.length : 0;
@@ -15289,7 +15510,7 @@ async function runMaker() {
     if (!go) { /* stopped: nothing is tracked */ }
     else if (named) {
       await regionsReady();
-      res = await nameMany(SCAN.model, atlas(), trackOptions(), { count: o.per }, function (share, stage, id, done, all) { $('mk-prog').style.width = Math.round(100 * share) + '%'; $('mk-stage').textContent = stage + (id ? ': ' + tractName(id) + ' (' + done + ' of ' + all + ' done)' : ''); });
+      res = await (netOn() ? nameNet : nameMany)(SCAN.model, atlas(), trackOptions(), { count: o.per }, function (share, stage, id, done, all) { $('mk-prog').style.width = Math.round(100 * share) + '%'; $('mk-stage').textContent = stage + (id ? ': ' + tractName(id) + ' (' + done + ' of ' + all + ' done)' : ''); });
       if (MK.stop) res = null; if (res) { if (res.error) err = res.error; else if (!res.tracts.length) err = 'No atlas tract could be traced in this scan with these settings.'; }
     } else {
       if (big) res = await trackMany(SCAN.model, trackOptions(), function (k, t) { $('mk-prog').style.width = Math.round(100 * k / o.count) + '%'; $('mk-stage').textContent = 'Tracking: ' + k.toLocaleString() + ' of ' + o.count.toLocaleString() + ' streamlines, from ' + t.toLocaleString() + ' seeds'; });
@@ -15372,7 +15593,7 @@ var ENDS = null;
 function endsFor(id, reg) {
   var at = atlas(); if (!at || !reg || !reg.M) return null;
   if (!ENDS || ENDS.of !== at) ENDS = { of: at, list: TractNamer.tractEnds(at) };
-  return K.profileEnds(TractNamer, REGIONS, ENDS.list[id], reg.M);
+  return K.profileEnds(TractNamer, REGIONS, ENDS.list[netEnds(id)], reg.M);
 }
 async function showNamed(r) {
   var cap = Math.max(150, Math.floor(20000 / r.tracts.length)), maps = scanMaps(), tgs = r.tracts.map(function (t) { return TractEngine.toTractogram(t.result, t.id); });
@@ -15424,15 +15645,16 @@ function madeMethods(model, r) {                          /* a set filtered by r
 }
 function slicesMethods() { return TractEngine.slicesText(!!(SCAN.t1 && SCAN.t1.result)); }   /* what the slices of the scan show */
 function namedNote() {
-  var r = SCAN.named, n = r.tracts.reduce(function (a, t) { return a + t.result.count; }, 0), gone = r.tracts.reduce(function (a, t) { return a + (t.result.stats.removedAsFalse || 0); }, 0), total = r.tracts.length + r.missing.length, why = {}, h = '<b>Traced ' + r.tracts.length + ' of ' + total + ' atlas tracts in this scan</b>' + noteActions();
+  var r = SCAN.named, n = r.tracts.reduce(function (a, t) { return a + t.result.count; }, 0), gone = r.tracts.reduce(function (a, t) { return a + (t.result.stats.removedAsFalse || 0); }, 0), total = r.tracts.length + r.missing.length, why = {}, outlined = r.tracts.filter(function (t) { return t.network; }).length, h = '<b>Traced ' + r.tracts.length + ' of ' + total + ' atlas tracts in this scan</b>' + noteActions(); if (outlined) h = h.replace(' atlas tracts in', ' named tracts in');
   r.missing.forEach(function (m) { var key = /outside/.test(m.why) ? m.why : 'no or too few matching streamlines'; (why[key] = why[key] || []).push(tractName(m.id)); });
-  h += '<span>' + n.toLocaleString() + ' streamlines in ' + (SCAN.seconds < 10 ? SCAN.seconds.toFixed(1) : Math.round(SCAN.seconds)) + ' s, ' + (r.tracts[0].result.settings.follow !== 'tensor' ? 'multiple orientations per voxel (estimated with ' + r.tracts[0].result.settings.follow.toUpperCase() + ')' : 'one orientation per voxel') + '. ' + (gone ? plural(gone, 'streamline') + ' with no close neighbour in its tract ' + (gone === 1 ? 'was' : 'were') + ' removed as likely false. ' : '') + 'Each name is the best match to the HCP-1065 atlas, not anatomical confirmation; treat each as a candidate to verify against known anatomy.</span>';
+  h += '<span>' + n.toLocaleString() + ' streamlines in ' + (SCAN.seconds < 10 ? SCAN.seconds.toFixed(1) : Math.round(SCAN.seconds)) + ' s, ' + (r.tracts[0].result.settings.follow !== 'tensor' ? 'multiple orientations per voxel (estimated with ' + r.tracts[0].result.settings.follow.toUpperCase() + ')' : 'one orientation per voxel') + '. ' + (gone ? plural(gone, 'streamline') + ' with no close neighbour in its tract ' + (gone === 1 ? 'was' : 'were') + ' removed as likely false. ' : '') + (outlined ? esc(NET_WORDS.names) : 'Each name is the best match to the HCP-1065 atlas, not anatomical confirmation; treat each as a candidate to verify against known anatomy.') + '</span>';
   var hand = handRemoved(); if (hand) h += '<span id="mk-hand">' + plural(hand, 'streamline') + ' removed by hand, so ' + n.toLocaleString() + ' are left. The saved files, the measures and the ' + wiringTab() + ' tab use the remaining streamlines.</span>';
   if (!SCAN.base) h += '<span>To isolate a pathway with regions, also reconstruct a whole-brain tractogram: choose Make tracts from a scan again, then Whole brain.</span>';
+  if (outlined) h += '<span id="mk-netnote">' + esc(NET_WORDS.note(outlined)) + '</span>'; else if (r.netFailed) h += '<span id="mk-netnote"><b>' + esc(NET_WORDS.tried + r.netFailed + '.') + '</b> All tracts were guided by the atlas instead.</span>';
   if (r.missing.length) h += '<span id="mk-nottraced">' + esc(NOT_TRACED) + '</span><details><summary>' + r.missing.length + ' not traced</summary>' + Object.keys(why).map(function (k) { return '<span><i>' + esc(k.charAt(0).toUpperCase() + k.slice(1)) + ':</i> ' + esc(why[k].join(', ')) + '.</span>'; }).join('') + '</details>';
   note(h + healthBox('res-health') + runsHtml(), false, false); wireNote(namedMethods(SCAN.model, r));
 }
-function namedMethods(model, r) { var t = TractNamer.methodsText(TractEngine, model, Object.assign({}, r, { tracts: r.tracts.map(function (x) { return { id: x.id, result: { count: x.result.count + (x.result.stats.handRemoved || 0), settings: x.result.settings } }; }) }));   /* the count found, before any lines were removed by hand (said after) */ return (t && SCAN.t1 && SCAN.t1.result && !r.tracts[0].result.settings.act ? t + ' A T1-weighted image was available but was not used for the named tracts (anatomically constrained tractography off, the default for named tracts).' : t) + (t ? handText(r.tracts.reduce(function (a, x) { return a + (x.result.stats.handRemoved || 0); }, 0), r.tracts.reduce(function (a, x) { return a + x.result.count; }, 0), false) + ' ' + slicesMethods() + qcMethods() + bootMethods(model) + microMethods(model) : ''); }
+function namedMethods(model, r) { var t = TractNamer.methodsText(TractEngine, model, Object.assign({}, r, { tracts: r.tracts.filter(function (x) { return !x.network; }).map(function (x) { return { id: x.id, result: { count: x.result.count + (x.result.stats.handRemoved || 0), settings: x.result.settings } }; }) }));   /* the count found, before any lines were removed by hand (said after) */ t = t && t + netMethods(r); return (t && SCAN.t1 && SCAN.t1.result && !r.tracts[0].result.settings.act ? t + ' A T1-weighted image was available but was not used for the named tracts (anatomically constrained tractography off, the default for named tracts).' : t) + (t ? handText(r.tracts.reduce(function (a, x) { return a + (x.result.stats.handRemoved || 0); }, 0), r.tracts.reduce(function (a, x) { return a + x.result.count; }, 0), false) + ' ' + slicesMethods() + qcMethods() + bootMethods(model) + microMethods(model) : ''); }
 /* One row per tract, made in this browser and saved straight to the device; nothing is sent anywhere. */
 /* One .zip: the table, what each column means with its unit (measures_columns.txt), and where the numbers came from (measures_history.json). */
 function measuresFiles(stem) {
@@ -15468,7 +15690,7 @@ async function saveMade() {
     var nr = SCAN.named; files = nr.tracts.map(function (t) { return { name: 'tracts/' + t.id + '.' + fmt, data: TractIO.write(TractEngine, t.result, fmt) }; });
     files.push({ name: 'methods.txt', data: namedMethods(used, nr) + '\n' });
     files.push({ name: 'named.json', data: JSON.stringify({ software: 'TractEngine ' + TractEngine.VERSION, scan: SCAN.name, made: new Date().toISOString(), fit: used.fit, noiseReduction: used.denoising ? used.denoising.summary : null, ringingRemoval: used.ringing ? used.ringing.summary : null, movementCorrection: moved, distortionCorrection: used.unwarp ? used.unwarp.summary : null, tracking: nr.tracts[0].result.settings, naming: nr.settings, directionsFlip: SCAN.flip, scanChecks: qcRecord(), alignment: { matrix: Array.from(nr.reg.M), stretch: nr.reg.stretch },
-      found: nr.tracts.map(function (t) { return { id: t.id, name: tractName(t.id), streamlines: t.result.count, removedByHand: t.result.stats.handRemoved || 0, meanLength: +t.result.stats.meanLength.toFixed(1), insideScan: +t.covered.toFixed(2) }; }), notFound: nr.missing.map(function (m) { return { id: m.id, name: tractName(m.id), why: m.why }; }), notes: used.notes }, null, 1) });
+      found: nr.tracts.map(function (t) { return { id: t.id, name: tractName(t.id), streamlines: t.result.count, removedByHand: t.result.stats.handRemoved || 0, meanLength: +t.result.stats.meanLength.toFixed(1), insideScan: +t.covered.toFixed(2), outlinedBy: t.network ? 'BundleParc' : 'atlas' }; }), notFound: nr.missing.map(function (m) { return { id: m.id, name: tractName(m.id), why: m.why }; }), notes: used.notes }, null, 1) });
     name = base + '_named_tracts_' + fmt + '.zip'; what = ' It holds one .' + fmt + ' file per tract, the settings and a methods paragraph.';
   } else {
     var r = SCAN.result, record = { software: 'TractEngine ' + TractEngine.VERSION, scan: SCAN.name, made: new Date().toISOString(), fit: used.fit, noiseReduction: used.denoising ? used.denoising.summary : null, ringingRemoval: used.ringing ? used.ringing.summary : null, movementCorrection: moved, distortionCorrection: used.unwarp ? used.unwarp.summary : null, tracking: r.settings, directionsFlip: SCAN.flip, scanChecks: qcRecord(), result: r.stats, notes: used.notes };
@@ -16194,6 +16416,81 @@ async function nameMany(model, at, opt, options, say, limit) {
     }
   } finally { live.forEach(function (l) { if (l.job.stop) l.job.stop(); }); }   /* stopped, or one of them failed: the others end too */
   return Object.assign(TractNamer.joinNamed(first.result, out), { seconds: first.result.seconds + (Date.now() - t0) / 1000 });
+}
+/* ---------- named tracts outlined by a trained network (BundleParc) ----------
+   Part of viewer_main.js (put back by build.py, as the other panels). Off at first. When on, the tracts in TractParc.PLAN take their outline
+   from the authors' own network, run unchanged in this browser (parcnet.js; originals/README.md), and the site's own tracking fills the outline
+   with streamlines. All other tracts, and any the network finds no outline for, are made as without it. The files come from the site itself
+   (network/), only after the option is switched on, and the scan is sent nowhere. */
+var NET_WORDS = {
+  label: 'Outline tracts with a trained network',
+  help: function () { return 'For ' + TractParc.PLAN.length + ' of the tracts, among them the arcuate and superior longitudinal fasciculi, the cingulum and the corpus callosum, BundleParc (Théberge et al., 2025), a neural network, marks where the tract lies, and streamlines are then tracked inside that outline. On 18 open scans not used to develop it, the mean overlap (Dice) with expert-checked tracts was 0.56 with the network and 0.53 without it, over all the tracts scored, and it was higher in each of the 18. Single tracts did not always improve. All other tracts are still guided by the atlas. The first use downloads ' + Math.round(TractParcNet.total() / 1e6) + ' MB from this site. It needs about 5 GB of free memory and takes 10 minutes or more without a graphics card; the time with one has not been measured. Off by default.'; },
+  needs: 'Requires multi-fibre CSD with probabilistic tracking.',
+  missing: 'The network’s files are not part of this copy of the site, so this option is not available here.',
+  unreached: 'The site did not answer, so the network’s files could not be found. Check the connection and try again.',
+  shaped: 'Outlined by a trained network: its shape follows what the network learned from other people’s tracts.',
+  rule: function (t, o) {                                  /* the card of a tract made this way: what was really done, in place of the atlas's rule */
+    return 'How it was named: BundleParc (Théberge et al., 2025), a neural network, outlined this tract from the scan’s fibre orientations, without registration to the atlas. Streamlines were started where the network gave it a probability above ' + Math.round(100 * t.probability) + '%. Each was retained if at least ' + Math.round(100 * o.inside) + '% of its points lay inside the outline, and was cut to its longest section there (at least ' + TractParc.OUTLINE.least + ' mm). A network can place a tract where a damaged or unusual brain has none.';
+  },
+  names: 'The name of an outlined tract is the network’s; every other name is the best match to the HCP-1065 atlas. Neither is anatomical confirmation: treat each as a candidate to verify against known anatomy.',
+  tried: 'The trained network could not be used: ',
+  foot: 'Some were outlined and named by BundleParc instead (Théberge et al., 2025), CC BY 4.0.',
+  credit: 'BundleParc (Théberge et al., Sherbrooke Connectivity Imaging Lab), weights CC BY 4.0',
+  note: function (n) { return plural(n, 'tract') + ' ' + (n === 1 ? 'was' : 'were') + ' outlined by a trained network, BundleParc (Théberge et al., Sherbrooke Connectivity Imaging Lab; weights CC BY 4.0), and filled with streamlines from this scan. A network can place a tract where a damaged or unusual brain has none.'; }
+};
+var PNET = { here: null, lost: false };                         /* are the network's files beside this page? asked when the option is first switched on */
+function netCan() { return MK.o.follow === 'csd' && probOn() && !!atlas(); }
+function netOn() { return MK.what === 'named' && !!MK.o.net && netCan() && PNET.here !== false; }
+function netBlock() {
+  if (MK.what !== 'named' || !atlas()) return '';
+  return '<div data-k="net" class="mk-opt"><label id="mk-net-l">' + NET_WORDS.label + '</label>' + segButtons('mk-net', 'mk-net-l', netOn(), netCan() && PNET.here !== false) + '<small>' + (PNET.here === false ? '<b>' + esc(NET_WORDS.missing) + '</b> ' : PNET.lost ? '<b>' + esc(NET_WORDS.unreached) + '</b> ' : netCan() ? '' : esc(NET_WORDS.needs) + ' ') + esc(NET_WORDS.help()) + '</small></div>';
+}
+async function netChoose(on) {                             /* switched on: first see that the files are there */
+  MK.o.net = on; PNET.lost = false; if (!on || PNET.here) return;
+  PNET.here = await TractParcNet.here('network/'); PNET.lost = PNET.here === null; if (!PNET.here) MK.o.net = false;
+  if (!$('maker').hidden && !MK.running) maker('#mk-net');
+}
+/* The outlined tracts: { tracts: [{ id, result, covered }], instead: ids not to be made again, record }, or null when stopped. say(share, words) */
+async function netTracts(model, opt, per, say) {
+  var P = TractParc, want = [], prob = [], place = null, t0 = Date.now(); P.PLAN.forEach(function (p, i) { p.from.forEach(function (f) { want.push({ plan: i, name: f, cut: p.cut }); }); });
+  var fix = { flip: opt.flip, axes: opt.axes }, run;
+  try {
+    run = await TractParcNet.run({ base: 'network/', prompts: want.map(function (w) { return P.prompt(w.name); }), stop: function () { return MK.stop; }, onStage: function (words, share) { say(0.7 * share, words); },
+      input: async function () { var x = await rcall('TractParc', 'input', [TractEngine, TractModelFiles, model, fix]); place = x.place; return x.data; }, onTract: function (i, p) { prob[i] = P.onScan(p, place); } });
+  } catch (e) { if (e.stopped) return null; throw e; }
+  var m = TractEngine.trackModel(model, 'csd'), most = bigWorkers(TractRemote.bytes([m, opt])), share = Object.assign({}, opt, { drawMemory: drawShare(most) }), out = [], live = [], next = 0, done = 0, n = want.length, i;
+  try {
+    while (done < n) {
+      if (live.length < most && next < n) { i = next++; live.push({ i: i, job: await bg('TractParc', 'outlineJob', [TractEngine, m, prob[i], share, { cut: want[i].cut, count: 3 * per }]) }); if (!live[live.length - 1].job.remote) most = 1; }
+      if (MK.stop) return null;
+      live = live.filter(function (l) { l.job.step(60); if (!l.job.result) return true; out[l.i] = l.job.result; prob[l.i] = null; done++; return false; });
+      say(0.7 + 0.3 * done / n, 'Tracking inside the outlines (' + done + ' of ' + n + ' done)'); await pause();
+    }
+  } finally { live.forEach(function (l) { if (l.job.stop) l.job.stop(); }); }
+  var tracts = [], instead = [];
+  P.PLAN.forEach(function (p, k) { var r = P.join(out.filter(function (x, j) { return want[j].plan === k; })); if (r.count < 20) return; tracts.push({ id: p.id, result: r, covered: 1, network: true }); instead = instead.concat(p.instead); });   /* fewer than 20: the atlas's own way instead, with the same least number */
+  return { tracts: tracts, instead: instead, record: { network: 'BundleParc, scilpy 2.2.0 (Théberge et al.), weights 123_4_5_bundleparc.ckpt, Zenodo 15579498, CC BY 4.0', ran: 'ONNX Runtime Web 1.31.1, ' + (run.gpu ? 'graphics card' : 'processor'), seconds: Math.round((Date.now() - t0) / 1000), inside: P.OUTLINE.inside, tracts: tracts.map(function (t) { var p = P.PLAN.filter(function (q) { return q.id === t.id; })[0]; return { id: t.id, outlines: p.from, probability: p.cut, instead: p.instead }; }) } };
+}
+/* Named tracts with the network's outlines first and the atlas for the rest, in the atlas's order. A network that fails leaves the atlas's way for all, and says so. */
+async function nameNet(model, at, opt, options, say) {
+  var net = null, fail = '', ids = at.bundles.map(function (B) { return B.id; }), first = await nameMany(model, at, opt, Object.assign({}, options, { tracts: [] }), function (s, a) { say(0.05 * s, a, '', 0, 0); });   /* lined up with the atlas first: a scan that cannot be is known before the network's long run */
+  if (!first || first.error) return first; options = Object.assign({}, options, { reg: first.reg });
+  try { net = await netTracts(model, opt, options.count, function (s, words) { say(0.05 + 0.65 * s, words, '', 0, 0); }); if (!net) return null; } catch (e) { fail = (e && e.message) || 'it stopped'; }
+  if (MK.stop) return null;
+  var r = await nameMany(model, at, opt, net ? Object.assign({}, options, { tracts: ids.filter(function (id) { return net.instead.indexOf(id) < 0; }) }) : options, function (s, a, b, c, d) { say(net ? 0.7 + 0.3 * s : 0.05 + 0.95 * s, a, b, c, d); });
+  if (!r || r.error) return r; r.seconds = (r.seconds || 0) + (first.seconds || 0);
+  if (fail) { r.netFailed = fail; return r; }
+  var place = function (t) { var q = TractParc.PLAN.filter(function (p) { return t.network && p.id === t.id; })[0]; return ids.indexOf(q ? q.instead[0] : t.id); };
+  r.tracts = r.tracts.concat(net.tracts).sort(function (a, b) { return place(a) - place(b); }); r.settings = Object.assign({}, r.settings, { outlined: net.record }); return r;
+}
+/* the atlas tract whose two ends an outlined tract's profile runs between (the cingulum drawn as one: the part that reaches both of its ends) */
+function netEnds(id) { var p = TractParc.PLAN.filter(function (q) { return q.id === id; })[0]; return p && atlas() && atlas().byId[id] === undefined ? p.ends || p.instead[0] : id; }
+/* the record of one outlined tract on show, or null */
+function netOf(id) { var o = SCAN && SCAN.named && SCAN.named.settings && SCAN.named.settings.outlined; return o ? o.tracts.filter(function (t) { return t.id === id; })[0] || null : null; }
+/* the paragraph for the methods text, after the one on the atlas's way */
+function netMethods(r) {
+  var o = r.settings.outlined; if (!o) return ''; var t = r.tracts.filter(function (x) { return x.network; });
+  return ' ' + (t.length === 1 ? 'One further tract was' : t.length + ' further tracts were') + ' outlined by BundleParc (Théberge et al., 2025; scilpy 2.2.0, published weights, unmodified; ' + o.ran + '), a neural network given the fibre orientation distributions, without registration to the atlas: ' + t.map(function (x) { return tractName(x.id); }).join(', ') + '. Streamlines were seeded in voxels above the tract’s probability threshold (' + TractParc.PLAN.map(function (p) { return p.cut; }).filter(function (c, i, a) { return a.indexOf(c) === i; }).sort().join(', ') + ' depending on the tract), kept if at least ' + Math.round(100 * o.inside) + '% of their points lay inside the outline, and cut to their longest section inside it.';
 }
 /* ---------- slices of the scan: top, front and side cuts drawn as flat planes through the 3D brain ----------
    Only for tracts made here (the sample and opened files have no scan behind them). The 8-bit maps come from TractEngine.sliceMaps, made
@@ -17105,7 +17402,7 @@ var TABLINK = /[?&]tab=(quiz|words|lab|map|net|act|explore)\b/.exec(window.locat
 try { if (window.history.state && typeof window.history.state.depth === 'number') STEP.depth = window.history.state.depth; } catch (e) { }   /* a reload in the middle of a chain of steps keeps its place, so Back still shows */
 if (LINKED) openLink(LINKED, RELOADED); else if (TABLINK && ROOM === 'learn') setMode(TABLINK[1]); else if (introWanted()) showIntro(); else if (startWanted()) startPage(true);   /* the opening page: the growing tracts and the two sections */
 lecStart(); window.__ready = true; $('status').hidden = true;
-window.__model = { IN: IN, nameMany: Object.assign(function () { return nameMany.apply(null, arguments); }, { atlas: function () { return atlas(); }, options: function () { return trackOptions(); }, csd: function () { return csdMany.apply(null, arguments); } }), goBack: goBack, get step() { return STEP; }, get lec() { return LEC; }, lecSet: lecSet, lecSubject: lecSubject, get tp() { return TP; }, tpGo: tpGo, get qz() { return QZ; }, qzSet: qzSet, qzNext: qzNext, quizNext: quizNext, exHit: exHit, get ex() { return EX; }, get cut() { return CUT; }, get str() { return STR; }, exPick: exPick, cutSet: cutSet, exEnds: exEnds, startFind: startFind, strAt: strAt, get amap() { return amapOk() ? amapModel() : null; }, get drawStart() { return DRAW0; }, get softGL() { return SOFT_GL; }, get words() { return WD; }, get net() { return NET; }, get lab() { return LAB; }, get act() { return ACT; }, actPick: actPick, actBar: function (t) { return actBar(t); }, get brain() { return { shell: shell, deep: deep, over: BR.over, edge: BR.edge, faces: BR.faces, shape: BR.shape }; }, labMove: function (p) { labMove(p); }, S: S, prepareAgain: prepareAgain, get research() { return RESEARCH.on; }, setResearch: setResearch, runAgain: runAgain, get runs() { return RUNS; }, get bundles() { return bundles; }, get nodes() { return nodes; }, get data() { return D; }, setMode: setMode, select: select, pickNode: pickNode, goView: goView, setColour: setColour, openFiles: openFiles, get scan() { return SCAN; }, get mk() { return MK; }, maker: maker, runMaker: runMaker, saveMade: saveMade, runCorrection: runCorrection, useOriginal: useOriginal, get regions() { return REG; }, get slices() { return SL; }, get view2d() { return V2; }, set2D: function (on) { view2D(!!on && slicesOn()); sliceControls(); }, saveMaps: saveMaps, get pick() { return PK; }, pickMode: pickMode, pickLoop: pickLoop, pickApply: pickApply, pickUndo: pickUndo, get pickLine() { return pickLine; }, sliceGroup: sliceGroup, get regionMeshes() { return regionGroup.children; }, get shell() { return shell; }, get camera() { return camera; }, addRegion: addRegion, addNamed: addNamed, filterNow: filterNow, onlyRegions: onlyRegions, trackRegions: trackRegions, showAll: showAll, get regionsAtlas() { return REGIONS; }, atlas: atlas, toModel: toModel, design: design, startScreen: startScreen, showSystem: showSystem, get des() { return DES; }, cam: cam, refresh: refresh, size: size, detailsTab: detailsTab, fold: fold, get tab() { return curTab(); }, threePanel: threePanel, get draw() { return DRAW; }, setDraw: setDraw, get tubeMax() { return TUBE_MAX; }, set tubeMax(v) { TUBE_MAX = v; refresh(); }, get renderer() { return renderer; }, viewNow: viewNow, linkText: linkText, parseLink: parseLink, linkNow: linkNow, hashNow: hashNow, openLink: openLink, sceneNow: sceneNow, cleanScene: cleanScene, get pend() { return PEND; }, get lastPic() { return LASTPIC; }, get intro() { return { on: IN.on, max: IN.max, t: IN.mat ? IN.mat.uniforms.t.value : 0, seed: IN.seed, still: IN.still }; }, showIntro: showIntro, introLines: introLines, scanNeed: scanNeed, closeIntro: closeIntro, setTheme: setTheme };
+window.__model = { IN: IN, parc: { state: PNET, methods: function () { return namedMethods(SCAN.model, SCAN.named); }, name: function (id) { return tractName(id); } }, nameMany: Object.assign(function () { return nameMany.apply(null, arguments); }, { atlas: function () { return atlas(); }, options: function () { return trackOptions(); }, csd: function () { return csdMany.apply(null, arguments); } }), goBack: goBack, get step() { return STEP; }, get lec() { return LEC; }, lecSet: lecSet, lecSubject: lecSubject, get tp() { return TP; }, tpGo: tpGo, get qz() { return QZ; }, qzSet: qzSet, qzNext: qzNext, quizNext: quizNext, exHit: exHit, get ex() { return EX; }, get cut() { return CUT; }, get str() { return STR; }, exPick: exPick, cutSet: cutSet, exEnds: exEnds, startFind: startFind, strAt: strAt, get amap() { return amapOk() ? amapModel() : null; }, get drawStart() { return DRAW0; }, get softGL() { return SOFT_GL; }, get words() { return WD; }, get net() { return NET; }, get lab() { return LAB; }, get act() { return ACT; }, actPick: actPick, actBar: function (t) { return actBar(t); }, get brain() { return { shell: shell, deep: deep, over: BR.over, edge: BR.edge, faces: BR.faces, shape: BR.shape }; }, labMove: function (p) { labMove(p); }, S: S, prepareAgain: prepareAgain, get research() { return RESEARCH.on; }, setResearch: setResearch, runAgain: runAgain, get runs() { return RUNS; }, get bundles() { return bundles; }, get nodes() { return nodes; }, get data() { return D; }, setMode: setMode, select: select, pickNode: pickNode, goView: goView, setColour: setColour, openFiles: openFiles, get scan() { return SCAN; }, get mk() { return MK; }, maker: maker, runMaker: runMaker, saveMade: saveMade, runCorrection: runCorrection, useOriginal: useOriginal, get regions() { return REG; }, get slices() { return SL; }, get view2d() { return V2; }, set2D: function (on) { view2D(!!on && slicesOn()); sliceControls(); }, saveMaps: saveMaps, get pick() { return PK; }, pickMode: pickMode, pickLoop: pickLoop, pickApply: pickApply, pickUndo: pickUndo, get pickLine() { return pickLine; }, sliceGroup: sliceGroup, get regionMeshes() { return regionGroup.children; }, get shell() { return shell; }, get camera() { return camera; }, addRegion: addRegion, addNamed: addNamed, filterNow: filterNow, onlyRegions: onlyRegions, trackRegions: trackRegions, showAll: showAll, get regionsAtlas() { return REGIONS; }, atlas: atlas, toModel: toModel, design: design, startScreen: startScreen, showSystem: showSystem, get des() { return DES; }, cam: cam, refresh: refresh, size: size, detailsTab: detailsTab, fold: fold, get tab() { return curTab(); }, threePanel: threePanel, get draw() { return DRAW; }, setDraw: setDraw, get tubeMax() { return TUBE_MAX; }, set tubeMax(v) { TUBE_MAX = v; refresh(); }, get renderer() { return renderer; }, viewNow: viewNow, linkText: linkText, parseLink: parseLink, linkNow: linkNow, hashNow: hashNow, openLink: openLink, sceneNow: sceneNow, cleanScene: cleanScene, get pend() { return PEND; }, get lastPic() { return LASTPIC; }, get intro() { return { on: IN.on, max: IN.max, t: IN.mat ? IN.mat.uniforms.t.value : 0, seed: IN.seed, still: IN.still }; }, showIntro: showIntro, introLines: introLines, scanNeed: scanNeed, closeIntro: closeIntro, setTheme: setTheme };
 })();
 </script>
 </body>
