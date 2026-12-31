@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Research papers | Tract Explorer</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Search published research papers from Europe PMC, with abstracts and links. The search words are sent only when Search is pressed.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://www.ebi.ac.uk/europepmc/webservices/rest/search; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; img-src data: blob:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<style>@font-face{font-family:"Albert Sans";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/albert-sans-latin-400-normal.woff2) format("woff2")}@font-face{font-family:"Albert Sans";font-style:normal;font-weight:500;font-display:swap;src:url(fonts/albert-sans-latin-500-normal.woff2) format("woff2")}@font-face{font-family:"Albert Sans";font-style:normal;font-weight:600;font-display:swap;src:url(fonts/albert-sans-latin-600-normal.woff2) format("woff2")}@font-face{font-family:"Albert Sans";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/albert-sans-latin-700-normal.woff2) format("woff2")}@font-face{font-family:"Atkinson Hyperlegible";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/atkinson-hyperlegible-latin-400-normal.woff2) format("woff2")}@font-face{font-family:"Atkinson Hyperlegible";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2) format("woff2")}@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/ibm-plex-mono-latin-400-normal.woff2) format("woff2")}@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:500;font-display:swap;src:url(fonts/ibm-plex-mono-latin-500-normal.woff2) format("woff2")}</style>
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#090d12">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f1f3f6">
+<script>(function(){var r=document.documentElement,t=null;window.__look=function(l){if(l)r.setAttribute('data-theme','light');else r.removeAttribute('data-theme');document.querySelectorAll('meta[name=theme-color]').forEach(function(m){m.content=l?'#f1f3f6':'#090d12'})};try{t=localStorage.getItem('tract-explorer.theme')}catch(e){}__look(t==='light'||(t!=='dark'&&!!window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches))})();</script>
+<style>
+/* Research papers (papers.js): a search of Europe PMC. The tokens and pieces are those of claude_template.html. This is the one page that may ask
+   another address for anything: Europe PMC's search, named in its content policy (build.py). */
+/* The site's one list of colours, text sizes, corners and gaps (DESIGN.md, "The shared list"). build.py puts it at the head of every page's styles,
+   and test_design.js fails when a page uses a size, corner or gap that is not on it. Change a value here, never in a page. */
+:root {
+  color-scheme: dark;
+  --ink: #090d12;        /* page and 3D view */
+  --panel: #101720;      /* panels */
+  --panel-2: #172029;    /* raised rows, fields, what is chosen */
+  --line: #26323f;       /* hairlines between parts */
+  --line-2: #3a4a5c;     /* stronger hairline: edges of floating panels */
+  --ctl: #5f7185;        /* the edge of a field or a button: at least 3 to 1 on every surface */
+  --text: #e7edf3;
+  --soft: #c9d3dd;       /* running text */
+  --muted: #8d9cac;      /* hints and labels */
+  --accent: #f0b45c;     /* what can be pressed: main button, links, sliders, the focus ring */
+  --on-accent: #1b1407;  /* text on an accent fill */
+  --pick: #b98cff;       /* what is chosen: the edge of a chosen row, the chosen part of the brain */
+  --good: #5fd08f;
+  --bad: #ef6b6b;
+  --glass: rgba(16,23,32,.94);   /* panels over the 3D view */
+  --ui: "Atkinson Hyperlegible", "Albert Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;   /* figures only, never labels */
+  /* five text sizes, as seen on the screen (the panels that are zoomed set them again, larger, so they come out the same) */
+  --fs-1: 12px;          /* labels, hints, captions */
+  --fs-2: 13px;          /* controls, lists, tables */
+  --fs-3: 15px;          /* reading */
+  --fs-4: 18px;          /* headings */
+  --fs-5: 24px;          /* a page's own title */
+  --fs-show: clamp(26px, 3.6vw, 48px);   /* only the opening page's title and Lecture view, read from across a room */
+  --fs-in: 16px;         /* a box to type in or a menu, on a touchscreen: an iPhone zooms the whole page into anything smaller */
+  --safe: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);   /* the room the notch and the home bar take */
+  /* three corners: an inner corner is the outer one less the gap between them. Dots and pills are round (50%, 999px) */
+  --r-1: 3px;            /* marks inside a control */
+  --r-2: 8px;            /* controls */
+  --r-3: 12px;           /* panels */
+}
+:root[data-theme="light"], #app[data-theme="paper"] {
+  color-scheme: light;
+  --ink: #f1f3f6; --panel: #ffffff; --panel-2: #edf0f4; --line: #d3d9e0; --line-2: #aeb9c5; --ctl: #778493;
+  --text: #16202a; --soft: #2c3844; --muted: #5b6978; --accent: #955800; --on-accent: #ffffff; --pick: #7a3fd0;
+  --good: #1a7a43; --bad: #c5352f; --glass: rgba(255,255,255,.95);
+}
+@media (pointer: coarse) { input:not([type="range"], [type="checkbox"], [type="radio"], [type="file"]), select, textarea { font-size: var(--fs-in) !important; } }
+/* a hint too long for its box ends in dots, not in half a letter */
+input:placeholder-shown { text-overflow: ellipsis; }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { padding: var(--safe); background: var(--ink); color: var(--text); font: var(--fs-3)/1.5 var(--ui); overflow-wrap: break-word; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: .5; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[hidden] { display: none !important; }
+#app { max-width: 1000px; margin: 0 auto; padding: 20px 20px 24px; display: flex; flex-direction: column; gap: 20px; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.eyebrow, .label { font: 600 var(--fs-1)/1.2 var(--ui); }
+.eyebrow { color: var(--muted); text-decoration: none; }
+.label { color: var(--muted); }
+.row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+h1 { font-size: var(--fs-5); line-height: 1.2; margin: 22px 0 8px; letter-spacing: -.01em; }
+h2 { font-size: var(--fs-4); margin: 0; }
+h3 { font-size: var(--fs-3); margin: 0; }
+p, ul, ol { margin: 0; }
+.lead { color: var(--soft); max-width: 68ch; }
+.hint { font-size: var(--fs-2); color: var(--muted); max-width: 80ch; }
+section { display: flex; flex-direction: column; gap: 12px; }
+.step { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-3); padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.mini, .primary { border-radius: var(--r-2); padding: 6px 12px; border: 1px solid var(--ctl); background: none; color: var(--text); text-decoration: none; display: inline-block; }
+@media (hover: hover) { .mini:hover:not(:disabled) { border-color: var(--accent); } .paper h3 a:hover { text-decoration-color: var(--accent); } }
+.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; padding: 9px 16px; }
+.ibtn { min-width: 30px; height: 30px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; color: var(--muted); }
+input[type="search"], select { background: var(--panel-2); border: 1px solid var(--ctl); border-radius: var(--r-2); padding: 8px 12px; min-width: 0; }
+select { padding: 6px 8px; font-size: var(--fs-2); }
+#ask { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; }
+#ask label { grid-column: 1 / -1; }
+#opts { font-size: var(--fs-2); color: var(--soft); gap: 8px 20px; }
+#opts label { display: flex; align-items: center; gap: 8px; }
+#opts input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+.say { min-height: 1.5em; }
+.used { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--fs-2); color: var(--muted); }
+.used b { font-weight: 400; color: var(--text); background: var(--panel-2); border-radius: var(--r-2); padding: 2px 8px; }
+#list { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.paper { gap: 6px; }
+.paper h3 { line-height: 1.35; }
+.paper h3 a { color: var(--text); text-decoration-color: var(--line-2); text-underline-offset: 3px; }
+.paper .by { font-size: var(--fs-2); color: var(--soft); }
+.paper .by i { color: var(--muted); }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag { font-size: var(--fs-1); line-height: 1.5; border: 1px solid var(--line-2); border-radius: 999px; padding: 1px 9px; color: var(--soft); }
+.tag.stop { border-color: var(--bad); color: var(--bad); font-weight: 700; }
+.paper summary { cursor: pointer; color: var(--soft); font-size: var(--fs-2); width: fit-content; }
+.paper .abs { color: var(--soft); max-width: 80ch; display: flex; flex-direction: column; gap: 6px; padding-top: 6px; }
+.paper .abs b { color: var(--text); }
+.out { font-size: var(--fs-2); gap: 4px 16px; }
+.err { color: var(--bad); }
+#more { align-self: center; }
+.notes { padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+#foot { border-top: 1px solid var(--line); padding-top: 10px; font-size: var(--fs-1); color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+#disclaimer { color: var(--soft); }
+@media (pointer: coarse), (max-width: 700px) {
+  .mini, .primary, .ibtn, select, input[type="search"], #opts label, .paper summary, .out a { min-height: 44px; }
+  .ibtn { min-width: 44px; }
+  .paper summary, .out a { line-height: 44px; }
+  .eyebrow { padding: 16px 0; }
+}
+@media (max-width: 700px) { #app { padding: 14px 16px 20px; } .step { padding: 14px 12px; } h1 { margin-top: 12px; } }
+</style>
+</head>
+<body>
+<main id="app">
+  <header>
+    <div class="top"><a class="eyebrow" href="./learn.html">Learning Lab</a><span class="row"><a class="mini ibtn" href="./" aria-label="Home: the opening page" title="Home">⌂</a><button type="button" class="mini ibtn" id="theme" aria-pressed="false" aria-label="Light mode" title="Light mode">☀</button></span></div>
+    <h1>Research papers</h1>
+    <p class="lead">Finds published papers on a question or a few words, with abstracts and links. The papers come from Europe PMC, which includes the records of PubMed. No answer is written by an AI.</p>
+  </header>
+
+  <section class="step" aria-label="Search">
+    <form id="ask" role="search">
+      <label class="label" for="q">Question or words</label>
+      <input type="search" id="q" maxlength="300" autocomplete="off" spellcheck="true" placeholder="Does the arcuate fasciculus support reading?" aria-describedby="sent">
+      <button type="submit" class="primary" id="go">Search</button>
+    </form>
+    <div class="row" id="opts">
+      <label for="sort">Order <select id="sort"><option value="match">Best match</option><option value="date">Newest</option><option value="cited">Most cited</option></select></label>
+      <label><input type="checkbox" id="reviews"> Reviews only</label>
+      <label><input type="checkbox" id="free"> Free to read only</label>
+      <label><input type="checkbox" id="preprints" checked> Include preprints</label>
+    </div>
+    <p class="hint" id="sent">Search sends these words to Europe PMC (EMBL-EBI, United Kingdom), which also receives the internet address of this device, as any website does. Nothing is sent before Search is pressed. Scans and tract files are never sent. Names of people do not belong in a search.</p>
+  </section>
+
+  <section id="found" aria-labelledby="h-found" style="display:flex;flex-direction:column;gap:12px">
+    <h2 id="h-found" hidden>Papers</h2>
+    <p id="say" class="say hint" role="status">Papers appear here after a search.</p>
+    <p id="err" class="err" role="alert" hidden></p>
+    <p class="used" id="used" hidden></p>
+    <ol id="list"></ol>
+    <button type="button" class="mini" id="more" hidden>More papers</button>
+    <p class="hint" id="elsewhere" hidden><a id="pubmed" href="https://pubmed.ncbi.nlm.nih.gov/" target="_blank" rel="noopener noreferrer">Search PubMed for the same words</a> (opens PubMed, which then receives them).</p>
+  </section>
+
+  <section aria-labelledby="h-limits" style="display:flex;flex-direction:column;gap:8px">
+    <h2 id="h-limits">Reading the results</h2>
+    <ul class="hint notes">
+      <li>A search finds papers that contain the words. It does not judge whether a paper is right, or whether it answers the question.</li>
+      <li>Most single words are searched in the singular and the plural. Words between quotation marks are searched only as typed. Most abstracts are in English.</li>
+      <li>One study rarely settles a question. A review compares many studies.</li>
+      <li>A preprint has not been peer reviewed.</li>
+      <li>Older papers have had more time to be cited, so a citation count is not a measure of quality.</li>
+      <li>A retraction is shown when Europe PMC has recorded it. A recent one may not be recorded yet.</li>
+    </ul>
+  </section>
+
+  <footer id="foot">
+    <span id="disclaimer">A learning tool. Not for diagnosis, treatment or surgical planning, or any decision about a person's care.</span>
+    <span>Papers: <a href="https://europepmc.org/" target="_blank" rel="noopener noreferrer">Europe PMC</a>. Abstracts belong to their authors or publishers. <a href="https://www.ebi.ac.uk/data-protection/privacy-notice/embl-ebi-public-website" target="_blank" rel="noopener noreferrer">How EMBL-EBI handles visitors' data</a></span>
+  </footer>
+</main>
+<script>/* TractPapers: a question typed on the Research papers page (site/papers.html), turned into a search of Europe PMC, and its answer turned into plain
+   values the page can show. Europe PMC (EMBL-EBI) holds PubMed's records and preprints. Everything it sends back is text written by other people: it is
+   never used as HTML, and a link is only ever made from a DOI, a PubMed number or a record number that has the right form.
+   This is the only place in the site that asks another address for anything. The page alone may do it (its content policy, build.py), and only after the
+   visitor presses Search (the owner's yes of 30 December 2026). No key, no account, nothing kept. */
+(function (root) {
+  'use strict';
+  var API = 'https://www.ebi.ac.uk/europepmc/webservices/rest/search', MAXTEXT = 300, MAXTERMS = 12, FEW = 5, PAGE = 25;
+  /* words of a question that name nothing */
+  var EMPTY = ('a an the and or not of in on at to for from by with within without into onto over under between about as than then that this these those there their its it is are was were be been being am do does did done has have had having ' +
+    'can could may might must shall should will would what which who whom whose when where why how if whether i me my we us our you your he she they them any some all each both many much more most please show find tell give get explain describe know ' +
+    'evidence research paper papers study studies article articles literature happens happen involved related linked link role play plays support supports affect affects influence cause causes work works contribute contributes help helps need needs important').split(' ');
+  function terms(q) {
+    var out = [], seen = {};
+    function add(t) { t = t.toLowerCase().replace(/^-+|-+$/g, ''); if (t && !seen[t] && out.length < MAXTERMS) { seen[t] = 1; out.push(t); } }
+    function clean(s) { return s.replace(/[\u2010-\u2015]/g, '-').replace(/[\u2018\u2019]/g, "'").replace(/[^\p{L}\p{N}\p{M}'-]+/gu, ' ').replace(/(^|[ -])'+|'+(?=[ -]|$)/g, '$1').trim(); }   /* Alzheimer's keeps its ending: Europe PMC matches words exactly as written */
+    String(q).slice(0, MAXTEXT).replace(/[\u201c\u201d\u201e]/g, '"').split('"').forEach(function (part, i, all) {
+      if (i % 2 && i < all.length - 1) { var c = clean(part).replace(/^-+|-+$/g, ''); return add(c && !/[ '-]/.test(c) ? '"' + c + '"' : c); }   /* between two quotation marks: these words together; one word keeps its marks, so that only this form is searched */
+      var ws = clean(part).split(' ').filter(Boolean); ws.forEach(function (w) { if (EMPTY.indexOf(w.toLowerCase()) < 0 && (w.length > 1 || /\p{N}|[^\x00-\x7f]/u.test(w))) add(w); });
+    });
+    return out;
+  }
+  /* Europe PMC looks for each word exactly as it is written ("tracts" finds a 26th of what "tract" does), so a single word is searched in both numbers */
+  var ENDS = [['fasciculus', 'fasciculi'], ['gyrus', 'gyri'], ['sulcus', 'sulci'], ['nucleus', 'nuclei'], ['cortex', 'cortices'], ['ganglion', 'ganglia'], ['axis', 'axes'], ['analysis', 'analyses'], ['diagnosis', 'diagnoses'], ['hypothesis', 'hypotheses']];
+  function forms(t) {
+    if (!/^[a-z]{4,}$/.test(t)) return [t];
+    var e = ENDS.filter(function (x) { return x.indexOf(t) >= 0; })[0]; if (e) return [t, e[t === e[0] ? 1 : 0]];
+    if (/(ss|us|is|as)$/.test(t)) return [t];
+    if (/s$/.test(t)) return [t, /[^aeiou]ies$/.test(t) ? t.slice(0, -3) + 'y' : /(ch|sh|x|ss)es$/.test(t) ? t.slice(0, -2) : t.slice(0, -1)];
+    return [t, /[^aeiou]y$/.test(t) ? t.slice(0, -1) + 'ies' : /(ch|sh|x)$/.test(t) ? t + 'es' : t + 's'];
+  }
+  function word(t) { return /[ '-]/.test(t) && t[0] !== '"' ? '"' + t + '"' : t; }
+  /* how wide: 0, every word in the title or abstract; 1, every word anywhere, the full text included; 2, any of the words in the title or abstract */
+  function query(ts, wide, o) {
+    o = o || {};
+    var each = ts.map(function (t) { return '(' + forms(t).map(function (f) { return wide === 1 ? word(f) : 'TITLE:' + word(f) + ' OR ABSTRACT:' + word(f); }).join(' OR ') + ')'; });
+    var q = '(' + each.join(wide === 2 ? ' OR ' : ' AND ') + ')' + (o.preprints === false ? ' AND (SRC:MED OR SRC:PMC)' : ' AND (SRC:MED OR SRC:PMC OR SRC:PPR)');   /* no patents or farming records */
+    if (o.reviews) q += ' AND (PUB_TYPE:"Review" OR PUB_TYPE:"review-article" OR PUB_TYPE:"Systematic Review")';
+    if (o.free) q += ' AND (HAS_FREE_FULLTEXT:y)';
+    return q;
+  }
+  var SORT = { match: '', date: 'P_PDATE_D desc', cited: 'CITED desc' };
+  function address(ts, wide, o, cursor) {
+    var p = [['query', query(ts, wide, o)], ['format', 'json'], ['resultType', 'core'], ['pageSize', PAGE], ['cursorMark', cursor || '*']];
+    if (SORT[(o || {}).sort]) p.push(['sort', SORT[o.sort]]);
+    return API + '?' + p.map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); }).join('&');
+  }
+  function pubmed(ts) { return 'https://pubmed.ncbi.nlm.nih.gov/?term=' + encodeURIComponent(ts.map(word).join(' ')); }
+
+  var NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ndash: '\u2013', mdash: '\u2014', alpha: '\u03b1', beta: '\u03b2', gamma: '\u03b3', mu: '\u03bc', plusmn: '\u00b1', times: '\u00d7', deg: '\u00b0', le: '\u2264', ge: '\u2265', hellip: '\u2026' };
+  var TAGS = /<\/?(?:jats:)?(?:i|b|u|em|strong|sub|sup|sc|h[1-6]|p|br|div|span|italic|bold|title|sec|list|list-item|ul|ol|li|a|inline-formula|named-content|styled-content)(?:\s[^<>]*)?\/?>/gi;
+  /* text with its marks taken out: the known tags, then the coded characters, then the tags that were coded themselves (some titles hold "&lt;i&gt;"). Any other "<" is a character */
+  function untag(s) { return s.replace(/<(?:br|p|li|div|sec|title|h[1-6])\b[^<>]*>/gi, ' ').replace(TAGS, ''); }
+  function plain(s) {
+    return untag(untag(String(s === undefined || s === null ? '' : s)).replace(/&(#x[0-9a-f]{1,6}|#\d{1,7}|[a-z]{2,8});/gi, function (m, c) {
+      if (c[0] !== '#') return Object.prototype.hasOwnProperty.call(NAMED, c.toLowerCase()) ? NAMED[c.toLowerCase()] : m;
+      var n = /^#x/i.test(c) ? parseInt(c.slice(2), 16) : parseInt(c.slice(1), 10); return n > 31 && n <= 0x10ffff ? String.fromCodePoint(n) : ' ';
+    })).replace(/[\u0000-\u001f\u007f\u200b\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim();   /* also characters that turn the direction of the text round */
+  }
+  /* an abstract as parts: [heading or '', text] */
+  function parts(s) {
+    var out = [], bits = String(s || '').split(/<(?:h[1-6]|title)\b[^<>]*>([\s\S]*?)<\/(?:h[1-6]|title)>/i);
+    bits.forEach(function (b, i) { if (i % 2) return; var t = plain(b); if (t) out.push([i ? plain(bits[i - 1]).replace(/[:.]$/, '').replace(/^(abstract|summary)$/i, '') : '', t]); });
+    return out;
+  }
+  function list(x, k) { var l = x && x[k]; return Array.isArray(l) ? l : l ? [l] : []; }
+  function record(r) {
+    r = r || {};
+    var types = list(r.pubTypeList, 'pubType').map(function (t) { return String(t).toLowerCase(); }), notes = list(r.commentCorrectionList, 'commentCorrection').map(function (c) { return String(c && c.type).toLowerCase(); });
+    var doi = /^10\.\d{4,9}\/[^\s<>"]+$/.test(r.doi || '') ? r.doi : '', pmid = /^\d{1,9}$/.test(r.pmid || '') ? r.pmid : '', pmc = /^PMC\d{1,9}$/.test(r.pmcid || '') ? r.pmcid : '', src = /^[A-Z]{3}$/.test(r.source || '') ? r.source : '', id = /^[A-Za-z0-9]{1,20}$/.test(r.id || '') ? r.id : '';
+    var title = plain(r.title).replace(/^\[(.+)\]\.?$/, '$1').replace(/([^.])\.$/, '$1'), page = src && id ? 'https://europepmc.org/article/' + src + '/' + id : '', J = (r.journalInfo || {}).journal || {};
+    var names = plain(r.authorString).replace(/\.$/, '').split(/,\s*/).filter(Boolean), n = Number(r.citedByCount);
+    return { id: src + id, title: title || 'Untitled record', authors: names.length > 6 ? names.slice(0, 5).join(', ') + ' and ' + (names.length - 5) + ' others' : names.join(', '), journal: plain(J.title || (r.bookOrReportDetails || {}).publisher || ''), year: /^\d{4}$/.test(r.pubYear || '') ? r.pubYear : '',
+      cited: n >= 0 && isFinite(n) ? Math.floor(n) : 0, abstract: parts(r.abstractText),
+      retracted: types.indexOf('retracted publication') >= 0 || notes.indexOf('retraction in') >= 0 || /^\[?(retracted|withdrawn)( (article|paper|chapter))?\s*[:\]]/i.test(title), concern: notes.indexOf('expression of concern in') >= 0,
+      preprint: src === 'PPR' || types.indexOf('preprint') >= 0, review: types.some(function (t) { return /^(systematic )?review$|^review-article$/.test(t); }), free: r.isOpenAccess === 'Y' || list(r.fullTextUrlList, 'fullTextUrl').some(function (u) { return u && (u.availabilityCode === 'OA' || u.availabilityCode === 'F'); }),
+      link: doi ? 'https://doi.org/' + encodeURIComponent(doi).replace(/%2F/g, '/') : page, links: [pmid && ['PubMed', 'https://pubmed.ncbi.nlm.nih.gov/' + pmid + '/'], page && ['Europe PMC', page], pmc && r.inEPMC === 'Y' && ['Free full text', 'https://europepmc.org/articles/' + pmc]].filter(Boolean) };
+  }
+  function read(j) {
+    var l = j && j.resultList && j.resultList.result; if (!j || typeof j.hitCount !== 'number' || !Array.isArray(l)) throw fault('odd');
+    return { total: j.hitCount, papers: l.map(record), next: typeof j.nextCursorMark === 'string' ? j.nextCursorMark : '' };
+  }
+  function fault(kind) { var e = new Error(kind); e.kind = kind; return e; }
+
+  /* ask(address) -> a promise of the answer as an object; given by the page, or by a check. One request at a time, at most three for a new search:
+     a search that finds few papers is made wider, and the widest answer that found something new is kept. */
+  function search(ts, o, ask) {
+    function go(wide, best) {
+      return ask(address(ts, wide, o)).then(read).then(function (r) {
+        r.wide = wide; var keep = !best || r.total > best.total ? r : best, next = wide + 1;
+        if (keep.total >= FEW || next > 2 || (next === 2 && (ts.length < 2 || keep.total))) return keep;
+        return go(next, keep).catch(function (e) { if (keep.total && e.kind !== 'stopped') return keep; throw e; });   /* the papers already found are not lost when a wider search is refused */
+      });
+    }
+    return go(0, null);
+  }
+  function more(ts, o, wide, cursor, ask) { return ask(address(ts, wide, o, cursor)).then(read); }
+
+  function num(n) { return String(n).replace(/\B(?=(\d{3})+$)/g, ','); }
+  var WORDS = {
+    empty: 'Type at least one word that names a subject, such as a tract, a brain region or a function.',
+    found: function (r, ts) { var n = r.total; return (n === 1 ? '1 paper' : num(n) + ' papers') + (r.wide === 0 ? (ts.length === 1 ? (n === 1 ? ' has this word' : ' have this word') : (n === 1 ? ' has all of these words' : ' have all of these words')) + ' in the title or abstract.' : r.wide === 1 ? (ts.length === 1 ? (n === 1 ? ' has this word' : ' have this word') : (n === 1 ? ' has all of these words' : ' have all of these words')) + ' somewhere in the record or full text. Fewer than ' + FEW + ' had ' + (ts.length === 1 ? 'it' : 'them') + ' in the title or abstract, so the search was widened.' : (n === 1 ? ' has' : ' have') + ' at least one of these words. None had them all, so the search was widened.'); },
+    none: 'No paper matches these words. Try fewer words, a more general term, or the full name in place of an abbreviation.',
+    noneKept: 'No paper matches these words with the filters that are on. Turn a filter off, or try fewer words.',
+    busy: 'Europe PMC is receiving too many requests. Wait a minute, then search again.',
+    down: 'Europe PMC did not answer. Wait a minute, then search again, or use the PubMed link below.',
+    offline: 'This device is offline. Connect to the internet, then search again.',
+    odd: 'Europe PMC sent an answer this page cannot read. Try again later, or use the PubMed link below.'
+  };
+  var api = { terms: terms, forms: forms, query: query, address: address, pubmed: pubmed, plain: plain, parts: parts, record: record, read: read, search: search, more: more, fault: fault, num: num, WORDS: WORDS, API: API, MAXTEXT: MAXTEXT, PAGE: PAGE };
+  if (typeof module === 'object' && module.exports) module.exports = api; else root.TractPapers = api;
+})(this);
+</script>
+<script>
+(function () {
+  var P = window.TractPapers, W = P.WORDS, $ = function (id) { return document.getElementById(id); }, root = document.documentElement, b = $('theme');
+  function show() { var l = root.getAttribute('data-theme') === 'light'; b.textContent = l ? '☾' : '☀'; b.setAttribute('aria-pressed', l); }
+  b.onclick = function () { var l = root.getAttribute('data-theme') !== 'light'; window.__look(l); try { window.localStorage.setItem('tract-explorer.theme', l ? 'light' : 'dark'); } catch (e) {} show(); };
+  show();
+
+  var now = null, run = 0, stop = null;   /* now: the search on the screen { ts, o, wide, next, total, seen } */
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }   /* text only: a record is never read as HTML */
+  function out(text, url) { var a = el('a', '', text); a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a; }
+  function ask(url) {
+    if (stop) stop.abort(); var c = stop = new AbortController(), late = false, t = setTimeout(function () { late = true; c.abort(); }, 20000);
+    return fetch(url, { signal: c.signal, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', redirect: 'error' }).then(function (r) {
+      if (r.status === 429) throw P.fault('busy'); if (!r.ok) throw P.fault('down');
+      return r.text().then(function (s) { try { return JSON.parse(s); } catch (e) { throw P.fault('odd'); } });
+    }).catch(function (e) { throw e.kind ? e : P.fault(e.name === 'AbortError' && !late ? 'stopped' : navigator.onLine === false ? 'offline' : 'down'); }).finally(function () { clearTimeout(t); });
+  }
+  function opts() { return { sort: $('sort').value, reviews: $('reviews').checked, free: $('free').checked, preprints: $('preprints').checked }; }
+  function paper(x) {
+    var li = el('li'), a = el('article', 'step paper'), h = el('h3'), by = el('p', 'by'), tags = el('div', 'tags'), links = el('div', 'row out');
+    if (x.link) h.appendChild(out(x.title, x.link)); else h.textContent = x.title;
+    if (x.authors) by.appendChild(document.createTextNode(x.authors + '. ')); if (x.journal) by.appendChild(el('i', '', x.journal)); if (x.year) by.appendChild(document.createTextNode((x.journal ? ', ' : '') + x.year));
+    [[x.retracted, 'Retracted', 1], [x.concern, 'Expression of concern', 1], [x.preprint, 'Preprint, not peer reviewed'], [x.review, 'Review'], [x.free, 'Free to read'], [x.cited, 'Cited ' + P.num(x.cited) + (x.cited === 1 ? ' time' : ' times')]].forEach(function (t) { if (t[0]) tags.appendChild(el('span', 'tag' + (t[2] ? ' stop' : ''), t[1])); });
+    a.appendChild(h); if (by.firstChild) a.appendChild(by); if (tags.firstChild) a.appendChild(tags);
+    if (x.abstract.length) { var d = el('details'), s = el('summary', '', 'Abstract'), box = el('div', 'abs'); x.abstract.forEach(function (p) { var q = el('p'); if (p[0]) { q.appendChild(el('b', '', p[0] + '. ')); } q.appendChild(document.createTextNode(p[1])); box.appendChild(q); }); d.appendChild(s); d.appendChild(box); a.appendChild(d); }
+    else a.appendChild(el('p', 'hint', 'No abstract in Europe PMC.'));
+    x.links.forEach(function (l) { var k = out(l[0], l[1]); k.setAttribute('aria-label', l[0] + ': ' + x.title); links.appendChild(k); }); if (links.firstChild) a.appendChild(links);
+    li.appendChild(a); return li;
+  }
+  function add(r) {   /* a record that comes twice, when the list changed between two requests, is shown once */
+    var first = null; r.papers.forEach(function (x) { if (now.seen[x.id]) return; now.seen[x.id] = 1; now.shown++; var li = paper(x); $('list').appendChild(li); first = first || li; });
+    now.next = r.next && r.next !== now.cursor && r.papers.length === P.PAGE && now.shown < now.total ? r.next : ''; $('more').hidden = !now.next; return first;
+  }
+  function fail(e, text) { if (e.kind === 'stopped') return; $('say').textContent = text || ''; $('err').textContent = W[e.kind] || W.odd; $('err').hidden = false; }
+  function idle() { $('more').disabled = false; $('more').textContent = 'More papers'; $('found').setAttribute('aria-busy', 'false'); }
+  function begin(ts) {
+    var o = opts(), me = ++run; now = null; $('err').hidden = true; $('list').textContent = ''; $('more').hidden = true; $('h-found').hidden = false; $('found').setAttribute('aria-busy', 'true'); $('say').textContent = 'Searching Europe PMC.';
+    var u = $('used'); u.textContent = ts.length === 1 ? 'Word searched for: ' : 'Words searched for: '; ts.forEach(function (t) { u.appendChild(el('b', '', t)); u.appendChild(document.createTextNode(' ')); }); u.hidden = false; $('pubmed').href = P.pubmed(ts); $('elsewhere').hidden = false;
+    var held = { ts: ts, o: o, seen: {}, shown: 0 }; last = ts;
+    P.search(ts, o, function (url) { return me === run ? ask(url) : Promise.reject(P.fault('stopped')); }).then(function (r) {
+      if (me !== run) return; now = held; now.wide = r.wide; now.total = r.total; now.cursor = '*';
+      $('say').textContent = r.total ? W.found(r, ts) : o.reviews || o.free || !o.preprints ? W.noneKept : W.none; add(r);
+    }).catch(function (e) { if (me === run) fail(e); }).finally(function () { if (me === run) idle(); });
+  }
+  var last = null;   /* the words of the last search: the order and the filters search again with these, never with words that were typed and not sent */
+  $('ask').onsubmit = function (e) {
+    e.preventDefault(); var ts = P.terms($('q').value);
+    if (!ts.length) { run++; if (stop) stop.abort(); now = last = null; $('list').textContent = ''; ['h-found', 'used', 'elsewhere', 'more', 'err'].forEach(function (i) { $(i).hidden = true; }); idle(); $('say').textContent = W.empty; $('q').focus(); return; }
+    begin(ts);
+  };
+  ['sort', 'reviews', 'free', 'preprints'].forEach(function (i) { $(i).onchange = function () { if (last) begin(last); }; });
+  $('more').onclick = function () {
+    if (!now || !now.next || $('more').disabled) return; var me = run, at = now.next; $('err').hidden = true; $('more').disabled = true; $('more').textContent = 'Loading'; $('found').setAttribute('aria-busy', 'true');
+    P.more(now.ts, now.o, now.wide, at, ask).then(function (r) { if (me !== run) return; now.cursor = at; var li = add(r), a = li && li.querySelector('h3 a'); if (a) a.focus({ preventScroll: true }); }).catch(function (e) { if (me === run) fail(e, $('say').textContent); }).finally(function () { if (me === run) idle(); });
+  };
+  window.__papers = true;
+})();
+</script>
+</body>
+</html>

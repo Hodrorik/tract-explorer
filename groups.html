@@ -281,17 +281,22 @@ var TractGroups = (function () {
     if (!list.length) throw new Error('The table has no rows with measures.');
     return list;
   }
+  /* the settings that are off for most scans, in words, to compare scans (readHistory here, differ in the connector's records.js) */
+  function advanced(t, naming) {
+    var v = t.vary || {}, w = [v.stop ? 'threshold by ' + v.stop : '', v.angleMost ? 'angle ' + v.angleLeast + ' to ' + v.angleMost : '', v.stepMost ? 'step ' + (+(+v.stepLeast).toFixed(2)) + ' to ' + (+(+v.stepMost).toFixed(2)) + ' mm' : '', v.smooth ? 'smoothing ' + v.smooth : ''].filter(Boolean);
+    return { 'settings varied for each seed': w.join(', ') || 'none', 'topology-informed pruning (iterations)': t.tip ? t.tip.iterations : 'off', 'seed limit': t.seedLimit || 'none', 'matching distance (mm)': naming && naming.distance != null ? naming.distance : '' };
+  }
   /* What measures_history.json (one person) or batch_history.json (many) says of each scan: { id: { motion, settings } }. motion: mean displacement
-     of the brain from one volume to the next, mm (TractCorrect's meanStep). settings: what has to be the same in every scan. */
+     of the brain from one volume to the next, mm (TractCorrect's meanStep), also when it was too small to correct (motionMeasured). settings: what has to be the same in every scan. */
   function readHistory(text, id) {
     var h = JSON.parse(text), out = {}, list = Array.isArray(h.scans) ? h.scans : [h];
     list.forEach(function (s) {
       if (s.status && s.status !== 'done') return;
-      var mv = s.movementCorrection, mvs = mv && (mv.summary || mv), tr = s.tracking || {}, fit = s.fit || {};
-      out[Array.isArray(h.scans) ? s.scan : id] = { motion: mvs && isFinite(mvs.meanStep) && mvs.meanStep != null ? +(+mvs.meanStep).toFixed(4) : null, settings: {
-        'software version': s.software || h.software || '', 'set of tracts': s.set || '', 'fibre model': tr.follow || '', 'tracking': tr.tracking || '', 'step (mm)': tr.stepSize == null ? '' : tr.stepSize, 'largest angle (degrees)': tr.maxAngle == null ? '' : tr.maxAngle,
+      var mv = s.movementCorrection, mvs = mv && (mv.summary || mv), seen = mvs || s.motionMeasured, tr = s.tracking || {}, fit = s.fit || {};
+      out[Array.isArray(h.scans) ? s.scan : id] = { motion: seen && isFinite(seen.meanStep) && seen.meanStep != null ? +(+seen.meanStep).toFixed(4) : null, settings: Object.assign(advanced(tr, s.naming), {
+        'software version': s.software || h.software || '', 'set of tracts': s.set || '', 'fibre model': tr.follow || '', 'tracking': tr.tracking || '', 'step (mm)': tr.stepSize == null ? '' : +(+tr.stepSize + 1e-6).toFixed(2), 'largest angle (degrees)': tr.maxAngle == null ? '' : tr.maxAngle,
         'FA limit': tr.faThreshold == null ? '' : tr.faThreshold, 'diffusion directions': fit.directions == null ? '' : fit.directions, 'highest b-value': fit.bHighest == null ? '' : 100 * Math.round(fit.bHighest / 100), 'noise reduction': s.noiseReduction ? 'on' : 'off', 'Gibbs ringing removal': s.ringingRemoval ? 'on' : 'off', 'motion correction': mvs ? 'on' : 'off', 'streamlines removed by hand': s.removedByHand ? 'yes' : 'no', 'region filter': s.regionFilter ? 'yes' : 'no', 'shortest streamline kept in the superior longitudinal II and III and middle cerebellar peduncle (% of the atlas tract)': s.naming && s.naming.complete != null ? Math.round(100 * (s.naming.completeFull || s.naming.complete)) : '',
-        'tracts outlined by a trained network': s.naming ? (s.naming.outlined && Array.isArray(s.naming.outlined.tracts) ? s.naming.outlined.tracts.map(function (t) { return String(t.id).replace(/[^A-Za-z0-9_]/g, '').slice(0, 12); }).sort().join(' ') : '') || 'none' : '' } };
+        'tracts outlined by a trained network': s.naming ? (s.naming.outlined && Array.isArray(s.naming.outlined.tracts) ? s.naming.outlined.tracts.map(function (t) { return String(t.id).replace(/[^A-Za-z0-9_]/g, '').slice(0, 12); }).sort().join(' ') : '') || 'none' : '' }) };
     });
     return out;
   }
@@ -302,6 +307,8 @@ var TractGroups = (function () {
     Object.keys(names).forEach(function (k) { var v = Object.keys(names[k]); if (v.length > 1) out.push({ name: k, values: v.map(function (x) { return [x === '' ? 'not recorded' : x, names[k][x]]; }).sort(function (a, b) { return b[1] - a[1]; }) }); });
     return out;
   }
+  /* how many have no head motion recorded, when others do */
+  function noMotion(list) { var n = list.filter(function (p) { return !p.row.head_motion_mm; }).length; return n < list.length ? n : 0; }
   /* the row of a people table for a scan: the same id, whatever the case, with or without "sub-" */
   function idKey(s) { return String(s).trim().toLowerCase().replace(/^sub-/, ''); }
 
@@ -529,7 +536,7 @@ var TractGroups = (function () {
       used: who.map(function (p) { return p.id; }), g: d.g, left: d.left.map(function (x) { return { id: people[x.index].id, why: x.why }; }), tracts: tracts, tested: tested.length, points: points,
       permutations: res.permutations, every: res.every, seed: res.seed, alpha: res.alpha, limits: res.limits,
       detect: { one: detectable(nA, nB, df, res.alpha, 0.8) * Math.sqrt(whole.vif), all: detectable(nA, nB, df, res.alpha / Math.max(1, tested.length), 0.8) * Math.sqrt(whole.vif) },   /* what the covariates share with the group is lost to the comparison */
-      unknownSettings: who.filter(function (p) { return !p.settings; }).length, twins: twins(who),
+      noMotion: noMotion(who), unknownSettings: who.filter(function (p) { return !p.settings; }).length, twins: twins(who),
       balance: balance(d, who, o), settings: settingsDiffer(who.map(function (p) { return p.settings; })), unusual: who.map(function (p, i) { return { id: p.id, tracts: odd[i], of: seen[i] }; }).filter(function (x) { return x.tracts >= 3 && x.tracts >= 0.1 * x.of; }) };
   }
   function twins(who) {                                    /* people whose tables are the same, number for number: most often one table opened twice */
@@ -556,7 +563,7 @@ var TractGroups = (function () {
   function toNum(x) { return typeof x === 'number' ? x : number(x); }
   function moments(v) { var n = v.length, m = v.reduce(function (s, x) { return s + x; }, 0) / n, s = v.reduce(function (t, x) { return t + (x - m) * (x - m); }, 0); return { n: n, mean: m, sd: n > 1 ? Math.sqrt(s / (n - 1)) : 0 }; }
 
-  return { VERSION: VERSION, NODES: NODES, SHAPES: SHAPES, LEAST: LEAST, SHARE: SHARE, parseTable: parseTable, number: number, readMeasures: readMeasures, readHistory: readHistory, settingsDiffer: settingsDiffer, idKey: idKey, tTwoSided: tTwoSided, tQuantile: tQuantile, normal: phi, power: power, detectable: detectable, fisher: fisher, fdr: fdr, tToZ: tToZ, design: design, split: split, job: job, compare: compare, moments: moments, xorshift: xorshift };
+  return { VERSION: VERSION, NODES: NODES, SHAPES: SHAPES, LEAST: LEAST, SHARE: SHARE, parseTable: parseTable, number: number, readMeasures: readMeasures, readHistory: readHistory, advanced: advanced, settingsDiffer: settingsDiffer, idKey: idKey, noMotion: noMotion, tTwoSided: tTwoSided, tQuantile: tQuantile, normal: phi, power: power, detectable: detectable, fisher: fisher, fdr: fdr, tToZ: tToZ, design: design, split: split, job: job, compare: compare, moments: moments, xorshift: xorshift };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = TractGroups;
 if (typeof window !== 'undefined') window.TractGroups = TractGroups;
@@ -646,10 +653,14 @@ var TractGroupTable = (function () {
   function values(P, c) { var v = [], n = {}; P.forEach(function (p) { var x = blank(p.row[c]); if (x !== '' && !n[' ' + x]) { n[' ' + x] = 1; v.push(x); } }); return v.sort(function (a, b) { return isFinite(G.number(a)) && isFinite(G.number(b)) ? a - b : a < b ? -1 : 1; }); }
   /* a number when at least 80% of the people with a value have a number there: one unreadable age leaves that person out, and does not turn age into categories */
   function kindOf(P, c) { var v = P.map(function (p) { return blank(p.row[c]); }).filter(Boolean); return v.length && v.filter(function (x) { return isFinite(G.number(x)); }).length >= 0.8 * v.length ? 'number' : 'category'; }
-  /* how a column is used unless somebody chooses: age and motion as numbers, and sex, site and scanner as categories even when written as 1, 2, 3 */
-  function usual(P, c) { return values(P, c).length < 2 ? '' : /^(sex|gender|site|scanner)/i.test(c) ? 'category' : /^age|motion/i.test(c) ? kindOf(P, c) : ''; }
+  /* how a column is used unless somebody chooses: age and motion as numbers, and sex, site and scanner as categories even when written as 1, 2, 3.
+     Motion only when everyone has a value: those without one are often the people who moved least, and they would all be left out. */
+  function plain(c) { return String(c).replace(/([a-z])([A-Z])/g, '$1 $2').replace(/(^|[^a-z])(e|pro|loco|com|de)motion/gi, '$1'); }   /* "emotion", "promotion" and the like are not motion; "HeadMotion" and "AverageMotion" are */
+  var MOVES = { test: function (c) { return /motion|movement|displacement|framewise|(^|_)(fd|rms|rel_?rms)(_|$)/i.test(plain(c)); } };   /* the name of a head motion column */
+  function usual(P, c) { return values(P, c).length < 2 ? '' : /^(sex|gender|site|scanner)/i.test(c) ? 'category' : /^age/i.test(c) || /motion/i.test(plain(c)) && P.every(function (p) { return blank(p.row[c]) !== ''; }) ? kindOf(P, c) : ''; }
 
   /* ---------- sentences ---------- */
+  function motionGap(r) { return r.noMotion ? ' No head motion is recorded for ' + plural(r.noMotion, 'person') + '.' : ''; }
   /* hide: give numbers of people in place of their names, for a reader who should not see them (the connector for Claude) */
   function warnings(r, hide) {
     var w = [], cn = function (c) { return c === MOTION ? 'head motion' : c; };
@@ -657,7 +668,7 @@ var TractGroupTable = (function () {
     else if (r.left.length) w.push(plural(r.left.length, 'person') + ' not included: ' + r.left.slice(0, 6).map(function (x) { return x.id + ' (' + x.why.replace(MOTION, 'head motion') + ')'; }).join(', ') + (r.left.length > 6 ? ' and ' + (r.left.length - 6) + ' more' : '') + '.');
     r.balance.forEach(function (b) { if (Math.abs(b.smd) > 0.5) w.push('The groups differ in ' + cn(b.name) + (b.kind === 'number' ? ' (mean ' + +b.a.mean.toPrecision(3) + ' in ' + r.a + ', ' + +b.b.mean.toPrecision(3) + ' in ' + r.b + ')' : '') + '. The adjustment removes this only as far as the effect is linear and equal in both groups. Groups matched for ' + cn(b.name) + ' give a clearer answer.'); });
     if (r.vif > 5) w.push('The covariates predict group membership closely (variance inflation ' + r.vif.toFixed(1) + '), so the group difference is estimated poorly.');
-    if (!r.covariatesChosen.some(function (c) { return /motion|movement|displacement|framewise|(^|_)(fd|rms|rel_?rms)(_|$)/i.test(c.name); })) w.push('Head motion is not a covariate. Motion lowers FA, and groups that move differently can appear to differ in white matter (Yendiki et al., 2014).');
+    if (!r.covariatesChosen.some(function (c) { return MOVES.test(c.name); })) w.push('Head motion is not a covariate. Motion lowers FA, and groups that move differently can appear to differ in white matter (Yendiki et al., 2014).' + motionGap(r));
     r.covariatesChosen.forEach(function (c) { if (c.kind !== 'category') return; var k = r.covariates.filter(function (x) { return x.indexOf(c.name + ' = ') === 0; }).length + 1; if (k > 8 || k > (r.nA + r.nB) / 5) w.push(cn(c.name).charAt(0).toUpperCase() + cn(c.name).slice(1) + ' is used as ' + k + ' categories, which leaves little information for the comparison (' + r.df + ' degrees of freedom).'); });
     if (r.unknownSettings && !r.simulated) w.push('Processing settings are not known for ' + plural(r.unknownSettings, 'person') + ', so equal processing could not be checked. Open the .zip files of "Save measures", or batch_history.json with measures.csv.');
     if (r.twins.length) w.push('Identical measures, so probably the same table twice: ' + (hide ? plural(r.twins.length, 'pair') : r.twins.slice(0, 5).map(function (x) { return x.join(' and '); }).join('; ')) + '.');
@@ -686,7 +697,7 @@ var TractGroupTable = (function () {
       'Effect sizes are adjusted mean differences divided by the residual standard deviation. ' + (r.tried > 1 ? r.tried + ' different comparisons were run on these data. ' : '') + DISCLAIMER;
   }
 
-  return { MOTION: MOTION, DISCLAIMER: DISCLAIMER, GROUPISH: GROUPISH, CONTROLS: CONTROLS, UNIT: UNIT, plural: plural, label: label, short: short, unit: unit, scale: scale, num: num, pv: pv, dz: dz, blank: blank, zipped: zipped, gather: gather, maps: maps, tractList: tractList, join: join, cols: cols, values: values, kindOf: kindOf, usual: usual, warnings: warnings, split: split, answer: answer, reach: reach, methods: methods };
+  return { MOTION: MOTION, MOVES: MOVES, motionGap: motionGap, DISCLAIMER: DISCLAIMER, GROUPISH: GROUPISH, CONTROLS: CONTROLS, UNIT: UNIT, plural: plural, label: label, short: short, unit: unit, scale: scale, num: num, pv: pv, dz: dz, blank: blank, zipped: zipped, gather: gather, maps: maps, tractList: tractList, join: join, cols: cols, values: values, kindOf: kindOf, usual: usual, warnings: warnings, split: split, answer: answer, reach: reach, methods: methods };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = TractGroupTable;
 if (typeof window !== 'undefined') window.TractGroupTable = TractGroupTable;
@@ -820,7 +831,7 @@ var TractOne = (function () {
     var whole = G.split(first.d, first.d.g.map(function (x, i) { return i; })), df = whole.df, me1 = tally(test), strict = Math.min(ALPHA / test.length, bar(ref));
     return { version: VERSION, measure: o.measure, id: me.id, n: n, different: different, df: df, alpha: ALPHA, covariatesChosen: cov, constant: first.d.constant.map(cn), tracts: tracts, tested: test.length, sum: me1, controls: use.map(function (p) { return p.id; }), left: left, others: others(ref, me1), held: test.filter(function (r) { return r.pHolm < ALPHA && r.pFwe >= ALPHA; }).reduce(function (k, r) { return Math.min(k, passed(r.p, ref)); }, ref.length),
       detect: { one: G.detectable(1, n, df, ALPHA, 0.8) * Math.sqrt(whole.vif), all: G.detectable(1, n, df, strict, 0.8) * Math.sqrt(whole.vif), holm: G.detectable(1, n, df, ALPHA / test.length, 0.8) * Math.sqrt(whole.vif), p: strict }, place: placeOf(me, use, cov), differ: differ(me, use), mixed: G.settingsDiffer(use.map(function (p) { return p.settings; })),
-      unknown: who.filter(function (p) { return !p.settings; }).length, unknownMe: !me.settings, copies: use.filter(function (p) { return same(p, me); }).map(function (p) { return p.id; }), again: again(me, use), scanner: scanner(me, use, cov) };
+      noMotion: G.noMotion(who), unknown: who.filter(function (p) { return !p.settings; }).length, unknownMe: !me.settings, copies: use.filter(function (p) { return same(p, me); }).map(function (p) { return p.id; }), again: again(me, use), scanner: scanner(me, use, cov) };
   }
   function num(x) { return typeof x === 'number' ? x : G.number(X.blank(x)); }
   /* one fit as the person's place: expected value, the range that holds 95% of such controls, distance in standard deviations */
@@ -883,7 +894,7 @@ var TractOne = (function () {
       if (c.kind === 'number' && c.outside) w.push('The ' + cn(c.name) + ' of this person is outside the range of the controls (' + (c.high ? 'above' : 'below') + '). The expected values are extrapolated and can be wrong.'); else if (c.kind === 'number' && c.far) w.push('The ' + cn(c.name) + ' of this person is far from most controls. Controls closer in ' + cn(c.name) + ' give a clearer answer.');
       else if (c.kind !== 'number' && c.same < 5 && !(r.scanner && r.scanner.column === c.name)) w.push('Only ' + P(c.same, 'control') + ' have the same value for ' + cn(c.name) + ' as this person.');
     });
-    if (!r.covariatesChosen.some(function (c) { return /motion|movement|displacement|framewise|(^|_)(fd|rms|rel_?rms)(_|$)/i.test(c.name); })) w.push('Head motion is not a covariate. Motion lowers FA, so a person who moved more than the controls can appear to differ in white matter (Yendiki et al., 2014).');
+    if (!r.covariatesChosen.some(function (c) { return X.MOVES.test(c.name); })) w.push('Head motion is not a covariate. Motion lowers FA, so a person who moved more than the controls can appear to differ in white matter (Yendiki et al., 2014).' + X.motionGap(r));
     if (!r.covariatesChosen.some(function (c) { return /^age/i.test(c.name); })) w.push('Age is not a covariate. FA changes with age, so the controls have to be of a similar age.');
     if (r.left.length) w.push(P(r.left.length, 'control') + ' not included, without a usable value for a covariate' + (hide ? '' : ': ' + r.left.slice(0, 6).map(function (x) { return x.id; }).join(', ') + (r.left.length > 6 ? ' and ' + (r.left.length - 6) + ' more' : '')) + '.');
     if (r.constant.length) w.push('The same in everyone, so not used: ' + r.constant.join(', ') + '.');

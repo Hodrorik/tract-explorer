@@ -4,7 +4,7 @@ Look at brain tracts in 3D, learn their names, open your own tract files, and ma
 
 **Open it:** https://hodrorik.github.io/tract-explorer/
 
-- **Nothing is uploaded.** Everything runs in your browser. Files you open stay on your device, and the page makes no request to any other address.
+- **Nothing is uploaded.** Everything runs in your browser. Files you open stay on your device, and the pages make no request to any other address, with one exception: the Research papers page sends the typed search words to Europe PMC when Search is pressed.
 - **A learning tool. Not for diagnosis, treatment or surgical planning, or any decision about a person's care.** Tracts made from a scan are what one method traced from one scan, not confirmed anatomy.
 - The sample brain is the open HCP-1065 tract atlas (Yeh, 2022), not any real person's scan.
 

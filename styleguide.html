@@ -624,6 +624,10 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
 #ac-fx .label { line-height: 1.4; }
 #ac-read .hint + .hint { margin-top: 10px; }
 .ac-play input { min-width: 0; }
+.sn-row { gap: 8px; margin-top: 4px; } #sn-pick .mini[aria-pressed="true"] { background: var(--panel-2); border-color: var(--text); color: var(--text); } #sn-said:empty { display: none; }   /* Sound simulator */
+.sn-wave { display: block; width: 100%; height: 56px; } .sn-wave path { fill: var(--muted); } .sn-wave line { stroke: var(--pick); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.sn-now { min-height: 17em; } @media (min-width: 1000px) and (max-width: 1240px) and (min-height: 501px) { .sn-now { min-height: 21em; } } @media (max-width: 999px), (max-height: 500px) { .sn-now { min-height: 15em; } } .sn-now b { font-weight: 600; } .sn-now p { margin: 4px 0 0; }   /* room for the longest step, so the list below stays still while it plays */
+#sn-steps button { min-height: var(--tap, 32px); align-items: center; } #sn-steps .sel span { font-weight: 600; } .sn-db { grid-template-columns: auto 1fr 3.5em; }
 .ac-ms { font-variant-numeric: tabular-nums; text-align: right; color: var(--text); }
 .ac-list { margin: 0; padding-left: 18px; display: grid; gap: 2px; font-size: var(--fs-2); color: var(--soft); }
 #ac-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -898,7 +902,7 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
   /* the key to the direction colours belongs to the picture, so it sits in the 3D view's corner, above "Drag to rotate" (the page moves it there and sets its height) */
   #app[data-layout="dock"] #stage > #dirlegend:not([hidden]) { position: absolute; right: 14px; bottom: 34px; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-1); pointer-events: none; z-index: 1; }
   /* links to the site's other pages, under the tabs' panel: they are not tabs */
-  #app[data-layout="dock"][data-mode="lab"] .pagelinks { display: flex; flex: none; margin-top: auto; gap: 20px; padding: 0 18px; border-top: 1px solid var(--line); }
+  #app[data-layout="dock"][data-mode="lab"] .pagelinks { display: flex; flex-wrap: wrap; flex: none; margin-top: auto; gap: 0 20px; padding: 0 18px; white-space: nowrap; border-top: 1px solid var(--line); }
   /* the credit and the disclaimer sit at the foot of the 3D view, just above the bar; "Drag to turn" at its right */
   #app[data-layout="dock"] .footwrap { display: block; grid-area: stage; align-self: end; justify-self: start; z-index: 2; max-width: min(760px, 56.5%); }   /* the disclaimer and the credits line stacked in one block, so neither covers the other */
   #app[data-layout="dock"] .foot { border-top: 0; padding: 0 18px 8px; line-height: 1.3; }
@@ -1199,6 +1203,12 @@ body{overflow:auto;height:auto}#app.sg{height:auto;min-height:100%;display:block
     <div class="sg-opts group"><select class="ac-sel" aria-label="Example list of regions"><option>Brainstem: pons</option></select><div class="ac-play"><button class="primary" type="button">Play</button><input type="range" min="0" max="200" value="40" aria-label="Example time"><span class="ac-ms">40 ms</span></div></div>
   </section>
 
+  <section class="sg-sec" aria-labelledby="sg-sound">
+    <h2 class="label" id="sg-sound">Sound simulator</h2>
+    <p class="hint">The waveform (.sn-wave): the sound in the muted colour, 56 px high, with a line in the pick colour at the start of the sound. Under it stands the play row of the Activity tab.</p>
+    <div class="sg-opts group"><svg class="sn-wave" viewBox="0 0 240 60" preserveAspectRatio="none" role="img" aria-label="Example waveform"><path d="M0 27.0L6 9.0L12 5.7L18 18.1L24 18.1L30 8.3L36 12.9L42 26.7L48 13.8L54 11.5L60 20.7L66 20.3L72 13.4L78 16.9L84 26.6L90 17.2L96 15.8L102 22.6L108 22.0L114 17.0L120 19.7L126 26.5L132 19.8L138 18.9L144 23.9L150 23.2L156 19.7L162 21.8L168 26.5L174 21.7L180 21.1L186 24.9L192 24.2L198 21.7L204 23.3L210 26.6L216 23.1L222 22.8L228 25.5L234 24.9L240 23.1L240 36.9L234 35.1L228 34.5L222 37.2L216 36.9L210 33.4L204 36.7L198 38.3L192 35.8L186 35.1L180 38.9L174 38.3L168 33.5L162 38.2L156 40.3L150 36.8L144 36.1L138 41.1L132 40.2L126 33.5L120 40.3L114 43.0L108 38.0L102 37.4L96 44.2L90 42.8L84 33.4L78 43.1L72 46.6L66 39.7L60 39.3L54 48.5L48 46.2L42 33.3L36 47.1L30 51.7L24 41.9L18 41.9L12 54.3L6 51.0L0 33.0Z"/><line x1="90" x2="90" y1="0" y2="60"/></svg></div>
+  </section>
+
   <section class="sg-sec" aria-labelledby="sg-explore">
     <h2 class="label" id="sg-explore">Structures and the cut</h2>
     <p class="hint">The list of parts (<code>#ex-list</code>) looks and works like the tract list: a tick box shows or hides, Isolate leaves one part alone, the name opens its card. On a computer Isolate shows on the row under the pointer, the chosen row and the groups. The part in use is violet on the brain. The cut slider (<code>#cut-row</code>) floats over the 3D view with the place in millimetres and Other side.</p>
@@ -1238,6 +1248,11 @@ body{overflow:auto;height:auto}#app.sg{height:auto;min-height:100%;display:block
     <svg width="150" height="16" role="img" aria-label="The person as a dot to the left of the range of the controls"><rect x="45" y="4" width="60" height="8" rx="2" fill="#3987e5" fill-opacity=".35"/><line x1="75" x2="75" y1="1" y2="15" stroke="#3987e5"/><circle cx="20" cy="8" r="4" fill="var(--text)"/></svg>
     <div style="display:flex;flex-wrap:wrap;gap:8px 16px;background:#101720;color:#e7edf3;padding:10px 14px;border-radius:var(--r-2)"><span><i style="display:inline-block;width:16px;height:3px;background:#3987e5;margin-right:6px;vertical-align:middle"></i>Group A</span><span><i style="display:inline-block;width:16px;height:3px;background:#d95926;margin-right:6px;vertical-align:middle"></i>Group B</span><span><i style="display:inline-block;width:16px;height:3px;background:#e7edf3;margin-right:6px;vertical-align:middle"></i>corrected p below 0.05</span></div>
     <div style="display:flex;flex-wrap:wrap;gap:8px 16px;background:#ffffff;color:#16202a;padding:10px 14px;border-radius:var(--r-2);border:1px solid #d3d9e0"><span><i style="display:inline-block;width:16px;height:3px;background:#2a78d6;margin-right:6px;vertical-align:middle"></i>Group A</span><span><i style="display:inline-block;width:16px;height:3px;background:#c9540f;margin-right:6px;vertical-align:middle"></i>Group B</span><span><i style="display:inline-block;width:16px;height:3px;background:#16202a;margin-right:6px;vertical-align:middle"></i>corrected p below 0.05</span></div>
+  </section>
+  <section class="sg-sec" aria-labelledby="sg-papers">
+    <h2 id="sg-papers" class="label">Research papers</h2>
+    <p class="hint">A paper found by a search: the title in the text colour, its marks as small outlined tags, the abstract folded. Only a retraction or an expression of concern uses the warning colour.</p>
+    <div style="max-width:560px;display:flex;flex-direction:column;gap:6px;padding:16px 18px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-3)"><b>Title of an example paper</b><span class="hint">Example A, Sample B. Journal, 2024</span><span style="display:flex;flex-wrap:wrap;gap:6px;font-size:var(--fs-1)"><span style="border:1px solid var(--bad);color:var(--bad);font-weight:700;border-radius:999px;padding:1px 9px">Retracted</span><span style="border:1px solid var(--line-2);color:var(--soft);border-radius:999px;padding:1px 9px">Review</span><span style="border:1px solid var(--line-2);color:var(--soft);border-radius:999px;padding:1px 9px">Free to read</span></span></div>
   </section>
   <section class="sg-sec" aria-labelledby="sg-surfaces">
     <h2 id="sg-surfaces" class="label">Surfaces</h2>
