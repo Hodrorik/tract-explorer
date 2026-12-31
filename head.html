@@ -7,7 +7,180 @@
 <title>Head layers | Tract Explorer</title>
 <meta name="robots" content="noindex">
 <meta name="description" content="The layers of the head in 3D, from scalp to brain, built from population averages. Everything runs on your own device.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; img-src data: blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; img-src data: blob:; base-uri 'none'; form-action 'none'">
+<script>(function (root) {
+  'use strict';
+  var KEY = 'tract-explorer.lang', NAMES = { en: 'English', es: 'Español', pt: 'Português' }, doc = root.document;
+  var SAFE = "A learning tool. Not for diagnosis, treatment or surgical planning, or any decision about a person's care.";   /* stays on screen in English, word for word, with the translation after it */
+  var KEEP = '[data-lang-keep], .srcs li, ul.src li, a[target="_blank"]:not([href="LICENSE-notices.txt"])';   /* the titles of papers and the names of their authors stay as published */
+  var ATTRS = ['title', 'aria-label', 'placeholder', 'alt', 'label', 'aria-valuetext', 'aria-roledescription', 'aria-description'], NUM = /\d+(?:[.,]\d+)*/g;
+  var dict = null, numbered = {}, pats = [], rules = null, cache = {}, done = {}, words = null, back = {}, nodes = null, attrs = null, watch = null;
+  var L = { lang: 'en', names: NAMES, SAFE: SAFE, missing: {} };
+
+  function squash(s) { return s.replace(/\s+/g, ' ').trim(); }
+  function fold(s) { return String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); }
+  function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  function low(s) { return /^[A-ZÁÉÍÓÚÂÊÔÀÇÑ][A-Z0-9(]/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1); }   /* an abbreviation keeps its capitals */
+  function number(n) {
+    var m = /^(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?$/.exec(n); if (!m) return n;
+    var i = m[1].replace(/,/g, ''); if (i.length > 4 && m[1] !== i) i = i.replace(/\B(?=(\d{3})+$)/g, '\u00a0'); return i + (m[2] ? ',' + m[2] : '');
+  }
+  function side(name, s) {   /* "Fascículo arqueado", "L" -> "Fascículo arqueado izquierdo": after the noun, before a comma or a bracket */
+    var at = name.search(/,| \(/), a = at < 0 ? name : name.slice(0, at), f = rules.fem.test(a), p = rules.plural.test(a), w = rules.side[s];
+    return a + ' ' + w + (f ? 'a' : 'o') + (p ? 's' : '') + (at < 0 ? '' : name.slice(at));
+  }
+  function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+  function direct(s) {
+    if (has(dict, s)) return dict[s];
+    var c = s.charAt(0), o = c === c.toLowerCase() ? cap(s) : low(s);
+    if (o !== s && has(dict, o)) return c === c.toLowerCase() ? low(dict[o]) : cap(dict[o]);
+    if (/\d/.test(s)) {
+      var ns = s.match(NUM), k = s.replace(NUM, '#'); if (!has(numbered, k) && has(numbered, cap(k))) return low(fill(numbered[cap(k)], ns));
+      if (has(numbered, k)) return fill(numbered[k], ns);
+    }
+    return null;
+  }
+  function fill(t, ns) { var i = 0; return t.replace(/#(\d)?/g, function (m, d) { return number(d ? ns[d - 1] : ns[i++]); }); }
+  function byPattern(s, depth) {
+    for (var i = 0; i < pats.length; i++) {
+      var p = pats[i], m = p.re.exec(s); if (!m) continue;
+      var ok = true, got = p.keys.map(function (k, j) { if (k.raw) return m[j + 1].replace(/^[\d.,]+$/, number); if (k.num) return number(m[j + 1]); var t = look(m[j + 1], depth + 1); if (t === null) ok = false; return t; });
+      if (!ok) continue;
+      var ns = got.filter(function (x, j) { return p.keys[j].num; });
+      return p.to.replace(/\{([a-z])(:low|:cap)?\}|#/g, function (x, k, how) { if (x === '#') return ns.shift(); var t = got[p.at[k]]; return how === ':low' ? low(t) : how === ':cap' ? cap(t) : t; });
+    }
+    return null;
+  }
+  function sentences(s) {
+    var out = [], from = 0, re = /[.!?:]["”’)]*\s+(?=["“‘(]?[A-Z0-9À-Þ])/g, m;
+    while ((m = re.exec(s))) {
+      var end = m.index + m[0].replace(/\s+$/, '').length, bit = s.slice(from, end);
+      if (/(?:^|[\s(])(?:[A-Z]|al|vs|e\.g|i\.e|approx|Fig|Dr|cf|no)\.$/.test(bit)) continue;
+      out.push(bit); from = m.index + m[0].length;
+    }
+    out.push(s.slice(from)); return out;
+  }
+  function all(parts, depth) { var out = []; for (var i = 0; i < parts.length; i++) { var t = look(parts[i], depth + 1); if (t === null) return null; out.push(t); } return out; }
+  function look(s, depth) {   /* the whole text, or null */
+    if (!/[A-Za-zÀ-ÖØ-öø-ÿ]/.test(s)) return s.replace(NUM, number);
+    if (depth > 6) return null;
+    var t = direct(s), m, p, sep; if (t !== null) return t;
+    if ((t = byPattern(s, depth)) !== null) return t;
+    if ((m = /^(.+) \((\d+%)\)$/.exec(s))) { t = look(m[1], depth + 1); if (t !== null) return t + ' (' + m[2] + ')'; }
+    if (s.indexOf('; ') > 0 && (t = all(s.replace(/\.$/, '').split('; '), depth))) return t.join('; ') + (/\.$/.test(s) ? '.' : '');
+    if (s.indexOf(' · ') > 0 && (t = all(s.split(' · '), depth))) return t.join(' · ');   /* before the side, which belongs to the first name alone */
+    if ((m = /^(Left|Right|left|right) (.+)$/.exec(s))) { t = look(m[2], depth + 1); if (t !== null) return (/^[LR]/.test(m[1]) ? cap : low)(side(t, m[1].charAt(0).toUpperCase())); }
+    if ((m = /^(.+?)(?:, (left|right)| \((left|right|L|R)\))$/.exec(s))) { t = look(m[1], depth + 1); if (t !== null) return side(t, (m[2] || m[3]).charAt(0).toUpperCase()); }
+    if ((m = /^(.+?)([.:,;…]| \u2192)$/.exec(s))) { t = look(m[1], depth + 1); if (t !== null) return t + m[2]; }
+    if ((m = /^([),;]+ )(.+)$/.exec(s))) { t = look(m[2], depth + 1); if (t !== null) return m[1] + t; }   /* the text after a name that stands in a tag of its own */
+    if (has(back, s)) return back[s];                       /* a term of the Word simulator, given back as it is written in that language */
+    if (has(done, s)) return s;   /* text the page read back from itself is translated already */
+    p = sentences(s); if (p.length > 1 && (t = all(p, depth))) return t.join(' ');
+    for (var i = 0; i < SEPS.length; i++) { sep = SEPS[i]; p = s.split(sep[0]); if (p.length > 1 && (t = all(p, depth))) return t.join(sep[1] || sep[0]); }
+    if ((m = /^(.+?) \((.+)\)$/.exec(s))) { p = all([m[1], m[2]], depth); if (p) return p[0] + ' (' + p[1] + ')'; }
+    if ((m = /^(.*?), (.+?) and (.+)$/.exec(s)) || (m = /^()(.+?) and (.+)$/.exec(s))) {
+      p = all((m[1] ? m[1].split(', ') : []).concat([m[2], m[3]]), depth); if (p) { var z = p.pop(); return p.join(', ') + ' ' + rules.and(z) + ' ' + z; }
+    }
+    return null;
+  }
+  var SEPS = [['; '], [' | '], [' / '], [': '], [' ('], [', ']];
+  function t(text) {
+    if (!dict || !text) return text;
+    if (has(cache, text)) return cache[text];
+    var s = squash(text), out; if (!s) return text;
+    if (s.indexOf(SAFE) >= 0) { out = s.split(SAFE + ' ' + rules.safe).join(SAFE).split(SAFE).map(function (x) { return squash(t(x)); }); out = squash(out.join(' ' + SAFE + ' ' + rules.safe + ' ')); }
+    else {
+      out = look(s, 0);
+      if (out === null) out = sentences(s).map(function (x) { var y = look(x, 0); if (y === null) { L.missing[x] = s; return x; } return y; }).join(' ');
+    }
+    if (out.indexOf('#') >= 0 && s.indexOf('#') < 0) L.missing[s] = s;   /* a number that was not filled in */
+    done[out] = 1; sentences(out).forEach(function (x) { done[x] = 1; }); return cache[text] = /^\s*/.exec(text)[0] + out + /\s*$/.exec(text)[0];
+  }
+
+  function own(s) { done[s] = 1; cache[s] = s; delete L.missing[s]; return s; }   /* a text the page made from translated words itself, such as a shortened name */
+
+  function skip(el) { return !el || /^(SCRIPT|STYLE|TEXTAREA|NOSCRIPT)$/.test(el.nodeName) || !!(el.closest && el.closest(KEEP)); }
+  function textNode(n) {
+    var was = nodes.get(n), v = n.nodeValue; if (was && was[1] === v) return; if (skip(n.parentNode)) return;
+    var to = t(v); nodes.set(n, [v, to]); if (to !== v) n.nodeValue = to;
+  }
+  function attribute(el, a) {
+    var v = el.getAttribute(a); if (!v || skip(el)) return; var was = attrs.get(el); if (!was) attrs.set(el, was = {});
+    if (was[a] && was[a][1] === v) return; var to = t(v); was[a] = [v, to]; if (to !== v) el.setAttribute(a, to);
+  }
+  function element(el) {
+    if (el.nodeType === 3) { textNode(el); return; } if (el.nodeType !== 1 && el.nodeType !== 9) return;
+    if (el.nodeType === 1) ATTRS.forEach(function (a) { if (el.hasAttribute(a)) attribute(el, a); });
+    for (var c = el.firstChild; c; c = c.nextSibling) element(c);
+  }
+  function seen(list) {
+    list.forEach(function (m) { if (m.type === 'characterData') textNode(m.target); else if (m.type === 'attributes') attribute(m.target, m.attributeName); else Array.prototype.forEach.call(m.addedNodes, element); });
+  }
+  function flush() { if (watch) seen(watch.takeRecords()); }   /* for code that measures a text just after writing it */
+  function start() {
+    doc.documentElement.lang = L.lang;
+    nodes = new WeakMap(); attrs = new WeakMap(); element(doc);
+    doc.documentElement.style.setProperty('--more', JSON.stringify(t('More below')));   /* the one text that a stylesheet writes */
+    watch = new MutationObserver(seen); watch.observe(doc, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+    var C = root.CanvasRenderingContext2D && root.CanvasRenderingContext2D.prototype;   /* names drawn on a canvas (Connectivity map, saved images) */
+    if (C) ['fillText', 'strokeText', 'measureText'].forEach(function (f) { var was = C[f]; C[f] = function (s) { arguments[0] = t(String(s)); return was.apply(this, arguments); }; });
+  }
+
+  function hay(s) { return dict ? s + ' ' + fold(t(s)) : s; }                        /* English words to search in, with the translated ones beside them */
+  function typed(q) { return dict ? fold(q) : q; }                                   /* what was typed, without accents */
+  function toEnglish(q) {   /* the words typed, each phrase known to the word list put into English (the Word simulator's studies are in English) */
+    if (!dict) return q; var w = fold(q).split(' '), out = [];
+    for (var i = 0; i < w.length;) { for (var n = Math.min(4, w.length - i), got = 0; n >= 1 && !got; n--) { var p = w.slice(i, i + n).join(' '); if (has(words, p)) { out.push(words[p]); got = n; } } if (!got) { out.push(w[i]); got = 1; } i += got; }
+    return out.filter(Boolean).join(' ');
+  }
+  function en(node) { var n = node.nodeType === 1 ? node.firstChild : node, was = n && nodes && nodes.get(n); return was && was[1] === n.nodeValue ? was[0] : node.textContent; }
+
+  function escape(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+  function load(o) {   /* o: { s: {English: translation}, p: [[pattern, translation]], w: {typed: English}, r: rules } */
+    if (o.r.lang !== L.lang) return;
+    dict = o.s; words = {}; back = {};
+    Object.keys(o.w || {}).forEach(function (k) { words[fold(k)] = o.w[k]; if (o.w[k] && !has(back, o.w[k])) back[o.w[k]] = k; }); rules = { lang: o.r.lang, safe: o.r.safe, side: o.r.side, fem: new RegExp(o.r.fem, 'i'), plural: new RegExp(o.r.plural, 'i'), and: function (z) { return o.r.lang === 'es' && /^h?i(?![ae])/i.test(z) ? 'e' : o.r.and; } };
+    Object.keys(dict).forEach(function (k) {   /* a sentence with numbers in it also serves the same sentence with other numbers, when the translation has them in the same order */
+      if (k.indexOf('#') >= 0) { numbered[k] = dict[k]; return; } if (!/\d/.test(k)) return;
+      var a = k.match(NUM), v = dict[k].replace(/(\d)\u00a0(?=\d{3})/g, '$1'), b = v.match(NUM), n = k.replace(NUM, '#');
+      if (!has(numbered, n) && b && a.length === b.length && a.every(function (x, i) { return number(x).replace(/\u00a0/g, '') === b[i]; })) numbered[n] = v.replace(NUM, '#');
+    });
+    pats = (o.p || []).map(function (x) {
+      var keys = [], at = {}, re = escape(x[0]).replace(/\\\{([a-z])(!?)\\\}|#/g, function (m, k, raw) { if (m === '#') { keys.push({ num: true }); return '(\\d+(?:[.,]\\d+)*)'; } at[k] = keys.length; keys.push({ raw: !!raw }); return '(.+?)'; });
+      return { re: new RegExp('^' + re + '$'), keys: keys, at: at, to: x[1] };
+    });
+    cache = {}; start();
+  }
+  function choose(k) {   /* the choice is kept, and the page opens again at the same place */
+    var kept = true; try { root.localStorage.setItem(KEY, k); kept = root.localStorage.getItem(KEY) === k; } catch (e) { kept = false; }
+    var l = root.location, q = l.search.replace(/([?&])lang=[a-z]*&?/, '$1').replace(/[?&]$/, ''); if (!kept) q += (q ? '&' : '?') + 'lang=' + k;
+    if (q === l.search) l.reload(); else l.replace(l.pathname + q + l.hash);
+  }
+  function link(h) { return !dict || /[?&]lang=/.test(h) ? h : h + (h.indexOf('?') < 0 ? '?' : '&') + 'lang=' + L.lang; }   /* a copied link opens in the language it was copied in */
+  function picker(el, id) {   /* the language list, first among the buttons at the head of the page */
+    var s = doc.createElement('select'); s.id = id || 'lang-sel'; s.className = 'lang-sel'; s.setAttribute('aria-label', 'Language'); s.title = 'Language'; s.setAttribute('translate', 'no');
+    Object.keys(NAMES).forEach(function (k) { var o = doc.createElement('option'); o.value = k; o.textContent = NAMES[k]; o.lang = k; o.setAttribute('data-lang-keep', ''); o.selected = k === L.lang; s.appendChild(o); });
+    s.onchange = function () { choose(s.value); }; el.insertBefore(s, el.firstChild); return s;
+  }
+  function gaps() {   /* the English sentences without a translation that a visitor can meet now: { sentence: the text round it } (e2e_lang.js) */
+    var out = {}, note = function (v, el) { if (!v || skip(el)) return; var s = squash(v), n = 0; if (el.closest('[data-lang-term]')) return; sentences(s).concat(s).forEach(function (x) { if (has(L.missing, x)) { out[x] = squash(el.parentNode && el.parentNode.nodeType === 1 ? src(el.parentNode) : s).slice(0, 300); n++; } }); };
+    (function go(el) {
+      if (skip(el) || (!/^OPT/.test(el.nodeName) && !el.checkVisibility({ visibilityProperty: true }) && root.getComputedStyle(el).display !== 'contents')) return;
+      ATTRS.forEach(function (a) { if (el.hasAttribute(a)) { var w = attrs.get(el); note(w && w[a] ? w[a][0] : el.getAttribute(a), el); } });
+      for (var c = el.firstChild; c; c = c.nextSibling) if (c.nodeType === 3) note((nodes.get(c) || [c.nodeValue])[0], el); else if (c.nodeType === 1) go(c);
+    })(doc.body); return out;
+  }
+  function src(el) { var s = '', w = doc.createTreeWalker(el, 4), n; while ((n = w.nextNode())) s += '\u2016' + (nodes.get(n) || [n.nodeValue])[0]; return s.slice(1); }
+  L.gaps = gaps; L.link = link; L.own = own; L.load = load; L.t = t; L.en = en; L.hay = hay; L.typed = typed; L.toEnglish = toEnglish; L.fold = fold; L.flush = flush; L.picker = picker; L.number = number; L.sentences = sentences;
+  if (doc) {
+    var m = /[?&]lang=(en|es|pt)\b/.exec(root.location.search || ''), k = m && m[1];
+    try { if (k) root.localStorage.setItem(KEY, k); else k = root.localStorage.getItem(KEY); } catch (e) { /* not kept */ }
+    if (k && k !== 'en' && has(NAMES, k)) { L.lang = k; doc.write('<script src="lang/' + k + '.js"><\/script>'); }
+  } else L.use = function (k) { L.lang = k; numbered = {}; done = {}; L.missing = {}; start = function () {}; };   /* for test_lang.js, without a page */
+  root.TractLang = L;
+  if (typeof module !== 'undefined' && module.exports) module.exports = L;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
 <style>@font-face{font-family:"Albert Sans";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/albert-sans-latin-400-normal.woff2) format("woff2")}@font-face{font-family:"Albert Sans";font-style:normal;font-weight:500;font-display:swap;src:url(fonts/albert-sans-latin-500-normal.woff2) format("woff2")}@font-face{font-family:"Albert Sans";font-style:normal;font-weight:600;font-display:swap;src:url(fonts/albert-sans-latin-600-normal.woff2) format("woff2")}@font-face{font-family:"Albert Sans";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/albert-sans-latin-700-normal.woff2) format("woff2")}@font-face{font-family:"Atkinson Hyperlegible";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/atkinson-hyperlegible-latin-400-normal.woff2) format("woff2")}@font-face{font-family:"Atkinson Hyperlegible";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2) format("woff2")}@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/ibm-plex-mono-latin-400-normal.woff2) format("woff2")}@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:500;font-display:swap;src:url(fonts/ibm-plex-mono-latin-500-normal.woff2) format("woff2")}</style>
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#090d12">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f1f3f6">
@@ -75,6 +248,8 @@ a { color: var(--accent); }
 .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .eyebrow { font: 600 var(--fs-1)/1 var(--ui); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .htools { display: flex; align-items: center; gap: 4px; }
+.lang-sel { height: 28px; min-width: 0; max-width: 104px; padding: 0 4px; background: var(--panel-2); border: 1px solid var(--ctl); border-radius: var(--r-2); font: 600 var(--fs-1)/1 var(--ui); color: inherit; }
+@media (max-width: 999px), (pointer: coarse) { .lang-sel { height: 44px; font-size: var(--fs-3); max-width: 120px; } }
 h1 { font-size: var(--fs-4); font-weight: 700; margin: 8px 0 2px; letter-spacing: -.01em; }
 .sub { color: var(--muted); font-size: var(--fs-1); margin: 0 0 14px; }
 .label { font: 600 var(--fs-1)/1 var(--ui); color: var(--muted); margin: 6px 0 4px; }
@@ -675,6 +850,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.TractLook;
     if (typeof meshes !== 'undefined' && meshes.brain) applyLook('brain');   /* the glass brain's blue-grey follows the mode */
   }
   setTheme(isLight(), false);
+  if (window.TractLang) TractLang.picker($('theme').parentNode);
   $('theme').addEventListener('click', function () { setTheme(!isLight(), true); });
   window.addEventListener('storage', function (e) { if (e.key === THEME_KEY) setTheme(e.newValue === 'light', false); });   /* switched in another tab of the site */
   var scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, 0.5, 3000);

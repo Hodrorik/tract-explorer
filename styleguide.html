@@ -391,7 +391,7 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
 #app[data-sec="explore"] #row-deep { display: none; }
 #app[data-mode="learn"] :is(#g-colour, #draw) { display: none; }   /* direction colours and lines or tubes are tractography settings: the Tractographer has them */
 #app[data-sec="map"] :is(#g-layers, #g-cut) { display: none; }   /* the connectivity map is flat */
-#app[data-sec="dia"] :is(#g-layers, #g-cut, #sv-pic, #sv-size, #g-ex) { display: none !important; }   /* the drawn figures: no layers, and Save image would save the brain behind them */
+#app[data-draw] :is(#g-layers, #g-cut, #sv-pic, #sv-size, #g-ex) { display: none !important; }   /* the drawn figures: no layers, and Save image would save the brain behind them */
 #app[data-sec="explore"] #g-ex { display: flex; }
 #cut-row { position: absolute; left: 12px; top: 12px; z-index: 2; width: min(400px, calc(100% - 24px)); flex-wrap: nowrap; align-items: center; background: var(--glass); border: 1px solid var(--line); border-radius: var(--r-2); padding: 6px 10px; }
 #cut-row[hidden] { display: none; }
@@ -409,6 +409,7 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
 #lstart[hidden] { display: none; }
 #lstart .ls-in { max-width: 920px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
 #lstart .ls-top { display: flex; justify-content: space-between; align-items: center; }
+.ls-tools { display: flex; align-items: center; gap: 8px; }
 #ls-home { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
 #lstart h2 { outline: none; font-size: var(--fs-5); line-height: 1.2; margin: 12px 0 0; text-wrap: balance; }
 #ls-q { width: 100%; background: var(--panel); border: 1px solid var(--ctl); border-radius: var(--r-2); padding: 13px 16px; font-size: var(--fs-3); }
@@ -458,7 +459,7 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
 #maker .mk-run.err .mk-stage { color: var(--text); border-left: 2px solid var(--bad); padding-left: 10px; }
 #mk-corr-run { display: contents; }
 /* a fade over the footer's top edge, with a word, while there is more of the panel below it */
-#maker .mk-foot::before { content: "More below"; position: absolute; left: 0; right: 0; bottom: 100%; height: 36px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 4px; font: 600 var(--fs-1) var(--ui); color: var(--muted); background: linear-gradient(to bottom, transparent, var(--panel) 75%); pointer-events: none; opacity: 0; }
+#maker .mk-foot::before { content: var(--more, "More below"); position: absolute; left: 0; right: 0; bottom: 100%; height: 36px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 4px; font: 600 var(--fs-1) var(--ui); color: var(--muted); background: linear-gradient(to bottom, transparent, var(--panel) 75%); pointer-events: none; opacity: 0; }
 #maker.mk-below .mk-foot::before { opacity: 1; }
 /* the fold: one closed section ("More settings") whose label says how many settings it holds and how many were changed; inside, named groups */
 .fold { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
@@ -499,6 +500,8 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
 .gloss dd { margin: 0; color: var(--soft); font-size: var(--fs-2); }
 .gloss .gl-head dt { font: 600 var(--fs-1) var(--ui); color: var(--muted); }   /* the start of a section in the word list */
 .htools { display: flex; align-items: center; gap: 4px; }
+.lang-sel { height: 28px; min-width: 0; max-width: 104px; padding: 0 4px; background: var(--panel-2); border: 1px solid var(--ctl); border-radius: var(--r-2); font: 600 var(--fs-1)/1 var(--ui); color: inherit; }
+@media (max-width: 999px), (max-height: 500px) { .lang-sel { height: var(--tap, 40px); font-size: var(--fs-3); max-width: 120px; } #lang-sel { display: none; } }   /* the panel's head is full on a phone: the list is on the start page there */
 #tabrow > #back-btn { order: -2; align-self: center; margin: 0 2px; flex: none; }   /* Back at the head of the section row */
 #tabrow > #htools { flex: none; margin-left: 4px; } #app #tabrow > #htools #fold-l { display: none; }   /* Home, light mode and the word list, while the list that holds them is folded */
 .ibtn { min-width: 28px; height: 28px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; font: 600 var(--fs-2)/1 var(--ui); }
@@ -594,6 +597,12 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
 #wd-more .wd-back { font-style: italic; }
 .tp-list { display: flex; flex-direction: column; margin: 4px -8px 0; } .tp-list button { display: block; width: 100%; min-height: var(--tap, 34px); padding: 7px 8px; background: none; border: 0; border-radius: var(--r-2); color: var(--text); font: inherit; text-align: left; }   /* the Word simulator's topics: a name with its line below, on the list of topics and for a topic's parts and tracts */
 .tp-list button:focus-visible { background: var(--panel-2); } @media (hover: hover) { .tp-list button:hover { background: var(--panel-2); } } .tp-list b { font-weight: 600; } .tp-list span { display: block; font-size: var(--fs-1); color: var(--soft); }
+.le-due { justify-content: space-between; gap: 8px; flex-wrap: wrap; } .le-level, #le-step, #qz-end { font-size: var(--fs-4); margin: 0; outline: none; } .le-level { font-size: var(--fs-3); } #pane-les p, #qz-alt p { margin: 0; } #pane-les .tp-list { margin-top: 0; }   /* Lessons, and Test yourself's review and exam */
+.tp-list .le-done { color: var(--good); } .tp-list button[aria-pressed="true"] b { color: var(--pick); } .tp-list .le-say { padding: 7px 8px; } .tp-list i.sw { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: baseline; } #le-part { display: grid; gap: 4px; } #le-part:empty { display: none; }
+.le-nav { position: sticky; bottom: -18px; justify-content: space-between; gap: 8px; padding: 12px 0; background: var(--panel); border-top: 1px solid var(--line); } button:disabled:is(.mini, .primary) { opacity: .45; cursor: default; }
+#pane-quiz[data-view="alt"] > :not(#qz-mode, #qz-alt, #quiz-none), #pane-quiz[data-view="run"] > :is(#qz-mode, .qz-top, .qz-ways) { display: none; } #qz-alt:not([hidden]) { display: flex; flex-direction: column; gap: 16px; } #qz-mode { flex: none; }
+.qz-bar { justify-content: space-between; gap: 8px; color: var(--soft); } .qz-bar > * { outline: none; } #qz-time { font-variant-numeric: tabular-nums; margin-left: auto; } #qz-steps:not([hidden]) { display: grid; gap: 8px; } #qz-steps .row { justify-content: space-between; } .opts button[aria-pressed="true"] { border-color: var(--pick); color: var(--pick); font-weight: 600; }
+.qz-table { border-collapse: collapse; width: 100%; } .qz-table :is(th, td) { text-align: left; font-weight: 400; padding: 6px 0; border-bottom: 1px solid var(--line); } .qz-table td { font-variant-numeric: tabular-nums; } .qz-table thead th { color: var(--muted); font-size: var(--fs-1); } .qz-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; } .qz-list li { display: grid; gap: 4px; justify-items: start; } .qz-ok { color: var(--good); } .qz-no { color: var(--bad); }
 #tp-all { margin-top: 16px; } #tp .group { padding-bottom: 12px; } #tp .hint { margin: 2px 0; } #tp-name { font-size: var(--fs-4); margin: 10px 0 6px; outline: none; } #tp a.mini { display: inline-flex; align-items: center; text-decoration: none; }
 #pane-words .wd-form { display: flex; gap: 6px; }
 #pane-words .mini { min-width: var(--tap, 0); } #pane-words .wd-form input { flex: 1; min-width: 0; font: inherit; padding: 6px 8px; border: 1px solid var(--ctl); border-radius: var(--r-2); background: var(--panel); color: var(--text); }
@@ -666,7 +675,7 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
   #side:not(.big) #card:not([hidden]) ~ #note { display: none; }
   #side:not(.big):has(> #note:not([hidden]) > .why) { max-height: calc(100% - 64px); }   /* and in full, on the smallest phones too: over the brain, under the view buttons, until it is closed */
   /* a fade over the foot of the sheet, with a word, while there is more of the card or the results box below it (as the scan panel's footer has); above the card's buttons when they stay at the foot */
-  #side::after, #side .card-acts::before { content: "More below"; display: flex; align-items: flex-end; justify-content: center; box-sizing: border-box; height: 36px; padding-bottom: 4px; font: 600 var(--fs-1) var(--ui); color: var(--muted); background: linear-gradient(to bottom, transparent, var(--panel) 75%); pointer-events: none; opacity: 0; }
+  #side::after, #side .card-acts::before { content: var(--more, "More below"); display: flex; align-items: flex-end; justify-content: center; box-sizing: border-box; height: 36px; padding-bottom: 4px; font: 600 var(--fs-1) var(--ui); color: var(--muted); background: linear-gradient(to bottom, transparent, var(--panel) 75%); pointer-events: none; opacity: 0; }
   #side::after { position: sticky; bottom: 0; flex: none; margin-top: -36px; z-index: 3; }
   #side .card-acts::before { position: absolute; left: 0; right: 0; bottom: 100%; }
   #side.mk-below::after, #side.mk-acts .card-acts::before { opacity: 1; }
@@ -723,7 +732,7 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
   .foot { padding: 4px 12px 2px; font-size: var(--fs-1); line-height: 1.3; }   /* kept small: the sheet above it is where the work is done */
   #credits { margin: -12px 0 0; padding-top: 0; padding-bottom: 0; }   /* the links keep a finger-sized box; the space around it is shared with the line above */
   #gloss-open { margin: 0; }
-  #app[data-mode="learn"] #rail { height: 60%; } #app[data-mode="learn"][data-sec="dia"] #rail { height: max(52%, 360px); }   /* a drawn figure needs the height for its lowest label */
+  #app[data-mode="learn"] #rail { height: 60%; } #app[data-mode="learn"][data-draw] #rail { height: max(52%, 360px); }   /* a drawn figure needs the height for its lowest label */
   #app[data-mode="learn"] #rail.down { height: 52px; }
   #app[data-mode="learn"] .head { padding: 4px 12px; }
   .ls-tile { padding: 10px 14px; } .ls-tile span, .ls-jump span { font-size: var(--fs-1); } .ls-tiles { gap: 8px; }
@@ -817,15 +826,15 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
   /* the text-size zoom goes on each part the grid places (the rail has no box of its own here). The card, the results box and the scan panel
      keep their own zoom, so the panes that hold them are left alone: an element zoomed inside a zoomed one is drawn wrongly by some browsers */
   #app[data-layout="dock"][data-size="compact"] #rail, #app[data-layout="dock"][data-size="large"] #rail { zoom: normal; font-size: 13px; --fs-1: 12px; --fs-2: 13px; --fs-3: 15px; --fs-4: 18px; --fs-5: 24px; --fs-in: 16px; }
-  #app[data-layout="dock"][data-size="compact"] :is(.head, #tabrow, #tracts-side, #pane-wiring, #am-intro, #am-list, #pane-lab, #pane-quiz, #tract-empty, #view-bar, .foot, .pagelinks, .railbtn) { zoom: .88; font-size: calc(13px / .88); --fs-1: calc(12px / .88); --fs-2: calc(13px / .88); --fs-3: calc(15px / .88); --fs-4: calc(18px / .88); --fs-5: calc(24px / .88); --fs-in: calc(16px / .88); }
+  #app[data-layout="dock"][data-size="compact"] :is(.head, #tabrow, #tracts-side, #pane-wiring, #am-intro, #am-list, #pane-lab, #pane-les, #pane-quiz, #tract-empty, #view-bar, .foot, .pagelinks, .railbtn) { zoom: .88; font-size: calc(13px / .88); --fs-1: calc(12px / .88); --fs-2: calc(13px / .88); --fs-3: calc(15px / .88); --fs-4: calc(18px / .88); --fs-5: calc(24px / .88); --fs-in: calc(16px / .88); }
   #app[data-layout="dock"][data-size="compact"] :is(#foot, #credits) { font-size: var(--fs-1); }
-  #app[data-layout="dock"][data-size="large"] :is(.head, #tabrow, #tracts-side, #pane-wiring, #am-intro, #am-list, #pane-lab, #pane-quiz, #tract-empty, #view-bar, .foot, .pagelinks, .railbtn) { zoom: 1.15; }
+  #app[data-layout="dock"][data-size="large"] :is(.head, #tabrow, #tracts-side, #pane-wiring, #am-intro, #am-list, #pane-lab, #pane-les, #pane-quiz, #tract-empty, #view-bar, .foot, .pagelinks, .railbtn) { zoom: 1.15; }
   /* the Tracts panel: head, then one scrolling column with the search kept at the top */
   #app[data-layout="dock"] .head { grid-area: head; border-bottom: 0; border-right: 1px solid var(--line); background: var(--panel); padding: 12px 12px 8px 18px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; }
   #app[data-layout="dock"] .head .eyebrow { grid-column: 1; grid-row: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #app[data-layout="dock"] .head .htools { grid-column: 2; grid-row: 1; margin: 0; }
   #app[data-layout="dock"] .head h1 { grid-column: 1 / -1; grid-row: 2; margin: 2px 0 0; font-size: var(--fs-4); }
-  #app[data-layout="dock"] .head .sub { grid-column: 1; grid-row: 3; } #app[data-layout="dock"][data-mode="lab"] .head .sub { grid-column: 1 / -1; }
+  #app[data-layout="dock"] .head .sub { grid-column: 1; grid-row: 3; } #app[data-layout="dock"] .head:has(.lang-sel) .sub { grid-column: 1 / -1; } #app[data-layout="dock"][data-mode="lab"] .head .sub { grid-column: 1 / -1; }
   #app[data-layout="dock"] #tracts-side { grid-area: left; min-height: 0; overflow-y: auto; overscroll-behavior: contain; background: var(--panel); border-right: 1px solid var(--line); padding: 0 18px 18px; display: flex; flex-direction: column; gap: 12px; }
   #app[data-layout="dock"] #tracts-side #g-tracts { display: contents; }
   #app[data-layout="dock"] #tracts-side #search { order: -2; position: sticky; top: 0; z-index: 2; margin-top: 12px; box-shadow: 0 -4px 0 18px var(--panel); }   /* first, and kept in view; the shadow is a solid band across the panel, 14 px deep under the box, so nothing that scrolls past shows beside or just under it */
@@ -882,7 +891,7 @@ input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 80px; min
   #app[data-layout="dock"][data-mode="lab"] #view-bar.slim #row-shell { flex-direction: column; align-items: stretch; gap: 8px; }
   #app[data-layout="dock"][data-mode="lab"] #view-bar.slim #row-shell .sl-show { grid-template-columns: auto minmax(0, 1fr); }
   /* a box taller than the window scrolls: a fade with a word says there is more below, as in the scan panel. The fade adds no height: it takes back its 36 px and the gap before it (--gap, set with each group's own gap) */
-  .barbox.open::after, .group.sg-below::after { content: "More below"; position: sticky; bottom: 0; flex: none; box-sizing: border-box; margin-top: calc(-36px - var(--gap, 8px)); height: 36px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 2px; font: 600 var(--fs-1) var(--ui); color: var(--muted); background: linear-gradient(to bottom, transparent, var(--panel) 75%); pointer-events: none; opacity: 0; }
+  .barbox.open::after, .group.sg-below::after { content: var(--more, "More below"); position: sticky; bottom: 0; flex: none; box-sizing: border-box; margin-top: calc(-36px - var(--gap, 8px)); height: 36px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 2px; font: 600 var(--fs-1) var(--ui); color: var(--muted); background: linear-gradient(to bottom, transparent, var(--panel) 75%); pointer-events: none; opacity: 0; }
   .barbox.open::after { bottom: -12px; }   /* over the box's own padding */
   .barbox.more-below::after, .group.sg-below.more-below::after { opacity: 1; }
   #app[data-layout="dock"] #sl-slab-hint { display: none; }   /* in 2D the corner line of the 3D view says it instead */
@@ -1197,12 +1206,16 @@ body{overflow:auto;height:auto}#app.sg{height:auto;min-height:100%;display:block
     <p class="hint">A drawn figure (<code>#dia</code>, <code>.cd-z</code>, <code>.cd-tag</code>) lies over the 3D view. Its parts can be clicked, and on a computer its names are buttons for the keyboard. Choices are <code>.dia-pick</code>. Damage is red over the part, never colour alone: the panel lists it in words.</p>
     <p class="hint">The solid brain: tissue pink (#d6a095), grooves dark red (#6d3234), a warm light from the upper left, a faint cool one from behind. With Lobes, Each part or Arteries, the grooves are the part's own colour, darker.</p>
     <p class="hint">The key of the arteries (<code>.ex-arts</code>): one button per artery, a colour square and its full name, so colour never stands alone. Border zones are a paler band of the artery's own colour.</p>
-    <p class="hint">A list of names with a line below each (<code>.tp-list</code>): the Word simulator's topics, and the parts and tracts on one. The whole row is the button.</p>
+    <p class="hint">A list of names with a line below each (<code>.tp-list</code>): the Word simulator's topics, the parts and tracts on one, and the lessons. The whole row is the button. A chosen name is violet, a completed lesson has a green line (<code>.le-done</code>).</p>
+    <p class="hint">The steps of a lesson (<code>.le-nav</code>): Previous and Next at the foot of the panel, in view while the text scrolls.</p>
+    <p class="hint">An exam's result (<code>.qz-table</code>, <code>.qz-list</code>): the score by topic, then each question with its answer. Right and wrong have a mark and a word, never colour alone.</p>
     <p class="hint">A typed quiz answer (<code>.qz-type</code>): a box, Check, and Show the answer. The topic is a select, the way to answer a <code>.seg</code>.</p>
   </section>
 
   <section class="sg-sec" aria-labelledby="sg-learn">
     <h2 id="sg-learn" class="label">Learning Lab components (22 December 2026)</h2>
+    <p class="hint">The language list (<code>.lang-sel</code>): a select with each language in its own name, first among the buttons at the head of the page. The choice is kept in this browser.</p>
+    <div class="row"><select class="lang-sel" aria-label="Example of the language list"><option>English</option><option lang="es">Español</option><option lang="pt">Português</option></select></div>
     <p class="fine">A named starting point, the zoom and lecture bar, the large name shown in lecture view, and a key for a drawing's colours. Shown here on the page's own background; in the room they sit over the 3D view.</p>
     <p class="fine">Back (<code>#back-btn</code>) sits at the head of the section row, as an <code>.ibtn</code>, and shows only when there is a step to go back to. Each move to somewhere else is one step; turning the brain is not.</p>
     <div class="sg-opts group"><button class="mini ibtn" type="button" title="Back" aria-label="Back: the step before this one">&#8249;</button><span class="fine">Back, as it sits in the section row</span></div>
