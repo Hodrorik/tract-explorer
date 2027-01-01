@@ -73,7 +73,7 @@
     if ((m = /^(.+?)(?:, (left|right)| \((left|right|L|R)\))$/.exec(s))) { t = look(m[1], depth + 1); if (t !== null) return side(t, (m[2] || m[3]).charAt(0).toUpperCase()); }
     if ((m = /^(.+?)([.:,;…]| \u2192)$/.exec(s))) { t = look(m[1], depth + 1); if (t !== null) return t + m[2]; }
     if ((m = /^([),;]+ )(.+)$/.exec(s))) { t = look(m[2], depth + 1); if (t !== null) return m[1] + t; }   /* the text after a name that stands in a tag of its own */
-    if (has(back, s)) return back[s];                       /* a term of the Word simulator, given back as it is written in that language */
+    if (has(back, s)) return back[s];                       /* a term of the Action simulator, given back as it is written in that language */
     if (has(done, s)) return s;   /* text the page read back from itself is translated already */
     p = sentences(s); if (p.length > 1 && (t = all(p, depth))) return t.join(' ');
     for (var i = 0; i < SEPS.length; i++) { sep = SEPS[i]; p = s.split(sep[0]); if (p.length > 1 && (t = all(p, depth))) return t.join(sep[1] || sep[0]); }
@@ -128,7 +128,7 @@
 
   function hay(s) { return dict ? s + ' ' + fold(t(s)) : s; }                        /* English words to search in, with the translated ones beside them */
   function typed(q) { return dict ? fold(q) : q; }                                   /* what was typed, without accents */
-  function toEnglish(q) {   /* the words typed, each phrase known to the word list put into English (the Word simulator's studies are in English) */
+  function toEnglish(q) {   /* the words typed, each phrase known to the word list put into English (the Action simulator's studies are in English) */
     if (!dict) return q; var w = fold(q).split(' '), out = [];
     for (var i = 0; i < w.length;) { for (var n = Math.min(4, w.length - i), got = 0; n >= 1 && !got; n--) { var p = w.slice(i, i + n).join(' '); if (has(words, p)) { out.push(words[p]); got = n; } } if (!got) { out.push(w[i]); got = 1; } i += got; }
     return out.filter(Boolean).join(' ');
@@ -185,6 +185,16 @@
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#090d12">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f1f3f6">
 <script>(function(){var r=document.documentElement,t=null;window.__look=function(l){if(l)r.setAttribute('data-theme','light');else r.removeAttribute('data-theme');document.querySelectorAll('meta[name=theme-color]').forEach(function(m){m.content=l?'#f1f3f6':'#090d12'})};try{t=localStorage.getItem('tract-explorer.theme')}catch(e){}__look(t==='light'||(t!=='dark'&&!!window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches))})();</script>
+<script>
+/* Head layers and Transmitter systems are sections of the Learning Lab, which shows this page in a frame (viewer_head.js, "#lab"). An older link or bookmark to this page opens the section there; ?alone keeps the page by itself */
+(function (l) {
+  if (/^#lab\b/.test(l.hash) && window.parent !== window) { document.documentElement.classList.add('lab'); return; }
+  if (/[?&]alone\b/.test(l.search) || /debug/.test(l.hash) || (navigator.webdriver && !/[?&]forward\b/.test(l.search))) return;
+  var ids = (/[#&]show=([a-z_,]+)/i.exec(l.hash) || [])[1] || '', q = l.search.replace(/([?&])forward&?/, '$1').replace(/[?&]$/, '');
+  document.documentElement.style.visibility = 'hidden'; window.addEventListener('pageshow', function (e) { if (e.persisted) l.reload(); });
+  l.replace('learn.html' + q + '#sec=' + (/^(da|ht|ne|ach)(,(da|ht|ne|ach))*$/.test(ids) ? 'nt' : 'head') + (ids ? '&hd=' + ids : ''));
+})(window.location);
+</script>
 <style>
 /* The layered head (head.js): layers on the left, the 3D view in the middle, a card on the right after a click. No bottom bar. */
 /* The site's one list of colours, text sizes, corners and gaps (DESIGN.md, "The shared list"). build.py puts it at the head of every page's styles,
@@ -403,6 +413,19 @@ a.btn { color: var(--muted); }
   .side { order: 0; max-height: none; height: 100%; border-right: 1px solid var(--line); border-top: 0; }
   #card { left: auto; top: 0; width: 300px; max-height: none; border-left: 1px solid var(--line); border-top: 0; }
 }
+/* inside the Learning Lab (html.lab): the tabs above name the section and hold Home, the language and light mode, so this page's own heading keeps only its name.
+   .sheet, .down and .beside are a phone upright, with its sheet folded, and on its side: the lab's tabs stand over this page there, so the picture ends where they begin (--lab-top, --lab-left) and the list starts where they end (--lab-gap) */
+.lab :is(.side-head .top, .links, #skip) { display: none; }
+.lab .side-head h1 { margin-top: 0; }
+.lab:is(.sheet, .beside, .down) .side-head { display: none; }
+.lab.sheet #app { grid-template-columns: 1fr; grid-template-rows: var(--lab-top) minmax(0, 1fr); }
+.lab.sheet .side { order: 2; margin-top: var(--lab-gap); margin-bottom: var(--lab-foot, 0px); max-height: none; border-top: 0; padding-top: 10px; min-height: 0; }
+.lab.sheet #foot { position: fixed; }
+.lab.sheet #card { position: fixed; top: calc(var(--lab-top) + var(--lab-gap)); bottom: var(--lab-foot, 0px); max-height: none; }
+.lab.down #app { height: var(--lab-top); position: relative; grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr); } .lab.down .side { display: none; }
+.lab.beside :is(#app, #app.carded) { grid-template-columns: var(--lab-left) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.lab.beside .side { order: 0; margin-top: var(--lab-gap); max-height: none; height: calc(100% - var(--lab-gap)); border-top: 0; padding-top: 10px; }
+.lab.beside #card { position: absolute; left: auto; right: 0; top: 0; bottom: 0; width: 300px; max-height: none; border-left: 1px solid var(--line); border-top: 0; }
 #skip { position: absolute; left: 8px; top: -60px; z-index: 40; padding: 8px 14px; border-radius: var(--r-2); background: var(--panel); color: var(--text); border: 1px solid var(--accent); } #skip:focus { top: 8px; }
 #stage:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
 </style>
@@ -413,15 +436,15 @@ a.btn { color: var(--muted); }
   <aside class="side" aria-label="Layers">
     <div class="side-head">
       <div class="top"><span class="eyebrow">Learning Lab</span><span class="htools"><a class="btn ibtn" href="./" aria-label="Home: the opening page" title="Home">⌂</a><button type="button" class="btn ibtn" id="theme" aria-pressed="false" aria-label="Light mode" title="Light or dark mode">☀</button></span></div>
-      <h1>Head layers</h1>
-      <p class="sub">Select layers to display</p>
+      <h1 id="hname">Head layers</h1>
+      <p class="sub" id="hsub">Select layers to display</p>
     </div>
     <div id="layers"></div>
     <div class="side-foot">
       <div class="pair"><div class="label">Colour</div><div class="seg" id="look" role="group" aria-label="Colours"><button type="button" data-look="real" aria-pressed="true">Realistic</button><button type="button" data-look="code" aria-pressed="false">Colour-coded</button></div></div>
       <div class="pair" hidden><div class="label">Tracts</div><div class="seg" id="draw" role="group" aria-label="Draw tracts as lines or tubes"><button type="button" data-draw="lines" aria-pressed="false">Lines</button><button type="button" data-draw="tubes" aria-pressed="true">Tubes</button></div></div>
       <p class="hint">Click a structure to identify it. Drag to rotate; scroll or pinch to zoom; Esc steps back.</p>
-      <p class="links"><a href="learn.html?tab=quiz" title="Quiz, in the Learning Lab">Test yourself</a> · <a href="learn.html?tab=words" title="Brain areas studied with a word or a topic, in the Learning Lab">Word simulator</a> · <a href="learn.html?tab=lab" title="Teaching cases that start from the signs, in the Learning Lab">Cases</a> · <a href="./">Home</a></p>
+      <p class="links"><a href="learn.html?tab=quiz" title="Quiz, in the Learning Lab">Test yourself</a> · <a href="learn.html?tab=words" title="Brain areas studied with a word or a topic, in the Learning Lab">Action simulator</a> · <a href="learn.html?tab=lab" title="Teaching cases that start from the signs, in the Learning Lab">Cases</a> · <a href="./">Home</a></p>
     </div>
   </aside>
   <main id="view" aria-label="3D view of the head">
@@ -554,6 +577,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.TractLook;
   'use strict';
   var DISCLAIMER = 'A learning tool. Not for diagnosis, treatment or surgical planning, or any decision about a person\'s care.';
   var $ = function (id) { return document.getElementById(id); };
+  var LAB = document.documentElement.classList.contains('lab'), labOff = false;   /* shown in a frame by the Learning Lab (see "inside the Learning Lab") */
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var H = JSON.parse($('headref').textContent), HV = JSON.parse($('veinsref').textContent), AR = JSON.parse($('arteriesref').textContent), NTJ = JSON.parse($('ntref').textContent), B = JSON.parse($('brainref').textContent);
   var REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1196,7 +1220,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.TractLook;
   var ghost = new THREE.PerspectiveCamera();
   function camAt(st) { ghost.fov = camera.fov; ghost.aspect = camera.aspect; place(ghost, st); return ghost; }   /* the camera as it will be when a glide ends */
   var SMALL = matchMedia('(max-width: 599px), (max-width: 999px) and (max-height: 500px)');   /* a phone: the same line as in the page's styles */
-  function resize() { var fh = $('foot').offsetHeight - (SMALL.matches && $('foot').classList.contains('open') ? $('cred-all').offsetHeight + 2 : 0); view.style.setProperty('--fh', fh + 'px'); var w = view.clientWidth, bar = SMALL.matches ? Math.max($('ntbar').offsetHeight, $('hint') ? $('hint').offsetHeight : 0) : 0, h = Math.max(view.clientHeight - fh - bar, 1); view.style.setProperty('--bar', bar + 'px'); renderer.setSize(w, h, false); camera.aspect = w / Math.max(h, 1); camera.updateProjectionMatrix(); if (typeof fitHead === 'function' && LEVELS) fitHead(); }
+  function resize() { if (!view.clientWidth) return; var fh = $('foot').offsetHeight - (SMALL.matches && $('foot').classList.contains('open') ? $('cred-all').offsetHeight + 2 : 0); if (LAB && document.documentElement.classList.contains('sheet')) { document.documentElement.style.setProperty('--lab-foot', fh + 'px'); fh = 0; } view.style.setProperty('--fh', fh + 'px'); var w = view.clientWidth, bar = SMALL.matches ? Math.max($('ntbar').offsetHeight, $('hint') ? $('hint').offsetHeight : 0) : 0, h = Math.max(view.clientHeight - fh - bar, 1); view.style.setProperty('--bar', bar + 'px'); renderer.setSize(w, h, false); camera.aspect = w / Math.max(h, 1); camera.updateProjectionMatrix(); if (typeof fitHead === 'function' && LEVELS) fitHead(); }
   var ray = new THREE.Raycaster(); ray.params.Line.threshold = 1.2;
   function ntOver(hits, i) {   /* a transmitter path, cell group or deep target on the ray (drawn over everything): a cell group first */
     var over = hits.slice(i + 1).filter(function (h) { return h.object.userData.nt && !h.object.material.depthTest; });
@@ -1367,7 +1391,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.TractLook;
     var key = PARTED[id] ? partKey(o) : null; if (key !== null) c.acts = c.acts.concat([[isoWords(id, key)]]);
     if (!c.group) c.group = it ? it.group : 'Brain';
     card.innerHTML = '<button class="close" type="button" aria-label="Close the card">×</button>' + cardHtml(c, title);
-    card.hidden = false; $('app').classList.add('carded');
+    card.hidden = false; $('app').classList.add('carded'); labSay({ card: true });
     card.querySelector('.close').onclick = closeCard; card.focus({ preventScroll: true });
     var only = card.querySelector('[data-act="0"]');
     if (only && !o.userData.tract) only.onclick = function () { var keep = id; ISO = null; ORDER.forEach(function (x) { setLayer(x, x === keep); }); layersChanged(); };
@@ -1528,7 +1552,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.TractLook;
       src: ['cano21', 'finnema', 'kandel'] };
     var card = $('card');
     card.innerHTML = '<button class="close" type="button" aria-label="Close the card">×</button>' + cardHtml(c);
-    card.hidden = false; $('app').classList.add('carded'); card.querySelector('.close').onclick = closeCard; opener = null; card.focus({ preventScroll: true });
+    card.hidden = false; $('app').classList.add('carded'); labSay({ card: true }); card.querySelector('.close').onclick = closeCard; opener = null; card.focus({ preventScroll: true });
     cardOf = { group: 'Cortical layers', name: 'Synapse', cortex: true, syn: true }; selected = null; trail(); resize();
   }
   function cuChoose(k) {
@@ -1538,7 +1562,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.TractLook;
     var c = { group: 'Cortical layers', name: L.name, tags: ['Drawn', 'Simplified'], is: L.is, does: L.does, varies: L.varies, anim: L.k === 'WM' ? '' : cuAnim(), src: ['kandel', 'douglas', 'armstrong', 'larkum', 'briggs'].concat(L.varies ? ['amunts'] : []), acts: L.k === 'L4' ? [[CU.motor ? 'Back to primary somatosensory cortex' : 'Compare with primary motor cortex']] : [] };
     var card = $('card');
     card.innerHTML = '<button class="close" type="button" aria-label="Close the card">×</button>' + cardHtml(c);
-    card.hidden = false; $('app').classList.add('carded'); card.querySelector('.close').onclick = closeCard; opener = null; card.focus({ preventScroll: true });
+    card.hidden = false; $('app').classList.add('carded'); labSay({ card: true }); card.querySelector('.close').onclick = closeCard; opener = null; card.focus({ preventScroll: true });
     var cmp = card.querySelector('[data-act="0"]'); if (cmp) cmp.onclick = function () { CU.motor = !CU.motor; cuChoose('L4'); };
     cardOf = { group: 'Cortical layers', name: L.name, cortex: true }; selected = null; trail(); resize();
   }
@@ -1665,6 +1689,47 @@ if (typeof module !== 'undefined') module.exports = globalThis.TractLook;
 
   window.__head = { get draw() { return DRAW; }, setDraw: function (v) { setDraw(v); }, get goal() { return finalGoal(); }, get leg() { return goal && goal.leg; }, get level() { return level; }, get near() { return camera.near; }, LEVELS: LEVELS, goLevel: goLevel, glideTo: glideTo, updateLevel: updateLevel, V3: function () { return THREE.Vector3; }, clock: clock, ntClock: ntClock, ntArrive: ntArrive, ntTime: ntTime, layersChanged: function () { layersChanged(); }, NTJ: NTJ, cam: cam, state: state, meshes: meshes, ITEMS: ITEMS, GROUPS: GROUPS, PARTED: PARTED, isolate: isolate, get iso() { return ISO; }, CU: CU, sig: sig, resetView: resetView, pick: pick, zoomAt: zoomAt, choose: choose, project: function (p) { var v = p.clone().project(camera), r = canvas.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; }, ready: false };
 
+  /* ---------- inside the Learning Lab ----------
+     The lab shows this page in a frame for two of its sections, Head layers and Transmitter systems (viewer_head.js there). It says which one is open; each
+     keeps its own layers and view while the other is looked at. Transmitter systems lists its own group first, with the brain and the cortex it acts on. */
+  var LABTAB = null, LABKEPT = {}, labN = -1, NT_IDS = ['da', 'ht', 'ne', 'ach'], NT_LIST = ['Transmitter systems', 'Brain areas', 'Cortical layers'];
+  function labSay(m) { if (LAB) { m.from = 'head'; window.parent.postMessage(m, window.origin === 'null' || location.protocol === 'file:' ? '*' : window.origin); } }
+  function labTab(tab, ids) {   /* ids: layers a link or the search asked for, or null */
+    var nt = tab === 'nt', first = LABTAB === null, same = tab === LABTAB, kept = LABKEPT[tab];
+    if (same && !ids) return;
+    if (!same && !first) LABKEPT[LABTAB] = { on: ISO ? ISO.was : ORDER.filter(function (x) { return ITEMS[x].on; }), cam: { target: cam.target.clone(), dist: cam.dist, theta: cam.theta, phi: cam.phi }, glass: LINKED };
+    LABTAB = tab;
+    $('hname').textContent = nt ? 'Transmitter systems' : 'Head layers'; $('hsub').textContent = nt ? 'Select systems to display' : 'Select layers to display'; document.title = $('hname').textContent + ' | Tract Explorer';
+    var box = $('layers'); GROUPS.forEach(function (g, gi) { var el = box.querySelector('.grp[data-g="' + gi + '"]'); el.hidden = nt && NT_LIST.indexOf(g.name) < 0; if (g.name === 'Transmitter systems') box.insertBefore(el, nt ? box.firstChild : null); });
+    if (first && !nt && !ids) return;                      /* as this page opens by itself */
+    var ask = (ids || []).filter(function (x) { return Object.prototype.hasOwnProperty.call(ITEMS, x) && !ITEMS[x].virtual && (!nt || NT_IDS.indexOf(x) >= 0); });
+    var on = !ids && kept ? kept.on : ['brain'].concat(ask.length ? ask : nt ? NT_IDS : []);
+    if (!$('card').hidden) closeCard(); opener = null; ISO = null; goal = null; queue = [];
+    LINKED = !ids && kept ? kept.glass : on.indexOf('arteries') >= 0 ? 'arteries' : null;
+    ORDER.forEach(function (x) { if (!ITEMS[x].virtual) setLayer(x, on.indexOf(x) >= 0); });
+    var c = !ids && kept ? kept.cam : { target: new THREE.Vector3(), dist: LEVELS[0].dist, theta: -1.15, phi: 1.28 }; cam.target.copy(c.target); cam.dist = c.dist; cam.theta = c.theta; cam.phi = c.phi;
+    turn = null; spin = !REDUCED && !(kept && !ids); layersChanged(); if (kept && !ids) turn = null;   /* a view that was left is found again as it was */
+    if (ids || !kept) reveal(ask.length ? ask : nt ? NT_IDS : ['brain']);
+  }
+  function labPlace(p) {
+    var r = document.documentElement; ['sheet', 'down', 'beside'].forEach(function (k) { r.classList.toggle(k, p.layout === k); });
+    ['top', 'gap', 'left'].forEach(function (k) { if (typeof p[k] === 'number' && isFinite(p[k])) r.style.setProperty('--lab-' + k, Math.max(0, Math.round(p[k])) + 'px'); });
+    resize();
+  }
+  if (LAB) {
+    window.addEventListener('message', function (e) {
+      var d = e.data; if (e.source !== window.parent || !d || d.to !== 'head') return;
+      labOff = d.on !== true; if (isLight() !== (d.light === true)) setTheme(d.light === true, false);
+      if (labOff) return;
+      if (d.place) labPlace(d.place);
+      var ask = d.n !== labN && Array.isArray(d.show) ? d.show.map(String) : null; labN = d.n;
+      labTab(d.tab === 'nt' ? 'nt' : 'head', ask);
+    });
+    document.addEventListener('click', function (e) {   /* a tract's card leads to that tract in Pathways, without leaving the page */
+      var a = e.target.closest('a[href^="learn.html#t="]'); if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); labSay({ tract: decodeURIComponent(a.hash.slice(3)) });
+    });
+  }
+
   /* ---------- go ---------- */
   var DEBUG = /debug/.test(location.hash); $('fps').hidden = !DEBUG;   /* the frame counter, for checking speed: add #debug to the address */
   $('disclaimer').textContent = DISCLAIMER;
@@ -1674,6 +1739,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.TractLook;
   var last = performance.now(), frames = 0, fpsT = last;
   function frame(now) {
     var dt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (labOff) { requestAnimationFrame(frame); return; }   /* another section of the Learning Lab is open: nothing here is drawn */
     if (!clock.paused) { clock.t += dt / clock.speed; sig.t += dt / sig.speed; }
     if (turn) { var kk = 1 - Math.exp(-dt * 5); cam.theta += (turn.theta - cam.theta) * kk; cam.phi += (turn.phi - cam.phi) * kk; if (Math.abs(turn.theta - cam.theta) + Math.abs(turn.phi - cam.phi) < 0.002) { cam.theta = turn.theta; cam.phi = turn.phi; turn = null; } }
     uni.uTime.value = clock.t; if (!clock.paused) { ntClock.t += dt; synClock.t += dt; } ntUni.uNt.value = ntClock.t;
@@ -1690,6 +1756,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.TractLook;
   jobs.push(buildBrain());
   Promise.all(jobs).then(function () { buildVeins(); buildTracts(); buildTransmitters(); ORDER.forEach(function (id) { setLayer(id, !!ITEMS[id].on); }); syncList(); $('loading').hidden = true; window.__head.ready = true; })
     .catch(function (e) { $('loading').textContent = 'The layers could not be decompressed in this browser (' + e.message + '). A current version of Chrome, Edge, Firefox or Safari is required.'; });
+  labSay({ ready: true });
   requestAnimationFrame(frame);
 })();
 </script>

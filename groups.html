@@ -599,6 +599,9 @@ var TractGroupTable = (function () {
     }
     return out;
   }
+  /* names as they were before the apostrophe that keeps a spreadsheet from running them as formulas (sheetText in ingest.js and groups.js) */
+  function plainNames(text) { return String(text).replace(/(^|[\n\r,;\t])("?)'(?=[=+\-@\t\r])/g, '$1$2'); }
+  var BESIDE = /^(failed|measures_columns)\.txt$/i;       /* a batch run writes these next to its table: a list of failed scans and the guide to the columns */
   function idOf(name) { return name.replace(/\.(zip|csv|txt|tsv)$/i, '').replace(/_?measures(?=( \(\d+\))?$)/i, '').replace(/_(named|whole_brain|selection)(?=( \(\d+\))?$)/i, '') || name; }
   /* Opened files into people. P: the people so far, added to. HIST: processing records still without a person. list: [{ name, zip, inside: [{ name,
      text }], error }]. Returns what could not be read, the names opened twice or not told apart, and the people table when one was among them. */
@@ -609,11 +612,12 @@ var TractGroupTable = (function () {
       try {
         if (f.error) throw new Error(f.error); inside = f.inside; if (f.zip && !inside.some(function (x) { return /\.csv$/i.test(x.name); })) throw new Error('It holds no table of measures.');
         var tables = inside.filter(function (x) { return !/\.json$/i.test(x.name); });
+        if (!f.zip && list.length > 1 && BESIDE.test(f.name)) continue;   /* opened with the rest of the folder */
         for (j = 0; j < inside.length; j++) {
           var x = inside[j], id = idOf(tables.length === 1 && f.zip ? f.name : x.name);
           if (/\.json$/i.test(x.name)) { var h = G.readHistory(x.text, tables.length === 1 ? id : ''); Object.keys(h).forEach(function (k) { if (k) got.push({ id: k, hist: h[k], file: f }); }); continue; }
-          if (!/\btract\b/.test(x.text.split('\n')[0]) && list.length > 1 && !people && !f.zip) { people = f; continue; }   /* a people table opened together with the measures */
-          G.readMeasures(x.text, id).forEach(function (p) { p.file = f; got.push(p); });
+          if (!/\btract\b/.test(x.text.split('\n')[0]) && list.length > 1 && !people && !f.zip && G.parseTable(x.text).head.length > 1) { people = f; continue; }   /* a people table opened together with the measures */
+          G.readMeasures(plainNames(x.text), id).forEach(function (p) { p.file = f; got.push(p); });
         }
       } catch (e) { bad.push({ name: f.name, why: e instanceof SyntaxError ? 'The file is damaged or incomplete: it is not valid JSON.' : e.message }); }
     }
@@ -637,7 +641,7 @@ var TractGroupTable = (function () {
   /* The people table joined to the people, by name. Returns { found, without, unknown, twice, columns, idColumn }, or { unreadable } when it is not such
      a table. With nobody found nothing is changed. */
   function join(P, text) {
-    var t = G.parseTable(text), idc = t.head.findIndex(function (h) { return /^(participant_id|participant|id|subject|subject_id|scan|scan_id)$/i.test(h); }), seen = {}, twice = [], unknown = []; if (idc < 0) idc = 0;
+    var t = G.parseTable(plainNames(text)), idc = t.head.findIndex(function (h) { return /^(participant_id|participant|id|subject|subject_id|scan|scan_id)$/i.test(h); }), seen = {}, twice = [], unknown = []; if (idc < 0) idc = 0;
     var names = t.head.map(function (h, i) { return i === idc || !h ? null : h; }), found = 0;
     if (t.head.length < 2 || !t.rows.length) return { unreadable: true };
     P.forEach(function (p) { p.old = p.row; p.row = {}; if (p.old[MOTION] && names.indexOf(MOTION) < 0) p.row[MOTION] = p.old[MOTION]; p.hit = false; });
@@ -1174,7 +1178,8 @@ if (typeof window !== 'undefined') window.TractOne = TractOne;
       { name: 'settings.json', data: JSON.stringify({ software: 'Tract Explorer (TractOne ' + r.version + ')', made: new Date().toISOString(), simulated: r.simulated, person: r.id, controlsChosen: r.controlsAre, controls: r.controls, leftOut: r.left, measure: r.measure, unit: UNIT[r.measure] ? 'mm2/s' : unit(r.measure) || 'dimensionless', covariates: r.covariatesChosen, degreesOfFreedom: r.df, alpha: r.alpha, tractsChosen: r.chosen, comparisonsRun: r.tried, detectable: r.detect, controlsAgainstEachOther: r.others, settingsUnlikeControls: r.differ }, null, 1) + '\n' }];
     if (p.length > 1) files.splice(1, 0, { name: 'along_tracts.csv', data: csv(p) }); return files;
   }
-  function csv(rows) { return '\uFEFF' + rows.map(function (r) { return r.map(function (v) { return typeof v === 'number' ? isFinite(v) ? String(+v.toPrecision(8)) : '' : v == null ? '' : '"' + String(v).replace(/"/g, '""') + '"'; }).join(','); }).join('\n') + '\n'; }
+  function sheetText(v) { v = String(v); return /^[=+\-@\t\r]/.test(v) && !isFinite(v) ? "'" + v : v; }   /* a name that would run as a formula in a spreadsheet gets an apostrophe in front, as in ingest.js */
+  function csv(rows) { return '\uFEFF' + rows.map(function (r) { return r.map(function (v) { return typeof v === 'number' ? isFinite(v) ? String(+v.toPrecision(8)) : '' : v == null ? '' : '"' + sheetText(v).replace(/"/g, '""') + '"'; }).join(','); }).join('\n') + '\n'; }
   function resultFiles(r) {
     var head = ['n_A', 'n_B', 'mean_A_adjusted', 'mean_B_adjusted', 'difference_B_minus_A', 'ci95_low', 'ci95_high', 'effect_size', 't', 'df', 'p_parametric', 'p_permutation', 'p_familywise'], row = function (c, a, b) { return c ? [a, b, c.meanA, c.meanB, c.diff, c.low, c.high, c.d, c.t, c.df, c.p, c.pPerm, c.pFwe] : head.map(function () { return ''; }); };
     var t = [['tract', 'name'].concat(head, ['q_fdr', 'p_traced', 'note'])].concat(r.tracts.map(function (x) { return [x.code, x.name].concat(x.tested ? row(x.mean, x.nA, x.nB) : [x.nA, x.nB].concat(head.slice(2).map(function () { return ''; })), [x.tested ? x.mean.q : '', x.pTraced, x.why]); })), p = [['tract', 'name', 'point', 'profile_from', 'profile_to'].concat(head)];
